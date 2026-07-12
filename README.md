@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # ChatCRM
 
 ChatCRM is a conversational CRM and order management platform where customers and businesses can chat in real time and complete product inquiry, quotation, negotiation, ordering, tracking, and invoice workflows inside one interface.
@@ -138,3 +139,6 @@ Use only for local development and change credentials for production.
 - OTP forgot/reset endpoints are demo-style and currently return OTP in response for local testing.
 - Product and admin references in forms use numeric internal user/product IDs to keep the MVP flow simple.
 - SQLite DB file is created as `backend/chatcrm.db` at runtime.
+=======
+# ChatCRM
+>>>>>>> 1a461aa3701e82db1e11e4519d36db29ab0c10f4
