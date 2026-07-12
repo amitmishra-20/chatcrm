@@ -1,0 +1,567 @@
+from datetime import date, datetime
+import json
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import or_
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.deps import get_current_user, require_roles
+from app.models import Conversation, Message, Order, Product, Quotation, QuotationItem, QuotationNegotiation, QuotationStatus, User, UserRole
+from app.schemas import OrderConfirmInput, QuotationCreate, QuotationFinalizeInput, QuotationNegotiateInput, QuotationRespond
+from app.services import generate_code, generate_tracking, push_notification
+
+router = APIRouter(prefix="/quotations", tags=["quotations"])
+
+
+def _quotation_for_user_or_404(db: Session, quotation_id: int, user: User) -> Quotation:
+    quotation = db.query(Quotation).filter(Quotation.id == quotation_id).first()
+    if not quotation or user.id not in [quotation.customer_id, quotation.business_id]:
+        raise HTTPException(status_code=404, detail="Quotation not found")
+    return quotation
+
+
+def _is_terminal_status(status: str) -> bool:
+    return status in {
+        QuotationStatus.REJECTED.value,
+        QuotationStatus.EXPIRED.value,
+        QuotationStatus.CONVERTED_TO_ORDER.value,
+        QuotationStatus.CLOSED.value,
+    }
+
+
+def _refresh_expiry(quotation: Quotation) -> bool:
+    if _is_terminal_status(quotation.status):
+        return False
+
+    try:
+        expiry = datetime.strptime(quotation.validity_date, "%Y-%m-%d").date()
+    except ValueError:
+        return False
+
+    if expiry < date.today() and quotation.status not in {
+        QuotationStatus.ACCEPTED.value,
+        QuotationStatus.CONVERTED_TO_ORDER.value,
+    }:
+        quotation.status = QuotationStatus.EXPIRED.value
+        return True
+
+    return False
+
+
+def _serialize_quotation(db: Session, quotation: Quotation):
+    items = (
+        db.query(QuotationItem, Product)
+        .join(Product, Product.id == QuotationItem.product_id)
+        .filter(QuotationItem.quotation_id == quotation.id)
+        .all()
+    )
+    customer = db.query(User).filter(User.id == quotation.customer_id).first()
+    business = db.query(User).filter(User.id == quotation.business_id).first()
+
+    subtotal = sum(item.subtotal for item, _ in items)
+    shipping = float(quotation.shipping_charges or 0)
+
+    return {
+        "id": quotation.id,
+        "quotation_number": quotation.quotation_number,
+        "customer_id": quotation.customer_id,
+        "business_id": quotation.business_id,
+        "status": quotation.status,
+        "discount": quotation.discount,
+        "gst": quotation.tax_amount,
+        "shipping_charges": shipping,
+        "subtotal": subtotal,
+        "grand_total": quotation.total_value,
+        "total_value": quotation.total_value,
+        "validity_date": quotation.validity_date,
+        "created_at": quotation.created_at,
+        "negotiation_comment": quotation.negotiation_comment,
+        "customer_details": {
+            "name": f"{customer.first_name} {customer.last_name}".strip() if customer else "",
+            "email": customer.email if customer else "",
+            "mobile_number": customer.mobile_number if customer else "",
+            "gst_number": customer.gst_number if customer else None,
+            "default_address": customer.default_address if customer else None,
+        },
+        "business_details": {
+            "name": business.business_name or f"{business.first_name} {business.last_name}" if business else "",
+            "owner_name": business.owner_name if business else None,
+            "email": business.email if business else "",
+            "mobile_number": business.mobile_number if business else "",
+            "address": business.business_address if business else None,
+            "gst_number": business.gst_number if business else None,
+        },
+        "items": [
+            {
+                "id": q_item.id,
+                "product_id": product.id,
+                "product_name": product.name,
+                "product_code": product.product_id,
+                "product_image": product.image_url,
+                "quantity": q_item.quantity,
+                "unit_price": q_item.unit_price,
+                "discount": 0,
+                "gst": q_item.tax_percentage,
+                "subtotal": q_item.subtotal,
+            }
+            for q_item, product in items
+        ],
+    }
+
+
+def _share_quotation_event(
+    db: Session,
+    quotation: Quotation,
+    sender_id: int,
+    event_type: str,
+    note: str,
+    extra: dict | None = None,
+) -> None:
+    conversation = (
+        db.query(Conversation)
+        .filter(
+            or_(
+                (Conversation.participant_1_id == quotation.business_id)
+                & (Conversation.participant_2_id == quotation.customer_id),
+                (Conversation.participant_1_id == quotation.customer_id)
+                & (Conversation.participant_2_id == quotation.business_id),
+            )
+        )
+        .first()
+    )
+    if not conversation:
+        return
+
+    receiver_id = quotation.customer_id if sender_id == quotation.business_id else quotation.business_id
+    payload = {
+        "event": event_type,
+        "quotation_id": quotation.id,
+        "quotation_number": quotation.quotation_number,
+        "status": quotation.status,
+        "total_value": quotation.total_value,
+        "note": note,
+    }
+    if extra:
+        payload.update(extra)
+
+    db.add(
+        Message(
+            conversation_id=conversation.id,
+            sender_id=sender_id,
+            receiver_id=receiver_id,
+            message_type="quotation_update",
+            content=json.dumps(payload),
+            created_at=datetime.utcnow(),
+        )
+    )
+
+
+@router.post("/")
+def create_quotation(
+    payload: QuotationCreate,
+    business: User = Depends(require_roles(UserRole.BUSINESS.value)),
+    db: Session = Depends(get_db),
+):
+    customer = db.query(User).filter(User.id == payload.customer_id, User.role == UserRole.CUSTOMER.value).first()
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+
+    quotation = Quotation(
+        quotation_number="TEMP",
+        customer_id=customer.id,
+        business_id=business.id,
+        discount=payload.discount,
+        shipping_charges=payload.shipping_charges,
+        validity_date=payload.validity_date,
+        status=QuotationStatus.SENT.value,
+    )
+    db.add(quotation)
+    db.flush()
+
+    tax_amount = 0.0
+    gross_total = 0.0
+    for item in payload.items:
+        product = (
+            db.query(Product)
+            .filter(Product.id == item.product_id, Product.business_id == business.id, Product.status == "active")
+            .first()
+        )
+        if not product:
+            raise HTTPException(status_code=404, detail=f"Product {item.product_id} not found for this business")
+
+        subtotal = product.unit_price * item.quantity
+        gross_total += subtotal
+        tax_amount += subtotal * (product.tax_percentage / 100)
+
+        q_item = QuotationItem(
+            quotation_id=quotation.id,
+            product_id=product.id,
+            quantity=item.quantity,
+            unit_price=product.unit_price,
+            tax_percentage=product.tax_percentage,
+            subtotal=subtotal,
+        )
+        db.add(q_item)
+
+    quotation.quotation_number = generate_code("QTN", quotation.id)
+    quotation.tax_amount = tax_amount
+    quotation.total_value = gross_total + tax_amount + payload.shipping_charges - payload.discount
+
+    push_notification(
+        db,
+        customer.id,
+        "New Quotation",
+        f"Quotation {quotation.quotation_number} received from {business.business_name or business.first_name}",
+    )
+    db.commit()
+    return {
+        "quotation_id": quotation.id,
+        "quotation_number": quotation.quotation_number,
+        "customer_id": quotation.customer_id,
+        "business_id": quotation.business_id,
+        "total": quotation.total_value,
+        "status": quotation.status,
+    }
+
+
+@router.get("/")
+def list_quotations(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    data = (
+        db.query(Quotation)
+        .filter(or_(Quotation.customer_id == user.id, Quotation.business_id == user.id))
+        .order_by(Quotation.id.desc())
+        .all()
+    )
+
+    changed = False
+    for quotation in data:
+        changed = _refresh_expiry(quotation) or changed
+    if changed:
+        db.commit()
+
+    return [_serialize_quotation(db, quotation) for quotation in data]
+
+
+@router.get("/{quotation_id}")
+def quotation_details(quotation_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    quotation = _quotation_for_user_or_404(db, quotation_id, user)
+
+    changed = _refresh_expiry(quotation)
+    if user.id == quotation.customer_id and quotation.status == QuotationStatus.SENT.value:
+        quotation.status = QuotationStatus.VIEWED.value
+        changed = True
+    if changed:
+        db.commit()
+
+    return _serialize_quotation(db, quotation)
+
+
+@router.get("/{quotation_id}/negotiations")
+def list_negotiations(quotation_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    quotation = _quotation_for_user_or_404(db, quotation_id, user)
+    entries = (
+        db.query(QuotationNegotiation)
+        .filter(QuotationNegotiation.quotation_id == quotation.id)
+        .order_by(QuotationNegotiation.id.desc())
+        .all()
+    )
+
+    sender_ids = {entry.sender_id for entry in entries}
+    senders = {u.id: u for u in db.query(User).filter(User.id.in_(sender_ids)).all()} if sender_ids else {}
+
+    return [
+        {
+            "id": entry.id,
+            "quotation_id": entry.quotation_id,
+            "sender_id": entry.sender_id,
+            "sender_role": entry.sender_role,
+            "sender_name": (
+                f"{senders[entry.sender_id].first_name} {senders[entry.sender_id].last_name}" if entry.sender_id in senders else "Unknown"
+            ),
+            "proposed_amount": entry.proposed_amount,
+            "comment": entry.comment,
+            "created_at": entry.created_at,
+        }
+        for entry in entries
+    ]
+
+
+@router.post("/{quotation_id}/negotiate")
+def negotiate_quotation(
+    quotation_id: int,
+    payload: QuotationNegotiateInput,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    quotation = _quotation_for_user_or_404(db, quotation_id, user)
+
+    if quotation.status in {
+        QuotationStatus.ACCEPTED.value,
+        QuotationStatus.REJECTED.value,
+        QuotationStatus.EXPIRED.value,
+        QuotationStatus.CONVERTED_TO_ORDER.value,
+        QuotationStatus.CLOSED.value,
+    }:
+        raise HTTPException(status_code=400, detail="Quotation already finalized")
+
+    if payload.proposed_amount <= 0:
+        raise HTTPException(status_code=400, detail="Proposed amount must be greater than zero")
+
+    quotation.status = QuotationStatus.COUNTER_OFFER.value
+    quotation.negotiation_comment = payload.comment or quotation.negotiation_comment
+
+    entry = QuotationNegotiation(
+        quotation_id=quotation.id,
+        sender_id=user.id,
+        sender_role=user.role,
+        proposed_amount=payload.proposed_amount,
+        comment=payload.comment,
+    )
+    db.add(entry)
+
+    receiver_id = quotation.business_id if user.id == quotation.customer_id else quotation.customer_id
+    push_notification(
+        db,
+        receiver_id,
+        "Negotiation Offer",
+        f"New offer {payload.proposed_amount:.2f} on quotation {quotation.quotation_number}",
+    )
+    _share_quotation_event(
+        db,
+        quotation,
+        user.id,
+        "counter_offer",
+        f"Counter offer of {payload.proposed_amount:.2f} shared",
+        {"proposed_amount": payload.proposed_amount, "comment": payload.comment or ""},
+    )
+    db.commit()
+    db.refresh(entry)
+
+    return {
+        "message": "Negotiation offer sent",
+        "quotation_status": quotation.status,
+        "negotiation_id": entry.id,
+        "proposed_amount": entry.proposed_amount,
+    }
+
+
+@router.post("/{quotation_id}/finalize")
+def finalize_negotiation_offer(
+    quotation_id: int,
+    payload: QuotationFinalizeInput,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    quotation = _quotation_for_user_or_404(db, quotation_id, user)
+    offer = (
+        db.query(QuotationNegotiation)
+        .filter(QuotationNegotiation.id == payload.negotiation_id, QuotationNegotiation.quotation_id == quotation.id)
+        .first()
+    )
+    if not offer:
+        raise HTTPException(status_code=404, detail="Negotiation offer not found")
+
+    if offer.sender_id == user.id:
+        raise HTTPException(status_code=400, detail="You cannot finalize your own offer")
+
+    if quotation.status in {QuotationStatus.REJECTED.value, QuotationStatus.EXPIRED.value}:
+        raise HTTPException(status_code=400, detail="Quotation cancelled")
+
+    quotation.total_value = offer.proposed_amount
+    quotation.status = QuotationStatus.ACCEPTED.value
+    quotation.negotiation_comment = f"Finalized offer #{offer.id} at {offer.proposed_amount:.2f}"
+
+    receiver_id = quotation.business_id if user.id == quotation.customer_id else quotation.customer_id
+    push_notification(
+        db,
+        receiver_id,
+        "Offer Finalized",
+        f"Offer {offer.proposed_amount:.2f} finalized for quotation {quotation.quotation_number}",
+    )
+    _share_quotation_event(
+        db,
+        quotation,
+        user.id,
+        "offer_accepted",
+        f"Offer {offer.proposed_amount:.2f} accepted",
+        {"negotiation_id": offer.id, "proposed_amount": offer.proposed_amount},
+    )
+    db.commit()
+
+    return {
+        "message": "Offer accepted",
+        "quotation_id": quotation.id,
+        "quotation_number": quotation.quotation_number,
+        "total_value": quotation.total_value,
+        "status": quotation.status,
+    }
+
+
+@router.post("/{quotation_id}/respond")
+def respond_to_quotation(
+    quotation_id: int,
+    payload: QuotationRespond,
+    user: User = Depends(require_roles(UserRole.CUSTOMER.value)),
+    db: Session = Depends(get_db),
+):
+    quotation = db.query(Quotation).filter(Quotation.id == quotation_id, Quotation.customer_id == user.id).first()
+    if not quotation:
+        raise HTTPException(status_code=404, detail="Quotation not found")
+
+    action = payload.action
+    if action == "confirm":
+        action = "accept"
+    if action == "negotiate":
+        action = "counter_offer"
+
+    if action == "counter_offer":
+        if payload.proposed_amount is None or payload.proposed_amount <= 0:
+            raise HTTPException(status_code=400, detail="Provide a valid proposed_amount to negotiate")
+
+        quotation.status = QuotationStatus.COUNTER_OFFER.value
+        quotation.negotiation_comment = payload.negotiation_comment or ""
+
+        entry = QuotationNegotiation(
+            quotation_id=quotation.id,
+            sender_id=user.id,
+            sender_role=user.role,
+            proposed_amount=payload.proposed_amount,
+            comment=payload.negotiation_comment,
+        )
+        db.add(entry)
+        push_notification(
+            db,
+            quotation.business_id,
+            "Negotiation Request",
+            f"New offer {payload.proposed_amount:.2f} for quotation {quotation.quotation_number}",
+        )
+        _share_quotation_event(
+            db,
+            quotation,
+            user.id,
+            "counter_offer",
+            f"Counter offer of {payload.proposed_amount:.2f} shared",
+            {"proposed_amount": payload.proposed_amount, "comment": payload.negotiation_comment or ""},
+        )
+        db.commit()
+        return {
+            "message": "Negotiation requested",
+            "status": quotation.status,
+            "negotiation_offer": payload.proposed_amount,
+        }
+
+    if action == "reject":
+        quotation.status = QuotationStatus.REJECTED.value
+        push_notification(db, quotation.business_id, "Quotation Rejected", f"Quotation {quotation.quotation_number} was rejected")
+        _share_quotation_event(
+            db,
+            quotation,
+            user.id,
+            "quotation_rejected",
+            "Quotation rejected by customer",
+        )
+        db.commit()
+        return {"message": "Quotation rejected", "status": quotation.status}
+
+    if action == "close":
+        quotation.status = QuotationStatus.CLOSED.value
+        db.commit()
+        return {"message": "Quotation closed", "status": quotation.status}
+
+    quotation.status = QuotationStatus.ACCEPTED.value
+    push_notification(
+        db,
+        quotation.business_id,
+        "Quotation Accepted",
+        f"Quotation {quotation.quotation_number} accepted. Awaiting order confirmation.",
+    )
+    _share_quotation_event(
+        db,
+        quotation,
+        user.id,
+        "quotation_accepted",
+        "Quotation accepted. Order confirmation pending.",
+    )
+    db.commit()
+
+    return {
+        "message": "Quotation accepted",
+        "quotation_status": quotation.status,
+    }
+
+
+@router.post("/{quotation_id}/confirm-order")
+def confirm_order_from_quotation(
+    quotation_id: int,
+    payload: OrderConfirmInput,
+    user: User = Depends(require_roles(UserRole.CUSTOMER.value)),
+    db: Session = Depends(get_db),
+):
+    quotation = db.query(Quotation).filter(Quotation.id == quotation_id, Quotation.customer_id == user.id).first()
+    if not quotation:
+        raise HTTPException(status_code=404, detail="Quotation not found")
+
+    if quotation.status != QuotationStatus.ACCEPTED.value:
+        raise HTTPException(status_code=400, detail="Quotation must be accepted before order confirmation")
+
+    existing_order = db.query(Order).filter(Order.quotation_id == quotation.id).first()
+    if existing_order:
+        return {
+            "message": "Order already exists",
+            "order_id": existing_order.order_id,
+            "tracking_number": existing_order.tracking_number,
+            "delivery_address": existing_order.delivery_address,
+        }
+
+    delivery_address = (payload.delivery_address or "").strip() or (user.default_address or "").strip()
+    if not delivery_address:
+        raise HTTPException(status_code=400, detail="Delivery address required")
+
+    if not (user.default_address or "").strip():
+        user.default_address = delivery_address
+
+    order = Order(
+        order_id="TEMP",
+        tracking_number="TEMP",
+        quotation_id=quotation.id,
+        customer_id=quotation.customer_id,
+        business_id=quotation.business_id,
+        total_amount=quotation.total_value,
+        delivery_address=delivery_address,
+        status="confirmed",
+    )
+    db.add(order)
+    db.flush()
+
+    order.order_id = generate_code("ORDER", order.id)
+    order.tracking_number = generate_tracking(order.id)
+    quotation.status = QuotationStatus.CONVERTED_TO_ORDER.value
+
+    push_notification(
+        db,
+        quotation.business_id,
+        "Order Confirmed",
+        f"Order {order.order_id} confirmed from quotation {quotation.quotation_number}",
+    )
+    _share_quotation_event(
+        db,
+        quotation,
+        user.id,
+        "order_confirmed",
+        f"Order {order.order_id} confirmed",
+        {
+            "order_id": order.order_id,
+            "tracking_number": order.tracking_number,
+            "delivery_address": delivery_address,
+        },
+    )
+    db.commit()
+
+    return {
+        "message": "Order confirmed",
+        "quotation_status": quotation.status,
+        "order_id": order.order_id,
+        "tracking_number": order.tracking_number,
+        "delivery_address": delivery_address,
+    }

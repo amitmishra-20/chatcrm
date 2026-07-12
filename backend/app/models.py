@@ -1,0 +1,185 @@
+from datetime import datetime
+from enum import Enum
+
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.database import Base
+
+
+class UserRole(str, Enum):
+    CUSTOMER = "customer"
+    BUSINESS = "business"
+    ADMIN = "admin"
+
+
+class QuotationStatus(str, Enum):
+    DRAFT = "draft"
+    SENT = "sent"
+    VIEWED = "viewed"
+    NEGOTIATING = "negotiating"
+    COUNTER_OFFER = "counter_offer"
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
+    EXPIRED = "expired"
+    CONVERTED_TO_ORDER = "converted_to_order"
+    CLOSED = "closed"
+
+
+class OrderStatus(str, Enum):
+    QUOTATION_GENERATED = "quotation_generated"
+    UNDER_NEGOTIATION = "under_negotiation"
+    CONFIRMED = "confirmed"
+    IN_PROCESS = "in_process"
+    SHIPPED = "shipped"
+    DELIVERED = "delivered"
+    CANCELLED = "cancelled"
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    first_name: Mapped[str] = mapped_column(String(100))
+    last_name: Mapped[str] = mapped_column(String(100))
+    mobile_number: Mapped[str] = mapped_column(String(30))
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    address: Mapped[str] = mapped_column(Text, default="")
+    default_address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    role: Mapped[str] = mapped_column(String(20), default=UserRole.CUSTOMER.value)
+    business_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    gst_number: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    profile_photo_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    company_logo_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    owner_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    business_address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    contact_details: Mapped[str | None] = mapped_column(Text, nullable=True)
+    bank_details: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class Product(Base):
+    __tablename__ = "products"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    product_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(255))
+    category: Mapped[str] = mapped_column(String(100))
+    description: Mapped[str] = mapped_column(Text)
+    image_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    sku_code: Mapped[str] = mapped_column(String(80))
+    unit_price: Mapped[float] = mapped_column(Float)
+    tax_percentage: Mapped[float] = mapped_column(Float, default=0)
+    available_quantity: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(16), default="active")
+
+    business: Mapped["User"] = relationship("User")
+
+
+class Conversation(Base):
+    __tablename__ = "conversations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    participant_1_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    participant_2_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class Message(Base):
+    __tablename__ = "messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id"), index=True)
+    sender_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    receiver_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    message_type: Mapped[str] = mapped_column(String(40), default="text")
+    content: Mapped[str] = mapped_column(Text)
+    file_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class Quotation(Base):
+    __tablename__ = "quotations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    quotation_number: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    customer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    status: Mapped[str] = mapped_column(String(30), default=QuotationStatus.DRAFT.value)
+    discount: Mapped[float] = mapped_column(Float, default=0)
+    tax_amount: Mapped[float] = mapped_column(Float, default=0)
+    shipping_charges: Mapped[float] = mapped_column(Float, default=0)
+    total_value: Mapped[float] = mapped_column(Float, default=0)
+    validity_date: Mapped[str] = mapped_column(String(20))
+    negotiation_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class QuotationItem(Base):
+    __tablename__ = "quotation_items"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    quotation_id: Mapped[int] = mapped_column(ForeignKey("quotations.id"), index=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), index=True)
+    quantity: Mapped[int] = mapped_column(Integer)
+    unit_price: Mapped[float] = mapped_column(Float)
+    tax_percentage: Mapped[float] = mapped_column(Float, default=0)
+    subtotal: Mapped[float] = mapped_column(Float)
+
+
+class QuotationNegotiation(Base):
+    __tablename__ = "quotation_negotiations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    quotation_id: Mapped[int] = mapped_column(ForeignKey("quotations.id"), index=True)
+    sender_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    sender_role: Mapped[str] = mapped_column(String(20))
+    proposed_amount: Mapped[float] = mapped_column(Float)
+    comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class Order(Base):
+    __tablename__ = "orders"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    order_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    tracking_number: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    quotation_id: Mapped[int] = mapped_column(ForeignKey("quotations.id"), unique=True)
+    customer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    business_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    total_amount: Mapped[float] = mapped_column(Float)
+    delivery_address: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(30), default=OrderStatus.CONFIRMED.value)
+    invoice_number: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    order_date: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class Invoice(Base):
+    __tablename__ = "invoices"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    invoice_number: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), unique=True, index=True)
+    payment_status: Mapped[str] = mapped_column(String(30), default="pending")
+    grand_total: Mapped[float] = mapped_column(Float)
+    amount_paid: Mapped[float] = mapped_column(Float, default=0)
+    balance_due: Mapped[float] = mapped_column(Float, default=0)
+    pdf_path: Mapped[str | None] = mapped_column(String(400), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    message: Mapped[str] = mapped_column(Text)
+    is_read: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

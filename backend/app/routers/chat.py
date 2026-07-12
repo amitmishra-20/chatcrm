@@ -1,0 +1,392 @@
+import json
+from collections import defaultdict
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
+from sqlalchemy import or_
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.deps import get_current_user
+from app.models import Conversation, Message, Product, Quotation, QuotationItem, QuotationStatus, User, UserRole
+from app.security import decode_token
+from app.services import generate_code, push_notification
+
+router = APIRouter(prefix="/chat", tags=["chat"])
+
+
+class ConnectionManager:
+    def __init__(self):
+        self.connections: dict[int, list[WebSocket]] = defaultdict(list)
+
+    async def connect(self, conversation_id: int, websocket: WebSocket):
+        await websocket.accept()
+        self.connections[conversation_id].append(websocket)
+
+    def disconnect(self, conversation_id: int, websocket: WebSocket):
+        conns = self.connections.get(conversation_id, [])
+        if websocket in conns:
+            conns.remove(websocket)
+
+    async def broadcast(self, conversation_id: int, payload: dict):
+        for websocket in self.connections.get(conversation_id, []):
+            await websocket.send_json(payload)
+
+
+manager = ConnectionManager()
+
+
+def _get_conversation_or_404(db: Session, conversation_id: int, user: User) -> Conversation:
+    conversation = db.query(Conversation).filter(Conversation.id == conversation_id).first()
+    if not conversation or user.id not in [conversation.participant_1_id, conversation.participant_2_id]:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return conversation
+
+
+@router.post("/conversations/create")
+def create_conversation(payload: dict, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    peer_id = payload.get("peer_id")
+    if not peer_id:
+        raise HTTPException(status_code=400, detail="peer_id is required")
+
+    if peer_id == user.id:
+        raise HTTPException(status_code=400, detail="Cannot create conversation with yourself")
+
+    peer = db.query(User).filter(User.id == peer_id, User.is_active.is_(True)).first()
+    if not peer:
+        raise HTTPException(status_code=404, detail="Peer user not found")
+
+    conversation = (
+        db.query(Conversation)
+        .filter(
+            or_(
+                (Conversation.participant_1_id == user.id) & (Conversation.participant_2_id == peer_id),
+                (Conversation.participant_1_id == peer_id) & (Conversation.participant_2_id == user.id),
+            )
+        )
+        .first()
+    )
+    if conversation:
+        return {"conversation_id": conversation.id}
+
+    conversation = Conversation(participant_1_id=user.id, participant_2_id=peer_id)
+    db.add(conversation)
+    db.commit()
+    db.refresh(conversation)
+    return {"conversation_id": conversation.id}
+
+
+@router.get("/conversations")
+def list_conversations(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    data = (
+        db.query(Conversation)
+        .filter(or_(Conversation.participant_1_id == user.id, Conversation.participant_2_id == user.id))
+        .order_by(Conversation.id.desc())
+        .all()
+    )
+
+    output = []
+    for c in data:
+        peer_id = c.participant_2_id if c.participant_1_id == user.id else c.participant_1_id
+        peer = db.query(User).filter(User.id == peer_id).first()
+        output.append(
+            {
+                "conversation_id": c.id,
+                "peer_id": peer_id,
+                "peer_name": f"{peer.first_name} {peer.last_name}" if peer else "Unknown",
+                "peer_role": peer.role if peer else "unknown",
+                "peer_user_id": peer.user_id if peer else None,
+                "peer_email": peer.email if peer else None,
+                "peer_business_name": peer.business_name if peer else None,
+            }
+        )
+    return output
+
+
+@router.get("/users/search")
+def search_chat_users(q: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    query_text = q.strip()
+    if len(query_text) < 2:
+        return []
+
+    like = f"%{query_text}%"
+    users = (
+        db.query(User)
+        .filter(
+            User.is_active.is_(True),
+            User.id != user.id,
+            or_(
+                User.user_id.ilike(like),
+                User.first_name.ilike(like),
+                User.last_name.ilike(like),
+                User.email.ilike(like),
+                User.business_name.ilike(like),
+            ),
+        )
+        .order_by(User.first_name.asc(), User.last_name.asc())
+        .limit(20)
+        .all()
+    )
+
+    return [
+        {
+            "id": item.id,
+            "user_id": item.user_id,
+            "first_name": item.first_name,
+            "last_name": item.last_name,
+            "full_name": f"{item.first_name} {item.last_name}".strip(),
+            "email": item.email,
+            "role": item.role,
+            "business_name": item.business_name,
+        }
+        for item in users
+    ]
+
+
+@router.get("/messages/{conversation_id}")
+def get_messages(conversation_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    _get_conversation_or_404(db, conversation_id, user)
+
+    messages = (
+        db.query(Message)
+        .filter(Message.conversation_id == conversation_id)
+        .order_by(Message.created_at.asc())
+        .all()
+    )
+    return messages
+
+
+@router.post("/messages/{conversation_id}")
+def send_message(
+    conversation_id: int,
+    payload: dict,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    conversation = _get_conversation_or_404(db, conversation_id, user)
+    content = str(payload.get("content") or "").strip()
+    if not content:
+        raise HTTPException(status_code=400, detail="Message content is required")
+
+    receiver_id = conversation.participant_2_id if conversation.participant_1_id == user.id else conversation.participant_1_id
+    msg = Message(
+        conversation_id=conversation_id,
+        sender_id=user.id,
+        receiver_id=receiver_id,
+        content=content,
+        message_type=str(payload.get("message_type") or "text"),
+        created_at=datetime.utcnow(),
+    )
+    db.add(msg)
+    db.commit()
+    db.refresh(msg)
+
+    push_notification(db, receiver_id, "New Message", f"You received a new message from {user.first_name}")
+    return msg
+
+
+@router.get("/conversations/{conversation_id}/quotations")
+def list_conversation_quotations(conversation_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    conversation = _get_conversation_or_404(db, conversation_id, user)
+    p1_id = conversation.participant_1_id
+    p2_id = conversation.participant_2_id
+
+    data = (
+        db.query(Quotation)
+        .filter(
+            or_(
+                (Quotation.business_id == p1_id) & (Quotation.customer_id == p2_id),
+                (Quotation.business_id == p2_id) & (Quotation.customer_id == p1_id),
+            )
+        )
+        .order_by(Quotation.id.desc())
+        .all()
+    )
+    return data
+
+
+@router.post("/conversations/{conversation_id}/quotations")
+def create_quotation_in_chat(
+    conversation_id: int,
+    payload: dict,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    if user.role != UserRole.BUSINESS.value:
+        raise HTTPException(status_code=403, detail="Only business users can create quotations in chat")
+
+    conversation = _get_conversation_or_404(db, conversation_id, user)
+    peer_id = conversation.participant_2_id if conversation.participant_1_id == user.id else conversation.participant_1_id
+    customer = db.query(User).filter(User.id == peer_id, User.role == UserRole.CUSTOMER.value, User.is_active.is_(True)).first()
+    if not customer:
+        raise HTTPException(status_code=400, detail="Chat peer is not an active customer")
+
+    items = payload.get("items") or []
+    if not items:
+        raise HTTPException(status_code=400, detail="At least one product item is required")
+
+    validity_date = payload.get("validity_date")
+    if not validity_date:
+        raise HTTPException(status_code=400, detail="validity_date is required")
+
+    discount = float(payload.get("discount") or 0)
+    shipping_charges = float(payload.get("shipping_charges") or 0)
+
+    quotation = Quotation(
+        quotation_number="TEMP",
+        customer_id=customer.id,
+        business_id=user.id,
+        discount=discount,
+        shipping_charges=shipping_charges,
+        validity_date=validity_date,
+        status=QuotationStatus.SENT.value,
+    )
+    db.add(quotation)
+    db.flush()
+
+    tax_amount = 0.0
+    gross_total = 0.0
+    for item in items:
+        product_id = int(item.get("product_id", 0))
+        quantity = int(item.get("quantity", 0))
+        if quantity <= 0:
+            continue
+
+        product = (
+            db.query(Product)
+            .filter(Product.id == product_id, Product.business_id == user.id, Product.status == "active")
+            .first()
+        )
+        if not product:
+            raise HTTPException(status_code=404, detail=f"Product {product_id} not found for this business")
+
+        subtotal = product.unit_price * quantity
+        gross_total += subtotal
+        tax_amount += subtotal * (product.tax_percentage / 100)
+
+        db.add(
+            QuotationItem(
+                quotation_id=quotation.id,
+                product_id=product.id,
+                quantity=quantity,
+                unit_price=product.unit_price,
+                tax_percentage=product.tax_percentage,
+                subtotal=subtotal,
+            )
+        )
+
+    quotation.quotation_number = generate_code("QTN", quotation.id)
+    quotation.tax_amount = tax_amount
+    quotation.total_value = gross_total + tax_amount + shipping_charges - discount
+
+    chat_payload = {
+        "quotation_id": quotation.id,
+        "quotation_number": quotation.quotation_number,
+        "status": quotation.status,
+        "total_value": quotation.total_value,
+        "validity_date": quotation.validity_date,
+    }
+    message = Message(
+        conversation_id=conversation.id,
+        sender_id=user.id,
+        receiver_id=customer.id,
+        message_type="quotation",
+        content=json.dumps(chat_payload),
+        created_at=datetime.utcnow(),
+    )
+    db.add(message)
+
+    push_notification(
+        db,
+        customer.id,
+        "New Quotation",
+        f"Quotation {quotation.quotation_number} received from {user.business_name or user.first_name}",
+    )
+    db.commit()
+    db.refresh(message)
+
+    awaitable_payload = {
+        "id": message.id,
+        "conversation_id": message.conversation_id,
+        "sender_id": message.sender_id,
+        "receiver_id": message.receiver_id,
+        "message_type": message.message_type,
+        "content": message.content,
+        "created_at": message.created_at.isoformat(),
+    }
+
+    # Push quotation chat payload to all connected clients in this conversation immediately.
+    import asyncio
+
+    try:
+        loop = asyncio.get_running_loop()
+        loop.create_task(manager.broadcast(conversation.id, awaitable_payload))
+    except RuntimeError:
+        pass
+
+    return {
+        "quotation_id": quotation.id,
+        "quotation_number": quotation.quotation_number,
+        "total": quotation.total_value,
+        "status": quotation.status,
+        "chat_message": awaitable_payload,
+    }
+
+
+@router.websocket("/ws/chat/{conversation_id}")
+async def websocket_chat(websocket: WebSocket, conversation_id: int):
+    token = websocket.query_params.get("token")
+    payload = decode_token(token or "")
+    if not payload:
+        await websocket.close(code=1008)
+        return
+
+    db_gen = get_db()
+    db: Session = next(db_gen)
+
+    try:
+        user = db.query(User).filter(User.user_id == payload["sub"], User.is_active.is_(True)).first()
+        conversation = db.query(Conversation).filter(Conversation.id == conversation_id).first()
+
+        if not user or not conversation or user.id not in [conversation.participant_1_id, conversation.participant_2_id]:
+            await websocket.close(code=1008)
+            return
+
+        await manager.connect(conversation_id, websocket)
+
+        while True:
+            content = await websocket.receive_text()
+            receiver_id = (
+                conversation.participant_2_id if conversation.participant_1_id == user.id else conversation.participant_1_id
+            )
+
+            msg = Message(
+                conversation_id=conversation_id,
+                sender_id=user.id,
+                receiver_id=receiver_id,
+                content=content,
+                message_type="text",
+                created_at=datetime.utcnow(),
+            )
+            db.add(msg)
+            db.commit()
+            db.refresh(msg)
+
+            push_notification(db, receiver_id, "New Message", f"You received a new message from {user.first_name}")
+
+            await manager.broadcast(
+                conversation_id,
+                {
+                    "id": msg.id,
+                    "conversation_id": conversation_id,
+                    "sender_id": user.id,
+                    "receiver_id": receiver_id,
+                    "content": content,
+                    "message_type": "text",
+                    "created_at": msg.created_at.isoformat(),
+                },
+            )
+    except WebSocketDisconnect:
+        manager.disconnect(conversation_id, websocket)
+    finally:
+        db.close()
