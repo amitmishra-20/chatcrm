@@ -135,7 +135,12 @@ export default function ChatHub({
       const trimmed = msg.content ? msg.content.trim() : "";
       try {
         if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
-          parsed = { ...parsed, ...JSON.parse(trimmed) };
+          const jsonParsed = JSON.parse(trimmed);
+          parsed = {
+            ...parsed,
+            ...jsonParsed,
+            text: jsonParsed.text || "",
+          };
         }
       } catch {}
       // Skip typings in the persistent storage listing
