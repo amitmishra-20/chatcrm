@@ -229,6 +229,23 @@ If things aren't working as expected, inspect the logs of your frontend and back
   sudo systemctl restart nginx
   ```
 
+## Redeploying Updates
+
+When you make changes to the codebase and push them to your GitHub repository, you can pull the updates and build them automatically on the VPS using the redeployment script:
+
+```bash
+# 1. Go to the project directory
+cd /var/www/chatcrm
+
+# 2. Make sure the redeployment script is executable (first time only)
+chmod +x deployment/redeploy.sh
+
+# 3. Run the redeployment script with sudo
+sudo ./deployment/redeploy.sh
+```
+
+The script automatically pulls the latest changes, updates python & npm dependencies, rebuilds the Next.js app, and restarts both services.
+
 ---
 
 ## Troubleshooting
