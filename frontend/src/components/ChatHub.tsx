@@ -131,7 +131,10 @@ export default function ChatHub({
   useEffect(() => {
     const processed: any[] = [];
     propMessages.forEach((msg) => {
-      let parsed = { text: msg.content, type: "text", reactions: {} };
+      let parsed = { text: msg.content, type: msg.message_type || "text", reactions: {} };
+      if (msg.message_type === "quotation" || msg.message_type === "quotation_update") {
+        parsed.type = "quotation";
+      }
       const trimmed = msg.content ? msg.content.trim() : "";
       try {
         if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
@@ -139,6 +142,7 @@ export default function ChatHub({
           parsed = {
             ...parsed,
             ...jsonParsed,
+            type: (msg.message_type === "quotation" || msg.message_type === "quotation_update") ? "quotation" : (jsonParsed.type || parsed.type),
             text: jsonParsed.text || "",
           };
         }

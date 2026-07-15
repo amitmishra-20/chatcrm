@@ -250,7 +250,7 @@ def list_conversation_quotations(conversation_id: int, db: Session = Depends(get
 
 
 @router.post("/conversations/{conversation_id}/quotations")
-def create_quotation_in_chat(
+async def create_quotation_in_chat(
     conversation_id: int,
     payload: dict,
     db: Session = Depends(get_db),
@@ -360,13 +360,7 @@ def create_quotation_in_chat(
     }
 
     # Push quotation chat payload to all connected clients in this conversation immediately.
-    import asyncio
-
-    try:
-        loop = asyncio.get_running_loop()
-        loop.create_task(manager.broadcast(conversation.id, awaitable_payload))
-    except RuntimeError:
-        pass
+    await manager.broadcast(conversation.id, awaitable_payload)
 
     return {
         "quotation_id": quotation.id,
