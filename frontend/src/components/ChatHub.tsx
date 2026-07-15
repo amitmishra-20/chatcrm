@@ -143,7 +143,7 @@ export default function ChatHub({
             ...parsed,
             ...jsonParsed,
             type: (msg.message_type === "quotation" || msg.message_type === "quotation_update") ? "quotation" : (jsonParsed.type || parsed.type),
-            text: jsonParsed.text || "",
+            text: jsonParsed.text || (jsonParsed.type === "text" ? jsonParsed.content : "") || "",
           };
         }
       } catch {}

@@ -1,0 +1,300 @@
+"use client";
+
+import React from "react";
+import { Trash2, Pencil, FileText } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardHeader, CardContent, CardTitle } from "@/components/ui/card";
+import { Badge as UiBadge } from "@/components/ui/badge";
+
+interface QuotationsTabProps {
+  role: string;
+  quotationFilter: string;
+  setQuotationFilter: (val: string) => void;
+  quoteCustomerQuery: string;
+  setQuoteCustomerQuery: (val: string) => void;
+  searchQuotationCustomers: () => void;
+  selectedQuoteCustomer: any;
+  setSelectedQuoteCustomer: (val: any) => void;
+  quoteCustomerResults: any[];
+  setQuoteCustomerResults: (val: any[]) => void;
+  quoteDiscount: number;
+  setQuoteDiscount: (val: number) => void;
+  quoteShipping: number;
+  setQuoteShipping: (val: number) => void;
+  quoteValidity: string;
+  setQuoteValidity: (val: string) => void;
+  quoteLines: any[];
+  setQuoteLines: React.Dispatch<React.SetStateAction<any[]>>;
+  activeProducts: any[];
+  formatCurrency: (value: number) => string;
+  updateLine: (index: number, patch: any, setter: any) => void;
+  removeLine: (index: number, setter: any) => void;
+  addLine: (setter: any) => void;
+  saveQuotation: (e: React.FormEvent) => void;
+  filteredQuotations: any[];
+  statusTone: (status: string) => "success" | "warning" | "danger" | "secondary";
+  openedOfferPanel: number | null;
+  setOpenedOfferPanel: (val: number | null) => void;
+  loadOffers: (id: number) => void;
+  offersByQuotation: Record<number, any[]>;
+  currentUser: any;
+  finalizeOffer: (qId: number, offId: number) => void;
+  offerAmount: Record<number, number>;
+  setOfferAmount: (val: Record<number, number>) => void;
+  offerComment: Record<number, string>;
+  setOfferComment: (val: Record<number, string>) => void;
+  placeCounterOffer: (id: number) => void;
+  deliveryAddressByQuotation: Record<number, string>;
+  setDeliveryAddressByQuotation: (val: Record<number, string>) => void;
+  confirmOrderFromQuotation: (id: number, addr: string) => void;
+}
+
+export default function QuotationsTab({
+  role,
+  quotationFilter,
+  setQuotationFilter,
+  quoteCustomerQuery,
+  setQuoteCustomerQuery,
+  searchQuotationCustomers,
+  selectedQuoteCustomer,
+  setSelectedQuoteCustomer,
+  quoteCustomerResults,
+  setQuoteCustomerResults,
+  quoteDiscount,
+  setQuoteDiscount,
+  quoteShipping,
+  setQuoteShipping,
+  quoteValidity,
+  setQuoteValidity,
+  quoteLines,
+  setQuoteLines,
+  activeProducts,
+  formatCurrency,
+  updateLine,
+  removeLine,
+  addLine,
+  saveQuotation,
+  filteredQuotations,
+  statusTone,
+  openedOfferPanel,
+  setOpenedOfferPanel,
+  loadOffers,
+  offersByQuotation,
+  currentUser,
+  finalizeOffer,
+  offerAmount,
+  setOfferAmount,
+  offerComment,
+  setOfferComment,
+  placeCounterOffer,
+  deliveryAddressByQuotation,
+  setDeliveryAddressByQuotation,
+  confirmOrderFromQuotation,
+}: QuotationsTabProps) {
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-2xl">Quotations</h2>
+        <select
+          className="soft-input max-w-[150px]"
+          value={quotationFilter}
+          onChange={(e) => setQuotationFilter(e.target.value)}
+        >
+          <option value="all">All</option>
+          <option value="sent">Sent</option>
+          <option value="viewed">Viewed</option>
+          <option value="accepted">Accepted</option>
+          <option value="rejected">Rejected</option>
+          <option value="counter_offer">Counter Offer</option>
+        </select>
+      </div>
+
+      {role === "business" && (
+        <Card className="border-[#E8EAF5] bg-white">
+          <CardHeader>
+            <CardTitle>Create Quotation</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={saveQuotation} className="space-y-3">
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                <label className="space-y-1 text-sm font-medium text-[#4C5678]">
+                  Customer Username / Email Lookup
+                  <Input
+                    placeholder="Type user ID to search"
+                    value={quoteCustomerQuery}
+                    onChange={(e) => setQuoteCustomerQuery(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && searchQuotationCustomers()}
+                  />
+                </label>
+                <div className="flex items-end gap-1">
+                  <Button type="button" onClick={searchQuotationCustomers}>Lookup</Button>
+                  {selectedQuoteCustomer && (
+                    <UiBadge variant="success" className="h-9 flex items-center">
+                      Selected: {selectedQuoteCustomer.full_name}
+                    </UiBadge>
+                  )}
+                </div>
+              </div>
+
+              {quoteCustomerResults.length > 0 && (
+                <div className="p-2 border border-slate-100 rounded-lg max-h-24 overflow-y-auto space-y-1">
+                  {quoteCustomerResults.map((u) => (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedQuoteCustomer(u);
+                        setQuoteCustomerResults([]);
+                      }}
+                      className="w-full text-left p-1.5 hover:bg-slate-50 text-xs rounded"
+                    >
+                      {u.full_name} ({u.email})
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="grid grid-cols-3 gap-2">
+                <label className="text-xs font-semibold">Discount (INR)</label>
+                <label className="text-xs font-semibold">Shipping (INR)</label>
+                <label className="text-xs font-semibold">Validity Date</label>
+                <Input type="number" value={quoteDiscount} onChange={(e) => setQuoteDiscount(Number(e.target.value))} />
+                <Input type="number" value={quoteShipping} onChange={(e) => setQuoteShipping(Number(e.target.value))} />
+                <Input type="date" value={quoteValidity} onChange={(e) => setQuoteValidity(e.target.value)} />
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-bold">Lines</p>
+                {quoteLines.map((line, idx) => (
+                  <div key={idx} className="flex gap-2 items-center">
+                    <select
+                      className="soft-input flex-1"
+                      value={line.productId}
+                      onChange={(e) => updateLine(idx, { productId: e.target.value }, setQuoteLines)}
+                    >
+                      <option value="">Select product</option>
+                      {activeProducts.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} | {formatCurrency(p.unit_price)}
+                        </option>
+                      ))}
+                    </select>
+                    <Input
+                      type="number"
+                      className="w-20"
+                      value={line.quantity}
+                      onChange={(e) => updateLine(idx, { quantity: Number(e.target.value) }, setQuoteLines)}
+                    />
+                    <Button type="button" variant="destructive" size="icon" onClick={() => removeLine(idx, setQuoteLines)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+                <div className="flex gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => addLine(setQuoteLines)}>Add Line</Button>
+                  <Button type="submit" size="sm">Generate</Button>
+                </div>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      <div className="space-y-3">
+        {filteredQuotations.map((q) => (
+          <Card key={q.id} className="border-border/40 shadow-xs">
+            <CardContent className="p-4 space-y-3">
+              <div className="flex items-center justify-between border-b pb-2">
+                <div>
+                  <p className="font-bold text-sm text-foreground">{q.quotation_number}</p>
+                  <p className="text-xs text-muted-foreground">Expires: {q.validity_date}</p>
+                </div>
+                <UiBadge variant={statusTone(q.status)}>{q.status}</UiBadge>
+              </div>
+
+              <div className="text-xs space-y-1">
+                <p><strong>Customer:</strong> {q.customer_details?.name || `ID ${q.customer_id}`}</p>
+                <p><strong>Business:</strong> {q.business_details?.name || `ID ${q.business_id}`}</p>
+                <p><strong>Total Value:</strong> <span className="font-semibold text-primary">{formatCurrency(q.total_value)}</span></p>
+              </div>
+
+              {/* Negotiations lists */}
+              <div className="space-y-1.5 pt-1 border-t">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenedOfferPanel(openedOfferPanel === q.id ? null : q.id);
+                    if (openedOfferPanel !== q.id) loadOffers(q.id);
+                  }}
+                  className="text-xs font-semibold text-primary hover:underline"
+                >
+                  {openedOfferPanel === q.id ? "Hide negotiation panel" : "View counter offers"}
+                </button>
+
+                {openedOfferPanel === q.id && (
+                  <div className="space-y-2 mt-2 bg-slate-50 p-3 rounded-lg border">
+                    {offersByQuotation[q.id]?.map((off) => (
+                      <div key={off.id} className="flex justify-between items-center text-xs p-1.5 border-b border-slate-200">
+                        <div>
+                          <p><strong>{off.sender_name}</strong> ({off.sender_role})</p>
+                          <p className="text-slate-500">{off.comment}</p>
+                        </div>
+                        <div className="flex gap-2 items-center">
+                          <span className="font-semibold">{formatCurrency(off.proposed_amount)}</span>
+                          {off.sender_id !== currentUser?.id && q.status !== "accepted" && q.status !== "converted_to_order" && (
+                            <Button size="sm" onClick={() => finalizeOffer(q.id, off.id)}>Finalize</Button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                    {!(offersByQuotation[q.id]?.length) && (
+                      <p className="text-[11px] text-muted-foreground">No counter offers placed yet.</p>
+                    )}
+
+                    {q.status !== "accepted" && q.status !== "converted_to_order" && (
+                      <div className="flex flex-wrap gap-2 pt-2 border-t">
+                        <Input
+                          type="number"
+                          placeholder="Counter value"
+                          className="max-w-xs text-xs"
+                          value={offerAmount[q.id] || ""}
+                          onChange={(e) => setOfferAmount({ ...offerAmount, [q.id]: Number(e.target.value) })}
+                        />
+                        <Input
+                          placeholder="Comment"
+                          className="max-w-xs text-xs"
+                          value={offerComment[q.id] || ""}
+                          onChange={(e) => setOfferComment({ ...offerComment, [q.id]: e.target.value })}
+                        />
+                        <Button size="sm" onClick={() => placeCounterOffer(q.id)}>Send Offer</Button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {role === "customer" && q.status === "accepted" && (
+                <div className="pt-2">
+                  <Input
+                    placeholder="Optional shipping details"
+                    className="max-w-sm text-xs mb-2"
+                    id={`addr-${q.id}`}
+                    value={deliveryAddressByQuotation[q.id] || ""}
+                    onChange={(e) => setDeliveryAddressByQuotation({
+                      ...deliveryAddressByQuotation,
+                      [q.id]: e.target.value
+                    })}
+                  />
+                  <Button size="sm" onClick={() => confirmOrderFromQuotation(q.id, deliveryAddressByQuotation[q.id])}>
+                    Confirm Order
+                  </Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
