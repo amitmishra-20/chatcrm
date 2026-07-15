@@ -125,6 +125,7 @@ export default function ChatHub({
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const messagesRef = useRef<any[]>([]);
 
   // Sync and filter messages
   useEffect(() => {
@@ -157,16 +158,26 @@ export default function ChatHub({
     const lastMsg = processed[processed.length - 1];
     const lastMsgByMe = lastMsg ? lastMsg.sender_id === currentUser?.id : false;
 
-    setMessages(processed);
+    // Compare with previous list to avoid redundant re-renders and scroll jumps
+    const isSame =
+      messagesRef.current.length === processed.length &&
+      messagesRef.current.every(
+        (m, idx) => m.id === processed[idx].id && m.content === processed[idx].content
+      );
 
-    const container = scrollContainerRef.current;
-    let isNearBottom = false;
-    if (container) {
-      isNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 150;
-    }
+    if (!isSame || isNewConv) {
+      messagesRef.current = processed;
+      setMessages(processed);
 
-    if (isNewConv || lastMsgByMe || isNearBottom) {
-      scrollToBottom();
+      const container = scrollContainerRef.current;
+      let isNearBottom = false;
+      if (container) {
+        isNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 150;
+      }
+
+      if (isNewConv || lastMsgByMe || isNearBottom) {
+        scrollToBottom();
+      }
     }
   }, [propMessages, currentUser, selectedConversation]);
 

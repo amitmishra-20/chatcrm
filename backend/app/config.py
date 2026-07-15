@@ -14,7 +14,7 @@ logger = logging.getLogger("chatcrm.config")
 class Settings:
     SECRET_KEY: str = os.getenv("CHATCRM_SECRET_KEY", "change-this-in-production")
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15  # Short-lived access token
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 hours to prevent concurrent rotation conflicts
     REFRESH_TOKEN_EXPIRE_DAYS: int = 1  # 24 hours default
     REFRESH_TOKEN_EXPIRE_DAYS_REMEMBER_ME: int = 30  # 30 days remember me
     
