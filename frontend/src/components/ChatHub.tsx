@@ -21,6 +21,7 @@ import {
   ChevronRight,
   ShoppingBag,
   TrendingUp,
+  Camera,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,8 +36,9 @@ type ChatHubProps = {
   messages: any[];
   socket: WebSocket | null;
   apiRequest: <T = any>(url: string, method: any, body?: any, customToken?: string) => Promise<T>;
-  onSendMessage: (content: string, type?: string, metadata?: any) => void;
+  onSendMessage: (content: string) => void;
   onDeleteMessageLocal: (id: number) => void;
+  onlineUsers?: number[];
   
   // Negotiation & record manager props
   role: string;
@@ -61,6 +63,7 @@ export default function ChatHub({
   apiRequest,
   onSendMessage,
   onDeleteMessageLocal,
+  onlineUsers = [],
   role,
   quotations,
   offersByQuotation,
@@ -99,6 +102,13 @@ export default function ChatHub({
   // Pagination states
   const [visibleLimit, setVisibleLimit] = useState(30);
 
+  // Scroll and camera states
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const prevConvIdRef = useRef<number | null>(null);
+  const [cameraActive, setCameraActive] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
+
   const getImgUrl = (url: string | null | undefined) => {
     if (!url) return "";
     if (url.startsWith("http://") || url.startsWith("https://")) return url;
@@ -116,82 +126,24 @@ export default function ChatHub({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Parse message content helper (supports metadata JSON)
-  const parseMessage = (msg: any) => {
-    if (!msg || !msg.content) return { type: "text", text: "" };
-    
-    // Check if it's a structural command
-    if (msg.content === "__typing__" || msg.content === "__stop_typing__") {
-      return { type: "system_typing", text: msg.content };
-    }
-    if (msg.content.startsWith("__seen__:")) {
-      return { type: "system_seen", msgId: msg.content.split(":")[1] };
-    }
-    if (msg.content.startsWith("__seen__:")) {
-      return { type: "system_seen", msgId: msg.content.split(":")[1] };
-    }
-    if (msg.content.startsWith("__delete__:")) {
-      return { type: "system_delete", msgId: msg.content.split(":")[1] };
-    }
-
-    // Check if it's a quotation message from backend schema
-    if (msg.message_type === "quotation" || msg.message_type === "quotation_update") {
-      try {
-        const parsedContent = JSON.parse(msg.content);
-        return {
-          type: "quotation",
-          quotation_id: parsedContent.quotation_id,
-          quotation_number: parsedContent.quotation_number,
-          status: parsedContent.status,
-          total_value: parsedContent.total_value,
-          validity_date: parsedContent.validity_date,
-          note: parsedContent.note || "",
-        };
-      } catch {}
-    }
-
-    try {
-      if (msg.content.startsWith("{") && msg.content.endsWith("}")) {
-        const parsed = JSON.parse(msg.content);
-        return {
-          type: parsed.type || "text",
-          text: parsed.content || parsed.text || "",
-          file_url: parsed.file_url || null,
-          file_name: parsed.file_name || null,
-          reply_to: parsed.reply_to || null,
-          reactions: parsed.reactions || {},
-          pinned: parsed.pinned || false,
-          
-          // Product share support
-          product_id: parsed.product_id || null,
-          name: parsed.name || null,
-          unit_price: parsed.unit_price || null,
-          sku: parsed.sku || null,
-          image_url: parsed.image_url || null,
-        };
-      }
-    } catch {
-      // Fallback
-    }
-    return { type: "text", text: msg.content };
-  };
-
   // Sync and filter messages
   useEffect(() => {
     const processed: any[] = [];
-    setPeerIsTyping(false);
-
     propMessages.forEach((msg) => {
-      const parsed = parseMessage(msg);
-      if (parsed.type === "system_typing") {
-        if (msg.sender_id !== currentUser.id) {
-          setPeerIsTyping(parsed.text === "__typing__");
+      let parsed = { text: msg.content, type: "text", reactions: {} };
+      try {
+        if (msg.content.startsWith("{") && msg.content.endsWith("}")) {
+          parsed = { ...parsed, ...JSON.parse(msg.content) };
         }
-      } else if (parsed.type === "system_seen") {
-        // Handled dynamically
-      } else if (parsed.type === "system_delete") {
-        onDeleteMessageLocal(Number(parsed.msgId));
-      } else {
+      } catch {}
+      // Skip typings in the persistent storage listing
+      if (
+        msg.content !== "__typing__" &&
+        msg.content !== "__stop_typing__" &&
+        !msg.content.startsWith("__seen__:") &&
+        !msg.content.startsWith("__delete__:") &&
+        !msg.content.startsWith("__reaction__:")
+      ) {
         processed.push({
           ...msg,
           parsed,
@@ -199,9 +151,24 @@ export default function ChatHub({
       }
     });
 
+    const isNewConv = prevConvIdRef.current !== selectedConversation;
+    prevConvIdRef.current = selectedConversation;
+
+    const lastMsg = processed[processed.length - 1];
+    const lastMsgByMe = lastMsg ? lastMsg.sender_id === currentUser?.id : false;
+
     setMessages(processed);
-    scrollToBottom();
-  }, [propMessages, currentUser]);
+
+    const container = scrollContainerRef.current;
+    let isNearBottom = false;
+    if (container) {
+      isNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 150;
+    }
+
+    if (isNewConv || lastMsgByMe || isNearBottom) {
+      scrollToBottom();
+    }
+  }, [propMessages, currentUser, selectedConversation]);
 
   const scrollToBottom = () => {
     setTimeout(() => {
@@ -360,18 +327,71 @@ export default function ChatHub({
     }
   };
 
-  // Reaction attachment
+  const startCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      setCameraStream(stream);
+      setCameraActive(true);
+      setTimeout(() => {
+        if (videoRef.current) videoRef.current.srcObject = stream;
+      }, 100);
+    } catch (err) {
+      alert("Could not access camera: " + err);
+    }
+  };
+
+  const stopCamera = () => {
+    if (cameraStream) {
+      cameraStream.getTracks().forEach((track) => track.stop());
+    }
+    setCameraStream(null);
+    setCameraActive(false);
+  };
+
+  const capturePhoto = async () => {
+    if (!videoRef.current) return;
+    const video = videoRef.current;
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/png");
+      try {
+        const blob = await (await fetch(dataUrl)).blob();
+        const file = new File([blob], `camera_capture_${Date.now()}.png`, { type: "image/png" });
+        stopCamera();
+        await uploadFile(file);
+      } catch (e) {
+        alert("Failed to capture and process image");
+      }
+    }
+  };
+
+  const emojiList = ["😀", "😂", "😍", "👍", "🔥", "🎉", "❤️", "😮", "🙏", "❌"];
+
   const reactToMessage = (msgId: number, emoji: string) => {
-    const target = messages.find((m) => m.id === msgId);
-    if (!target) return;
-    const currentReactions = { ...(target.parsed.reactions || {}) };
-    currentReactions[currentUser.user_id] = emoji;
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(`__reaction__:${msgId}:${emoji}`);
+    }
     setActiveMessageMenu(null);
   };
 
-  // Pin/Unpin message
-  const togglePinMessage = (msg: any) => {
-    setActiveMessageMenu(null);
+  const forwardToChat = (targetConvId: number) => {
+    if (!forwardMessage) return;
+    apiRequest(`/chat/messages/${targetConvId}`, "POST", {
+      content: forwardMessage.content,
+      message_type: forwardMessage.message_type || "text",
+    }, token)
+      .then(() => {
+        setForwardModalOpen(false);
+        setForwardMessage(null);
+      })
+      .catch((err: any) => {
+        console.error(err);
+        alert("Failed to forward message.");
+      });
   };
 
   // Delete message
@@ -382,8 +402,6 @@ export default function ChatHub({
     onDeleteMessageLocal(msgId);
     setActiveMessageMenu(null);
   };
-
-  const emojiList = ["😀", "😂", "😍", "👍", "🔥", "🎉", "❤️", "😮", "🙏", "❌"];
 
   // Filter messages based on search
   const filteredMessages = messages.filter((m) => {
@@ -419,22 +437,6 @@ export default function ChatHub({
     setShowAddrBox((prev) => ({ ...prev, [qId]: false }));
   };
 
-  const forwardToChat = (targetConvId: number) => {
-    if (!forwardMessage) return;
-    apiRequest(`/chat/messages/${targetConvId}`, "POST", {
-      content: forwardMessage.content,
-      message_type: forwardMessage.message_type || "text",
-    }, token)
-      .then(() => {
-        setForwardModalOpen(false);
-        setForwardMessage(null);
-      })
-      .catch((err: any) => {
-        console.error(err);
-        alert("Failed to forward message.");
-      });
-  };
-
   return (
     <div
       onDragEnter={handleDrag}
@@ -460,7 +462,15 @@ export default function ChatHub({
             <div className="h-10 w-10 rounded-full bg-indigo-100 text-primary flex items-center justify-center font-bold text-sm">
               {role === "business" ? "C" : "B"}
             </div>
-            <div className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-emerald-500 border-2 border-white" />
+            {(() => {
+              const conv = conversations.find((c) => c.conversation_id === selectedConversation);
+              const isPeerOnline = conv ? onlineUsers.includes(conv.peer_id) : false;
+              return (
+                <div className={`absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white transition-colors ${
+                  isPeerOnline ? "bg-emerald-500" : "bg-slate-300"
+                }`} />
+              );
+            })()}
           </div>
           <div>
             <p className="font-bold text-sm text-foreground">
@@ -470,7 +480,15 @@ export default function ChatHub({
                 return conv.peer_business_name || conv.peer_name || conv.peer_email || "Active Chat";
               })()}
             </p>
-            <p className="text-xs text-emerald-600 font-medium">Online</p>
+            {(() => {
+              const conv = conversations.find((c) => c.conversation_id === selectedConversation);
+              const isPeerOnline = conv ? onlineUsers.includes(conv.peer_id) : false;
+              return (
+                <p className={`text-xs font-semibold ${isPeerOnline ? "text-emerald-600" : "text-slate-400"}`}>
+                  {isPeerOnline ? "Online" : "Offline"}
+                </p>
+              );
+            })()}
           </div>
         </div>
 
@@ -501,8 +519,9 @@ export default function ChatHub({
         </div>
       )}
 
-      {/* 3. Messages List Area */}
+      {/* 3. Messages Container Feed */}
       <div
+        ref={scrollContainerRef}
         className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/50 min-h-0"
         onDragOver={handleDrag}
         onDragLeave={handleDrag}
@@ -891,11 +910,14 @@ export default function ChatHub({
 
       {/* 5. Chat Input Controls Area */}
       <form onSubmit={handleSendText} className="border-t border-slate-100 p-3 bg-white flex items-center gap-2 shrink-0">
-        <div className="relative">
+        <div className="flex items-center gap-1">
           <input type="file" id="chat-file-input" className="hidden" onChange={handleFileInput} />
-          <label htmlFor="chat-file-input" className="inline-flex items-center justify-center h-9 w-9 rounded-full hover:bg-slate-100 cursor-pointer text-muted-foreground">
+          <label htmlFor="chat-file-input" className="inline-flex items-center justify-center h-9 w-9 rounded-full hover:bg-slate-100 cursor-pointer text-muted-foreground transition-colors" title="Attach file">
             <Paperclip className="h-4.5 w-4.5" />
           </label>
+          <button type="button" onClick={startCamera} className="inline-flex items-center justify-center h-9 w-9 rounded-full hover:bg-slate-100 text-muted-foreground transition-colors" title="Take photo">
+            <Camera className="h-4.5 w-4.5" />
+          </button>
         </div>
 
         <Input
@@ -965,6 +987,33 @@ export default function ChatHub({
                   <ChevronRight className="h-4 w-4" />
                 </button>
               ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 6. Camera Capture Modal overlay */}
+      {cameraActive && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="bg-slate-950 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-800 flex flex-col items-center">
+            <div className="flex justify-between items-center w-full pb-2 border-b border-slate-800">
+              <h3 className="text-sm font-bold text-white uppercase tracking-wider">Camera Capture</h3>
+              <button type="button" onClick={stopCamera} className="text-slate-400 hover:text-white transition-colors">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            
+            <div className="relative w-full aspect-video bg-black rounded-xl overflow-hidden border border-slate-800">
+              <video ref={videoRef} autoPlay playsInline className="w-full h-full object-cover" />
+            </div>
+            
+            <div className="flex justify-center gap-4 w-full pt-2">
+              <Button type="button" variant="outline" onClick={stopCamera} className="border-slate-800 text-slate-300 hover:bg-slate-900 hover:text-white">
+                Cancel
+              </Button>
+              <Button type="button" onClick={capturePhoto} className="bg-primary hover:bg-primary/95 text-white font-bold">
+                Capture & Send
+              </Button>
             </div>
           </div>
         </div>

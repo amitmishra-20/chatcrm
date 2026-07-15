@@ -243,23 +243,9 @@ def download_invoice(invoice_number: str, request: Request, token: str | None = 
 @router.post("/{invoice_number}/share")
 def share_invoice_to_customer(
     invoice_number: str,
-    request: Request,
-    token: str | None = None,
     db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ):
-    bearer = request.headers.get("Authorization", "")
-    raw_token = token
-    if bearer.lower().startswith("bearer "):
-        raw_token = bearer.split(" ", 1)[1].strip()
-
-    payload = decode_token(raw_token or "")
-    if not payload:
-        raise HTTPException(status_code=401, detail="Invalid token")
-
-    user = db.query(User).filter(User.user_id == payload.get("sub"), User.is_active.is_(True)).first()
-    if not user:
-        raise HTTPException(status_code=401, detail="Inactive or missing user")
-
     invoice = db.query(Invoice).filter(Invoice.invoice_number == invoice_number).first()
     if not invoice:
         raise HTTPException(status_code=404, detail="Invoice not found")
@@ -274,7 +260,7 @@ def share_invoice_to_customer(
     if user.role not in [UserRole.BUSINESS.value, UserRole.ADMIN.value]:
         raise HTTPException(status_code=403, detail="Only business or admin can share invoice")
 
-    invoice_url = f"/invoices/{invoice.invoice_number}/download?token={raw_token}"
+    invoice_url = f"/invoices/{invoice.invoice_number}/download"
     push_notification(
         db,
         order.customer_id,

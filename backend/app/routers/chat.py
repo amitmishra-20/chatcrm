@@ -25,19 +25,36 @@ CHAT_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 class ConnectionManager:
     def __init__(self):
         self.connections: dict[int, list[WebSocket]] = defaultdict(list)
+        self.online_users: dict[int, set[int]] = defaultdict(set)
 
-    async def connect(self, conversation_id: int, websocket: WebSocket):
+    async def connect(self, conversation_id: int, user_id: int, websocket: WebSocket):
         await websocket.accept()
         self.connections[conversation_id].append(websocket)
+        self.online_users[conversation_id].add(user_id)
+        await self.broadcast(conversation_id, {
+            "type": "status",
+            "user_id": user_id,
+            "status": "online"
+        })
 
-    def disconnect(self, conversation_id: int, websocket: WebSocket):
+    async def disconnect(self, conversation_id: int, user_id: int, websocket: WebSocket):
         conns = self.connections.get(conversation_id, [])
         if websocket in conns:
             conns.remove(websocket)
+        if user_id in self.online_users[conversation_id]:
+            self.online_users[conversation_id].remove(user_id)
+        await self.broadcast(conversation_id, {
+            "type": "status",
+            "user_id": user_id,
+            "status": "offline"
+        })
 
     async def broadcast(self, conversation_id: int, payload: dict):
         for websocket in self.connections.get(conversation_id, []):
-            await websocket.send_json(payload)
+            try:
+                await websocket.send_json(payload)
+            except Exception:
+                pass
 
 
 manager = ConnectionManager()
@@ -188,7 +205,13 @@ def send_message(
     db.commit()
     db.refresh(msg)
 
-    # Regular chat messages do not create persistent DB notifications to avoid indicator spam
+    if msg.message_type == "quotation_request":
+        push_notification(
+            db,
+            receiver_id,
+            "Quotation Requested",
+            f"Customer {user.first_name} requested a quotation: {msg.content}"
+        )
     return msg
 
 
@@ -359,13 +382,78 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int):
             await websocket.close(code=1008)
             return
 
-        await manager.connect(conversation_id, websocket)
+        await manager.connect(conversation_id, user.id, websocket)
+
+        # Broadcast initial online status checklist
+        await websocket.send_json({
+            "type": "status_initial",
+            "online_users": list(manager.online_users[conversation_id])
+        })
 
         while True:
             content = await websocket.receive_text()
             receiver_id = (
                 conversation.participant_2_id if conversation.participant_1_id == user.id else conversation.participant_1_id
             )
+
+            # Intercept system delete message events
+            if content.startswith("__delete__:"):
+                try:
+                    target_msg_id = int(content.split(":", 1)[1])
+                    target_msg = db.query(Message).filter(Message.id == target_msg_id).first()
+                    if target_msg and (target_msg.sender_id == user.id or user.role == "admin"):
+                        db.delete(target_msg)
+                        db.commit()
+                        await manager.broadcast(
+                            conversation_id,
+                            {
+                                "type": "delete",
+                                "message_id": target_msg_id,
+                            }
+                        )
+                except Exception:
+                    pass
+                continue
+
+            # Intercept system reaction events
+            if content.startswith("__reaction__:"):
+                try:
+                    parts = content.split(":", 2)
+                    target_msg_id = int(parts[1])
+                    emoji = parts[2]
+                    
+                    target_msg = db.query(Message).filter(Message.id == target_msg_id).first()
+                    if target_msg:
+                        msg_payload = {}
+                        if target_msg.content.startswith("{") and target_msg.content.endswith("}"):
+                            try:
+                                msg_payload = json.loads(target_msg.content)
+                            except Exception:
+                                msg_payload = {"text": target_msg.content, "type": "text"}
+                        else:
+                            msg_payload = {"text": target_msg.content, "type": "text"}
+                        
+                        reactions = msg_payload.get("reactions", {})
+                        if not emoji:
+                            reactions.pop(str(user.user_id), None)
+                        else:
+                            reactions[str(user.user_id)] = emoji
+                        
+                        msg_payload["reactions"] = reactions
+                        target_msg.content = json.dumps(msg_payload)
+                        db.commit()
+                        
+                        await manager.broadcast(
+                            conversation_id,
+                            {
+                                "type": "reaction",
+                                "message_id": target_msg_id,
+                                "reactions": reactions,
+                            }
+                        )
+                except Exception:
+                    pass
+                continue
 
             msg = Message(
                 conversation_id=conversation_id,
@@ -378,8 +466,6 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int):
             db.add(msg)
             db.commit()
             db.refresh(msg)
-
-            # Regular chat messages do not create persistent DB notifications to avoid indicator spam
 
             await manager.broadcast(
                 conversation_id,
@@ -394,7 +480,7 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int):
                 },
             )
     except WebSocketDisconnect:
-        manager.disconnect(conversation_id, websocket)
+        await manager.disconnect(conversation_id, user.id, websocket)
     finally:
         db.close()
 

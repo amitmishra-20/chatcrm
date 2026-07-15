@@ -339,6 +339,7 @@ export default function Home() {
   const [payingInvoice, setPayingInvoice] = useState<any>(null);
   const [paymentMethod, setPaymentMethod] = useState<string>("UPI");
   const [payAmount, setPayAmount] = useState<string>("");
+  const [onlineUsers, setOnlineUsers] = useState<number[]>([]);
 
   const [chatQuery, setChatQuery] = useState("");
   const [chatResults, setChatResults] = useState<ChatSearchUser[]>([]);
@@ -770,6 +771,45 @@ export default function Home() {
     
     ws.onmessage = (event) => {
       const msg = JSON.parse(event.data);
+      
+      if (msg.type === "status_initial") {
+        setOnlineUsers(msg.online_users || []);
+        return;
+      }
+      if (msg.type === "status") {
+        if (msg.status === "online") {
+          setOnlineUsers((prev) => Array.from(new Set([...prev, msg.user_id])));
+        } else {
+          setOnlineUsers((prev) => prev.filter((id) => id !== msg.user_id));
+        }
+        return;
+      }
+      if (msg.type === "delete") {
+        setMessages((prev) => prev.filter((m) => m.id !== msg.message_id));
+        return;
+      }
+      if (msg.type === "reaction") {
+        setMessages((prev) =>
+          prev.map((m) => {
+            if (m.id === msg.message_id) {
+              let parsedPayload = { text: m.content, type: "text", reactions: {} };
+              try {
+                if (m.content.startsWith("{") && m.content.endsWith("}")) {
+                  parsedPayload = JSON.parse(m.content);
+                }
+              } catch {}
+              parsedPayload.reactions = msg.reactions;
+              return {
+                ...m,
+                content: JSON.stringify(parsedPayload),
+              };
+            }
+            return m;
+          })
+        );
+        return;
+      }
+
       setMessages((prev) => [...prev, msg]);
       
       const isSystemMsg = msg.content === "__typing__" || msg.content === "__stop_typing__" || msg.content?.startsWith("__seen__:") || msg.content?.startsWith("__delete__:");
@@ -799,7 +839,7 @@ export default function Home() {
       ws.close();
       setSocket(null);
     };
-  }, [selectedConversation, token, currentUser]);
+  }, [selectedConversation, token, currentUser?.id]);
 
   // 5 Minute Inactivity Session Lockout/Logout
   useEffect(() => {
@@ -1808,6 +1848,7 @@ export default function Home() {
                       apiRequest={apiRequest}
                       onSendMessage={handleSendMessage}
                       onDeleteMessageLocal={handleDeleteMessageLocal}
+                      onlineUsers={onlineUsers}
                       role={role}
                       quotations={quotations}
                       offersByQuotation={offersByQuotation}
