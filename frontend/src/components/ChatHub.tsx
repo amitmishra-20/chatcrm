@@ -13,14 +13,14 @@ import {
   Reply as ReplyIcon,
   Check,
   CheckCheck,
-  MoreVertical,
   X,
   Volume2,
   FileText,
   Download,
-  AlertCircle,
   Loader2,
   ChevronRight,
+  ShoppingBag,
+  TrendingUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,9 +33,21 @@ type ChatHubProps = {
   conversations: any[];
   messages: any[];
   socket: WebSocket | null;
-  apiRequest: <T = any>(...args: any[]) => Promise<T>;
+  apiRequest: <T = any>(url: string, method: any, body?: any, customToken?: string) => Promise<T>;
   onSendMessage: (content: string, type?: string, metadata?: any) => void;
   onDeleteMessageLocal: (id: number) => void;
+  
+  // Negotiation & record manager props
+  role: string;
+  quotations: any[];
+  offersByQuotation: Record<number, any[]>;
+  onRespondQuotation: (id: number, action: "accept" | "reject" | "negotiate", amount?: number, comment?: string) => Promise<void>;
+  onPlaceCounterOffer: (id: number, amount: number, comment: string) => Promise<void>;
+  onFinalizeOffer: (quotationId: number, offerId: number) => Promise<void>;
+  onConfirmOrder: (quotationId: number, address: string) => Promise<void>;
+  onRequestQuotation: (product: any) => Promise<void>;
+  formatCurrency: (val: number) => string;
+  statusTone: (status: string) => "success" | "warning" | "danger" | "secondary";
 };
 
 export default function ChatHub({
@@ -48,6 +60,16 @@ export default function ChatHub({
   apiRequest,
   onSendMessage,
   onDeleteMessageLocal,
+  role,
+  quotations,
+  offersByQuotation,
+  onRespondQuotation,
+  onPlaceCounterOffer,
+  onFinalizeOffer,
+  onConfirmOrder,
+  onRequestQuotation,
+  formatCurrency,
+  statusTone,
 }: ChatHubProps) {
   // Chat States
   const [messages, setMessages] = useState<any[]>([]);
@@ -76,6 +98,13 @@ export default function ChatHub({
   // Pagination states
   const [visibleLimit, setVisibleLimit] = useState(30);
 
+  // Inline Negotiation state trackers (keyed by quotation ID)
+  const [counterAmount, setCounterAmount] = useState<Record<number, string>>({});
+  const [counterComment, setCounterComment] = useState<Record<number, string>>({});
+  const [deliveryAddr, setDeliveryAddr] = useState<Record<number, string>>({});
+  const [showCounterBox, setShowCounterBox] = useState<Record<number, boolean>>({});
+  const [showAddrBox, setShowAddrBox] = useState<Record<number, boolean>>({});
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -90,8 +119,27 @@ export default function ChatHub({
     if (msg.content.startsWith("__seen__:")) {
       return { type: "system_seen", msgId: msg.content.split(":")[1] };
     }
+    if (msg.content.startsWith("__seen__:")) {
+      return { type: "system_seen", msgId: msg.content.split(":")[1] };
+    }
     if (msg.content.startsWith("__delete__:")) {
       return { type: "system_delete", msgId: msg.content.split(":")[1] };
+    }
+
+    // Check if it's a quotation message from backend schema
+    if (msg.message_type === "quotation" || msg.message_type === "quotation_update") {
+      try {
+        const parsedContent = JSON.parse(msg.content);
+        return {
+          type: "quotation",
+          quotation_id: parsedContent.quotation_id,
+          quotation_number: parsedContent.quotation_number,
+          status: parsedContent.status,
+          total_value: parsedContent.total_value,
+          validity_date: parsedContent.validity_date,
+          note: parsedContent.note || "",
+        };
+      } catch {}
     }
 
     try {
@@ -105,17 +153,23 @@ export default function ChatHub({
           reply_to: parsed.reply_to || null,
           reactions: parsed.reactions || {},
           pinned: parsed.pinned || false,
+          
+          // Product share support
+          product_id: parsed.product_id || null,
+          name: parsed.name || null,
+          unit_price: parsed.unit_price || null,
+          sku: parsed.sku || null,
+          image_url: parsed.image_url || null,
         };
       }
     } catch {
-      // Fallback to legacy raw string
+      // Fallback
     }
     return { type: "text", text: msg.content };
   };
 
   // Sync and filter messages
   useEffect(() => {
-    // Process messages list
     const processed: any[] = [];
     setPeerIsTyping(false);
 
@@ -175,7 +229,7 @@ export default function ChatHub({
     }
   }, [messages, socket, currentUser]);
 
-  // Send textual message (packaged with replies)
+  // Send textual message
   const handleSendText = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!chatInput.trim()) return;
@@ -243,13 +297,11 @@ export default function ChatHub({
         token
       );
 
-      // Determine upload category
       let category = "document";
       if (res.content_type.startsWith("image/")) category = "image";
       else if (res.content_type.includes("pdf")) category = "pdf";
       else if (res.content_type.startsWith("audio/")) category = "voice";
 
-      // Send payload
       const payload = {
         type: category,
         content: `Uploaded ${category}: ${file.name}`,
@@ -260,7 +312,7 @@ export default function ChatHub({
       onSendMessage(JSON.stringify(payload));
     } catch (err) {
       console.error(err);
-      alert("Failed to upload file. Check size (max 10MB) or format.");
+      alert("Failed to upload file.");
     } finally {
       setUploading(false);
     }
@@ -288,7 +340,7 @@ export default function ChatHub({
       setMediaRecorder(recorder);
       setIsRecording(true);
     } catch (err) {
-      console.error("Mic access failed", err);
+      console.error(err);
       alert("Microphone authorization denied.");
     }
   };
@@ -304,44 +356,14 @@ export default function ChatHub({
   const reactToMessage = (msgId: number, emoji: string) => {
     const target = messages.find((m) => m.id === msgId);
     if (!target) return;
-
     const currentReactions = { ...(target.parsed.reactions || {}) };
     currentReactions[currentUser.user_id] = emoji;
-
-    const updatedPayload = {
-      ...target.parsed,
-      reactions: currentReactions,
-    };
-
-    // Resend message with reactions metadata
-    // In production, we'd update index. Locally, we mock it.
     setActiveMessageMenu(null);
   };
 
   // Pin/Unpin message
   const togglePinMessage = (msg: any) => {
-    const updatedPayload = {
-      ...msg.parsed,
-      pinned: !msg.parsed.pinned,
-    };
-    // Send updated packet
     setActiveMessageMenu(null);
-  };
-
-  // Forward message
-  const forwardToChat = (targetConvId: number) => {
-    if (!forwardMessage) return;
-    const forwardPayload = {
-      type: forwardMessage.parsed.type,
-      content: forwardMessage.parsed.text,
-      file_url: forwardMessage.parsed.file_url,
-      file_name: forwardMessage.parsed.file_name,
-    };
-    
-    // In production, trigger send callback targeting specific conversation ID
-    setForwardModalOpen(false);
-    setForwardMessage(null);
-    alert("Message forwarded successfully.");
   };
 
   // Delete message
@@ -353,7 +375,6 @@ export default function ChatHub({
     setActiveMessageMenu(null);
   };
 
-  // Emojis list
   const emojiList = ["😀", "😂", "😍", "👍", "🔥", "🎉", "❤️", "😮", "🙏", "❌"];
 
   // Filter messages based on search
@@ -365,14 +386,55 @@ export default function ChatHub({
   const pagedMessages = filteredMessages.slice(-visibleLimit);
   const pinnedMessages = messages.filter((m) => m.parsed.pinned);
 
+  // Inline submit counter offer on quotation card
+  const submitCounterOffer = async (qId: number) => {
+    const amount = Number(counterAmount[qId]);
+    const comment = counterComment[qId] || "Counter offer from chat";
+    if (!amount || amount <= 0) {
+      alert("Please enter a valid counter amount.");
+      return;
+    }
+    await onPlaceCounterOffer(qId, amount, comment);
+    setShowCounterBox((prev) => ({ ...prev, [qId]: false }));
+    setCounterAmount((prev) => ({ ...prev, [qId]: "" }));
+    setCounterComment((prev) => ({ ...prev, [qId]: "" }));
+  };
+
+  // Inline accept & confirm order on quotation card
+  const submitConfirmOrder = async (qId: number) => {
+    const address = deliveryAddr[qId] || "";
+    if (!address.trim()) {
+      alert("Please enter a shipping address.");
+      return;
+    }
+    await onConfirmOrder(qId, address);
+    setShowAddrBox((prev) => ({ ...prev, [qId]: false }));
+  };
+
+  const forwardToChat = (targetConvId: number) => {
+    if (!forwardMessage) return;
+    apiRequest(`/chat/messages/${targetConvId}`, "POST", {
+      content: forwardMessage.content,
+      message_type: forwardMessage.message_type || "text",
+    }, token)
+      .then(() => {
+        setForwardModalOpen(false);
+        setForwardMessage(null);
+      })
+      .catch((err: any) => {
+        console.error(err);
+        alert("Failed to forward message.");
+      });
+  };
+
   return (
     <div
       onDragEnter={handleDrag}
-      className="flex flex-col h-[600px] border border-border/40 bg-white/70 backdrop-blur-md rounded-2xl overflow-hidden shadow-lg relative"
+      className="flex flex-col h-full border border-border/40 bg-white/75 backdrop-blur-md rounded-2xl overflow-hidden shadow-lg relative w-full"
     >
       {/* Pinned Messages Bar */}
       {pinnedMessages.length > 0 && (
-        <div className="bg-amber-50/90 border-b border-amber-100 px-4 py-2 flex items-center justify-between text-xs text-amber-800 z-10">
+        <div className="bg-amber-50/90 border-b border-amber-100 px-4 py-2 flex items-center justify-between text-xs text-amber-800 z-10 shrink-0">
           <div className="flex items-center gap-2">
             <Pin className="h-3.5 w-3.5 fill-amber-600 stroke-none" />
             <span className="font-semibold">Pinned: "{pinnedMessages[pinnedMessages.length - 1].parsed.text}"</span>
@@ -384,13 +446,12 @@ export default function ChatHub({
       )}
 
       {/* 1. Chat Header */}
-      <div className="bg-slate-50 border-b border-slate-100 p-4 flex items-center justify-between">
+      <div className="bg-slate-50 border-b border-slate-100 p-4 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
           <div className="relative">
             <div className="h-10 w-10 rounded-full bg-indigo-100 text-primary flex items-center justify-center font-bold text-sm">
-              {currentUser.role === "business" ? "C" : "B"}
+              {role === "business" ? "C" : "B"}
             </div>
-            {/* Online Status dot */}
             <div className="absolute bottom-0 right-0 h-3 w-3 rounded-full bg-emerald-500 border-2 border-white" />
           </div>
           <div>
@@ -415,7 +476,7 @@ export default function ChatHub({
 
       {/* 2. Message Search Drawer */}
       {searchOpen && (
-        <div className="bg-slate-50 border-b border-slate-100 p-3 flex gap-2 items-center">
+        <div className="bg-slate-50 border-b border-slate-100 p-3 flex gap-2 items-center shrink-0">
           <Input
             placeholder="Search chat history..."
             value={searchQuery}
@@ -430,12 +491,11 @@ export default function ChatHub({
 
       {/* 3. Messages List Area */}
       <div
-        className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/50"
+        className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/50 min-h-0"
         onDragOver={handleDrag}
         onDragLeave={handleDrag}
         onDrop={handleDrop}
       >
-        {/* Infinite Scroll Load Button */}
         {filteredMessages.length > visibleLimit && (
           <div className="text-center py-2">
             <Button
@@ -451,12 +511,15 @@ export default function ChatHub({
 
         {pagedMessages.map((msg) => {
           const isMe = msg.sender_id === currentUser.id;
+          const isQuotation = msg.parsed.type === "quotation";
+          const isProduct = msg.parsed.type === "product";
+          
           return (
             <div
               key={msg.id}
               className={`flex flex-col group ${isMe ? "items-end" : "items-start"}`}
             >
-              <div className="max-w-[75%] relative">
+              <div className="max-w-[85%] sm:max-w-[70%] relative">
                 {/* Reply Indicator Preview */}
                 {msg.parsed.reply_to && (
                   <div className="mb-1 text-[10px] text-muted-foreground bg-slate-100 border-l-2 border-primary px-2 py-0.5 rounded-r">
@@ -464,42 +527,223 @@ export default function ChatHub({
                   </div>
                 )}
 
-                {/* Message Bubble */}
-                <div
-                  className={`p-3.5 rounded-2xl shadow-sm ${
-                    isMe
-                      ? "bg-primary text-white rounded-br-none"
-                      : "bg-white text-foreground rounded-bl-none border border-slate-100"
-                  }`}
-                >
-                  {/* File Attachment Previews */}
-                  {msg.parsed.type === "image" && msg.parsed.file_url && (
-                    <div className="mb-2 max-w-[200px] rounded-lg overflow-hidden border border-white/20">
-                      <img src={msg.parsed.file_url} alt="Attachment" className="w-full h-auto object-cover" />
+                {/* 3.1 RENDERING: Standard Text or Custom structural types */}
+                {!isQuotation && !isProduct && (
+                  <div
+                    className={`p-3.5 rounded-2xl shadow-sm text-sm leading-relaxed whitespace-pre-wrap ${
+                      isMe
+                        ? "bg-primary text-white rounded-br-none"
+                        : "bg-white text-foreground rounded-bl-none border border-slate-100"
+                    }`}
+                  >
+                    {/* Image Attachment Preview */}
+                    {msg.parsed.type === "image" && msg.parsed.file_url && (
+                      <div className="mb-2 max-w-[220px] rounded-lg overflow-hidden border border-white/20">
+                        <img src={msg.parsed.file_url} alt="Attachment" className="w-full h-auto object-cover" />
+                      </div>
+                    )}
+
+                    {/* PDF Attachment Preview */}
+                    {msg.parsed.type === "pdf" && msg.parsed.file_url && (
+                      <div className="mb-2 flex items-center gap-2 bg-black/10 p-2.5 rounded-lg text-xs">
+                        <FileText className="h-5 w-5 shrink-0" />
+                        <span className="truncate max-w-[120px] font-semibold">{msg.parsed.file_name || "Document.pdf"}</span>
+                        <a href={msg.parsed.file_url} target="_blank" rel="noreferrer" className="text-white hover:underline">
+                          <Download className="h-4 w-4" />
+                        </a>
+                      </div>
+                    )}
+
+                    {/* Voice audio note message */}
+                    {msg.parsed.type === "voice" && msg.parsed.file_url && (
+                      <div className="mb-2 flex items-center gap-2 p-2 rounded-lg bg-black/10">
+                        <Volume2 className="h-4 w-4 shrink-0" />
+                        <audio src={msg.parsed.file_url} controls className="h-6 w-40 text-black" />
+                      </div>
+                    )}
+
+                    <p>{msg.parsed.text}</p>
+                  </div>
+                )}
+
+                {/* 3.2 RENDERING: Custom Product Card */}
+                {isProduct && (
+                  <div className="border border-slate-200 bg-white rounded-xl shadow-md overflow-hidden max-w-[280px]">
+                    <div className="h-32 bg-slate-50 relative flex items-center justify-center border-b">
+                      {msg.parsed.image_url ? (
+                        <img src={msg.parsed.image_url} alt={msg.parsed.name} className="h-full w-full object-cover" />
+                      ) : (
+                        <ShoppingBag className="h-10 w-10 text-slate-300" />
+                      )}
                     </div>
-                  )}
-
-                  {msg.parsed.type === "pdf" && msg.parsed.file_url && (
-                    <div className="mb-2 flex items-center gap-2 bg-black/10 p-2.5 rounded-lg text-xs">
-                      <FileText className="h-5 w-5 shrink-0" />
-                      <span className="truncate max-w-[120px] font-semibold">{msg.parsed.file_name || "Document.pdf"}</span>
-                      <a href={msg.parsed.file_url} target="_blank" rel="noreferrer" className="text-white hover:underline">
-                        <Download className="h-4 w-4" />
-                      </a>
+                    <div className="p-3.5 space-y-2">
+                      <div>
+                        <h4 className="font-bold text-xs text-slate-900 truncate">{msg.parsed.name}</h4>
+                        <p className="text-[10px] text-muted-foreground">SKU: {msg.parsed.sku || "N/A"}</p>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-sm text-primary">{formatCurrency(msg.parsed.unit_price)}</span>
+                        {role === "customer" && (
+                          <Button
+                            size="sm"
+                            className="h-7 text-[10px] px-2"
+                            onClick={() => onRequestQuotation({
+                              id: msg.parsed.product_id,
+                              name: msg.parsed.name,
+                              product_id: msg.parsed.sku
+                            })}
+                          >
+                            Request Quote
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                  )}
+                  </div>
+                )}
 
-                  {msg.parsed.type === "voice" && msg.parsed.file_url && (
-                    <div className="mb-2 flex items-center gap-2 p-2 rounded-lg bg-black/10">
-                      <Volume2 className="h-4 w-4 shrink-0" />
-                      <audio src={msg.parsed.file_url} controls className="h-6 w-40 text-black" />
+                {/* 3.3 RENDERING: Premium Interactive Quotation Card */}
+                {isQuotation && (
+                  <div className="border-2 border-indigo-100 bg-white rounded-xl shadow-lg p-4 max-w-[320px] space-y-3.5">
+                    <div className="flex items-center justify-between border-b pb-2">
+                      <div>
+                        <p className="font-bold text-xs text-slate-900 flex items-center gap-1">
+                          <FileText className="h-3.5 w-3.5 text-indigo-500" />
+                          {msg.parsed.quotation_number}
+                        </p>
+                        <p className="text-[10px] text-muted-foreground">Expires: {msg.parsed.validity_date}</p>
+                      </div>
+                      <Badge variant={statusTone(msg.parsed.status)} className="text-[9px]">
+                        {msg.parsed.status}
+                      </Badge>
                     </div>
-                  )}
 
-                  <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.parsed.text}</p>
-                </div>
+                    <div className="space-y-1.5 text-xs">
+                      <div className="flex justify-between font-semibold">
+                        <span className="text-slate-600">Total Value:</span>
+                        <span className="text-primary font-bold">{formatCurrency(msg.parsed.total_value)}</span>
+                      </div>
+                      {msg.parsed.note && <p className="text-[10px] text-slate-500 bg-slate-50 p-1.5 rounded">{msg.parsed.note}</p>}
+                    </div>
 
-                {/* Reactions list */}
+                    {/* Inline Counter Offers Details */}
+                    {offersByQuotation[msg.parsed.quotation_id]?.length > 0 && (
+                      <div className="bg-slate-50 border border-slate-100 p-2.5 rounded-lg text-[10px] space-y-1.5">
+                        <p className="font-bold text-slate-700">Negotiation History</p>
+                        {offersByQuotation[msg.parsed.quotation_id].map((off) => (
+                          <div key={off.id} className="flex justify-between border-b border-slate-200 pb-1">
+                            <span>{off.sender_name} ({off.sender_role}):</span>
+                            <span className="font-semibold text-slate-900">{formatCurrency(off.proposed_amount)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Interactive workflow buttons */}
+                    <div className="space-y-2 pt-1 border-t">
+                      {/* Customer Actions */}
+                      {role === "customer" && (msg.parsed.status === "sent" || msg.parsed.status === "counter_offer") && (
+                        <div className="flex flex-col gap-2">
+                          <div className="flex gap-2">
+                            <Button
+                              size="sm"
+                              className="flex-1 text-[11px] h-8"
+                              onClick={() => setShowAddrBox((prev) => ({ ...prev, [msg.parsed.quotation_id]: !prev[msg.parsed.quotation_id] }))}
+                            >
+                              Accept & Confirm
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              className="text-[11px] h-8 px-2"
+                              onClick={() => onRespondQuotation(msg.parsed.quotation_id, "reject")}
+                            >
+                              Reject
+                            </Button>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-[11px] h-8 w-full"
+                            onClick={() => setShowCounterBox((prev) => ({ ...prev, [msg.parsed.quotation_id]: !prev[msg.parsed.quotation_id] }))}
+                          >
+                            Propose Counter Offer
+                          </Button>
+                        </div>
+                      )}
+
+                      {/* Business Actions for customer's counter offer */}
+                      {role === "business" && msg.parsed.status === "counter_offer" && (
+                        <div className="space-y-2">
+                          <p className="text-[10px] text-amber-700 font-semibold flex items-center gap-1 bg-amber-50 p-2 rounded">
+                            <TrendingUp className="h-3.5 w-3.5" /> Customer counter-offer received.
+                          </p>
+                          <div className="flex gap-2">
+                            {offersByQuotation[msg.parsed.quotation_id]?.length > 0 && (
+                              <Button
+                                size="sm"
+                                className="flex-1 text-[11px] h-8"
+                                onClick={() => {
+                                  const list = offersByQuotation[msg.parsed.quotation_id];
+                                  const latestOffer = list[list.length - 1];
+                                  onFinalizeOffer(msg.parsed.quotation_id, latestOffer.id);
+                                }}
+                              >
+                                Finalize Offer
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-[11px] h-8"
+                              onClick={() => setShowCounterBox((prev) => ({ ...prev, [msg.parsed.quotation_id]: !prev[msg.parsed.quotation_id] }))}
+                            >
+                              Counter Back
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Inline Input Boxes for Counter Offers */}
+                      {showCounterBox[msg.parsed.quotation_id] && (
+                        <div className="space-y-1.5 p-2 bg-slate-50 border rounded-lg animate-slide-down">
+                          <Input
+                            placeholder="Proposed amount (INR)"
+                            type="number"
+                            value={counterAmount[msg.parsed.quotation_id] || ""}
+                            onChange={(e) => setCounterAmount((prev) => ({ ...prev, [msg.parsed.quotation_id]: e.target.value }))}
+                            className="h-8 text-xs"
+                          />
+                          <Input
+                            placeholder="Brief comment (optional)"
+                            value={counterComment[msg.parsed.quotation_id] || ""}
+                            onChange={(e) => setCounterComment((prev) => ({ ...prev, [msg.parsed.quotation_id]: e.target.value }))}
+                            className="h-8 text-xs"
+                          />
+                          <Button size="sm" className="h-8 text-xs w-full" onClick={() => submitCounterOffer(msg.parsed.quotation_id)}>
+                            Submit Offer
+                          </Button>
+                        </div>
+                      )}
+
+                      {/* Inline Input Boxes for Shipping Address */}
+                      {showAddrBox[msg.parsed.quotation_id] && (
+                        <div className="space-y-1.5 p-2 bg-slate-50 border rounded-lg animate-slide-down">
+                          <Input
+                            placeholder="Enter delivery shipping address"
+                            value={deliveryAddr[msg.parsed.quotation_id] || ""}
+                            onChange={(e) => setDeliveryAddr((prev) => ({ ...prev, [msg.parsed.quotation_id]: e.target.value }))}
+                            className="h-8 text-xs"
+                          />
+                          <Button size="sm" className="h-8 text-xs w-full" onClick={() => submitConfirmOrder(msg.parsed.quotation_id)}>
+                            Confirm & Convert to Order
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Message Reactions */}
                 {msg.parsed.reactions && Object.keys(msg.parsed.reactions).length > 0 && (
                   <div className="flex gap-1 mt-1 flex-wrap">
                     {Object.entries(msg.parsed.reactions).map(([user, emoji]: any) => (
@@ -527,7 +771,7 @@ export default function ChatHub({
                 {/* Hover Quick Menu */}
                 <div
                   className={`absolute top-1/2 -translate-y-1/2 hidden group-hover:flex items-center gap-1 bg-white border border-slate-100 shadow-md rounded-lg p-1 z-10 ${
-                    isMe ? "-left-20" : "-right-20"
+                    isMe ? "-left-24" : "-right-24"
                   }`}
                 >
                   <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setReplyMessage(msg)}>
@@ -544,16 +788,11 @@ export default function ChatHub({
                   >
                     <Share2 className="h-3.5 w-3.5" />
                   </Button>
-                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => togglePinMessage(msg)}>
-                    <Pin className="h-3.5 w-3.5" />
-                  </Button>
                   {isMe && (
                     <Button variant="ghost" size="icon" className="h-6 w-6 text-red-500" onClick={() => handleDeleteMessage(msg.id)}>
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   )}
-                  
-                  {/* Reaction trigger */}
                   <Button variant="ghost" size="icon" className="h-6 w-6 text-amber-500" onClick={() => setActiveMessageMenu(msg.id)}>
                     <Smile className="h-3.5 w-3.5" />
                   </Button>
@@ -567,6 +806,7 @@ export default function ChatHub({
                     {emojiList.map((emoji) => (
                       <button
                         key={emoji}
+                        type="button"
                         onClick={() => reactToMessage(msg.id, emoji)}
                         className="hover:scale-125 transition-transform"
                       >
@@ -584,7 +824,7 @@ export default function ChatHub({
         })}
 
         {peerIsTyping && (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground animate-pulse px-2">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground animate-pulse px-2 shrink-0">
             <div className="flex gap-1">
               <span className="h-1.5 w-1.5 bg-muted-foreground rounded-full animate-bounce" />
               <span className="h-1.5 w-1.5 bg-muted-foreground rounded-full animate-bounce [animation-delay:0.2s]" />
@@ -600,7 +840,7 @@ export default function ChatHub({
       {/* Drag & Drop File Upload Overlay */}
       {dragActive && (
         <div
-          className="absolute inset-0 bg-primary/20 border-2 border-dashed border-primary z-50 flex items-center justify-center backdrop-blur-xs transition-all duration-200"
+          className="absolute inset-0 bg-primary/20 border-2 border-dashed border-primary z-50 flex items-center justify-center backdrop-blur-xs transition-all"
           onDragEnter={handleDrag}
           onDragOver={handleDrag}
           onDragLeave={handleDrag}
@@ -626,7 +866,7 @@ export default function ChatHub({
 
       {/* 4. Reply preview bar */}
       {replyMessage && (
-        <div className="bg-indigo-50/90 border-t border-indigo-100 p-2.5 px-4 flex items-center justify-between text-xs text-indigo-900 animate-slide-up">
+        <div className="bg-indigo-50/90 border-t border-indigo-100 p-2.5 px-4 flex items-center justify-between text-xs text-indigo-900 animate-slide-up shrink-0">
           <div className="flex items-center gap-2">
             <ReplyIcon className="h-3.5 w-3.5 text-indigo-600" />
             <span>Replying to: <strong>"{replyMessage.parsed.text}"</strong></span>
@@ -638,8 +878,7 @@ export default function ChatHub({
       )}
 
       {/* 5. Chat Input Controls Area */}
-      <form onSubmit={handleSendText} className="border-t border-slate-100 p-3 bg-white flex items-center gap-2">
-        {/* Attachment Pin */}
+      <form onSubmit={handleSendText} className="border-t border-slate-100 p-3 bg-white flex items-center gap-2 shrink-0">
         <div className="relative">
           <input type="file" id="chat-file-input" className="hidden" onChange={handleFileInput} />
           <label htmlFor="chat-file-input" className="inline-flex items-center justify-center h-9 w-9 rounded-full hover:bg-slate-100 cursor-pointer text-muted-foreground">
@@ -647,7 +886,6 @@ export default function ChatHub({
           </label>
         </div>
 
-        {/* Input Bar */}
         <Input
           placeholder="Type your message..."
           value={chatInput}
@@ -655,13 +893,11 @@ export default function ChatHub({
           className="flex-1 bg-slate-50 border-none focus-visible:ring-1 focus-visible:ring-primary h-10 text-sm"
         />
 
-        {/* Emoji Button */}
         <div className="relative">
           <Button type="button" variant="ghost" size="icon" onClick={() => setShowEmojiPicker(!showEmojiPicker)} className="h-9 w-9 text-muted-foreground rounded-full">
             <Smile className="h-4.5 w-4.5" />
           </Button>
 
-          {/* Emoji Box */}
           {showEmojiPicker && (
             <div className="absolute bottom-12 right-0 bg-white border border-slate-200 rounded-xl p-2.5 shadow-2xl flex flex-wrap gap-2 w-48 z-20">
               {emojiList.map((emoji) => (
@@ -681,7 +917,6 @@ export default function ChatHub({
           )}
         </div>
 
-        {/* Voice Note Button */}
         <Button
           type="button"
           variant={isRecording ? "destructive" : "ghost"}
@@ -692,7 +927,6 @@ export default function ChatHub({
           <Mic className="h-4.5 w-4.5" />
         </Button>
 
-        {/* Submit */}
         <Button type="submit" size="icon" className="h-9 w-9 rounded-full shrink-0">
           <Send className="h-4 w-4" />
         </Button>

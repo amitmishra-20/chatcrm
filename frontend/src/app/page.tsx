@@ -830,7 +830,7 @@ export default function Home() {
           }));
         }
 
-        if (selectedConversation) {
+        if (selectedConversation && !socket) {
           const latestMessages = await apiRequest<any[]>(
             `/chat/messages/${selectedConversation}`,
             "GET",
@@ -851,6 +851,7 @@ export default function Home() {
     openedOfferPanel,
     role,
     selectedBusinessCatalogId,
+    socket,
   ]);
 
   const signOut = () => {
@@ -1414,7 +1415,7 @@ export default function Home() {
   };
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-screen-2xl flex-col gap-4 px-3 py-3 md:px-6 md:py-5">
+    <main className="mx-auto flex min-h-screen w-full max-w-full flex-col gap-4 px-4 py-3 md:px-8 md:py-5">
       <section className="grid min-h-[calc(100vh-2rem)] grid-cols-1 gap-4 lg:grid-cols-[250px_1fr]">
         
         {/* Navigation Sidebar */}
@@ -1575,7 +1576,7 @@ export default function Home() {
           )}
 
           {activeTab === "chat" && (
-            <div className="flex flex-col lg:flex-row gap-4 h-[600px]">
+            <div className="flex flex-col lg:flex-row gap-4 h-[calc(100vh-14rem)] min-h-[600px] w-full">
               
               {/* Left sidebar: active conversations selector */}
               <Card className="w-full lg:w-72 border-[#E8EAF5] bg-white flex flex-col h-full shadow-sm">
@@ -1660,14 +1661,37 @@ export default function Home() {
                       apiRequest={apiRequest}
                       onSendMessage={handleSendMessage}
                       onDeleteMessageLocal={handleDeleteMessageLocal}
+                      role={role}
+                      quotations={quotations}
+                      offersByQuotation={offersByQuotation}
+                      onRespondQuotation={respondQuotation}
+                      onPlaceCounterOffer={placeCounterOffer}
+                      onFinalizeOffer={finalizeOffer}
+                      onConfirmOrder={confirmOrderFromQuotation}
+                      onRequestQuotation={requestQuotationForProduct}
+                      formatCurrency={formatCurrency}
+                      statusTone={statusTone}
                     />
                   </div>
                   {/* Chat Records sidebar panel */}
                   <ChatDrawer
                     peerUser={{ id: selectedConversationMeta?.peer_id }}
+                    role={role}
                     quotations={quotations}
                     orders={orders}
                     invoices={invoices}
+                    products={products}
+                    chatQuoteValidity={chatQuoteValidity}
+                    setChatQuoteValidity={setChatQuoteValidity}
+                    chatQuoteDiscount={chatQuoteDiscount}
+                    setChatQuoteDiscount={setChatQuoteDiscount}
+                    chatQuoteShipping={chatQuoteShipping}
+                    setChatQuoteShipping={setChatQuoteShipping}
+                    chatQuoteLines={chatQuoteLines}
+                    setChatQuoteLines={setChatQuoteLines}
+                    onSendProductCard={handleSendMessage}
+                    onSendChatQuotation={saveChatQuotation}
+                    onRequestQuotation={requestQuotationForProduct}
                     onViewQuotation={(q) => {
                       setSelectedConversation(null); // Deselect chat to view details
                       setActiveTab("quotations");
