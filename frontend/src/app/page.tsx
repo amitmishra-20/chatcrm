@@ -10,6 +10,7 @@ import {
   CreditCard,
   Ellipsis,
   Eye,
+  EyeOff,
   FileText,
   Info,
   ImagePlus,
@@ -340,6 +341,7 @@ export default function Home() {
   const [paymentMethod, setPaymentMethod] = useState<string>("UPI");
   const [payAmount, setPayAmount] = useState<string>("");
   const [onlineUsers, setOnlineUsers] = useState<number[]>([]);
+  const [editingProduct, setEditingProduct] = useState<any | null>(null);
 
   const [chatQuery, setChatQuery] = useState("");
   const [chatResults, setChatResults] = useState<ChatSearchUser[]>([]);
@@ -843,33 +845,6 @@ export default function Home() {
     };
   }, [selectedConversation, token, currentUser?.id]);
 
-  // 5 Minute Inactivity Session Lockout/Logout
-  useEffect(() => {
-    if (!token) return;
-
-    let timeoutId: NodeJS.Timeout;
-
-    const logoutUser = () => {
-      signOut();
-      notifyWarning("Logged out automatically due to 5 minutes of inactivity.");
-    };
-
-    const resetTimer = () => {
-      if (timeoutId) clearTimeout(timeoutId);
-      timeoutId = setTimeout(logoutUser, 300000);
-    };
-
-    const events = ["mousemove", "mousedown", "keypress", "scroll", "touchstart"];
-    events.forEach((name) => window.addEventListener(name, resetTimer));
-
-    resetTimer();
-
-    return () => {
-      if (timeoutId) clearTimeout(timeoutId);
-      events.forEach((name) => window.removeEventListener(name, resetTimer));
-    };
-  }, [token]);
-
   useEffect(() => {
     if (!token) return;
     const interval = setInterval(async () => {
@@ -1121,8 +1096,15 @@ export default function Home() {
         if (!uploaded) return;
         image_url = uploaded;
       }
-      await apiRequest("/products", "POST", { ...productForm, image_url }, token);
-      notifySuccess("Product saved");
+      
+      if (editingProduct) {
+        await apiRequest(`/products/${editingProduct.id}`, "PUT", { ...productForm, image_url }, token);
+        notifySuccess("Product updated");
+      } else {
+        await apiRequest("/products", "POST", { ...productForm, image_url }, token);
+        notifySuccess("Product saved");
+      }
+      
       setProductForm({
         product_id: "",
         name: "",
@@ -1136,6 +1118,7 @@ export default function Home() {
         status: "active",
       });
       setProductImageFile(null);
+      setEditingProduct(null);
       setShowAddProductForm(false);
       await authedLoad();
     } catch (e) {
@@ -1143,6 +1126,43 @@ export default function Home() {
     }
   };
 
+  const startEditProduct = (product: any) => {
+    setEditingProduct(product);
+    setProductForm({
+      product_id: product.product_id || "",
+      name: product.name || "",
+      category: product.category || "",
+      description: product.description || "",
+      image_url: product.image_url || "",
+      sku_code: product.sku_code || "",
+      unit_price: product.unit_price || 0,
+      tax_percentage: product.tax_percentage || 0,
+      available_quantity: product.available_quantity || 0,
+      status: product.status || "active",
+    });
+    setShowAddProductForm(true);
+  };
+
+  const toggleAddProductForm = () => {
+    if (showAddProductForm) {
+      setEditingProduct(null);
+      setProductForm({
+        product_id: "",
+        name: "",
+        category: "",
+        description: "",
+        image_url: "",
+        sku_code: "",
+        unit_price: 0,
+        tax_percentage: 0,
+        available_quantity: 0,
+        status: "active",
+      });
+      setProductImageFile(null);
+    }
+    setShowAddProductForm(!showAddProductForm);
+  };
+ 
   const deleteProduct = async (id: number) => {
     await apiRequest(`/products/${id}`, "DELETE", undefined, token);
     notifySuccess("Product deleted");
@@ -1463,7 +1483,7 @@ export default function Home() {
     await apiRequest(
       `/chat/messages/${conversationId}`,
       "POST",
-      { content: text, message_type: "text" },
+      { content: text, message_type: "quotation_request" },
       token,
     );
 
@@ -1773,7 +1793,7 @@ export default function Home() {
                   <div className="flex items-center justify-between">
                     <CardTitle className="text-md">Conversations</CardTitle>
                     <Button variant="outline" size="icon" className="h-7 w-7" onClick={searchChatUsers}>
-                      <SearchCheck className="h-4 w-4" />
+                      <Search className="h-4 w-4" />
                     </Button>
                   </div>
                   <Input
@@ -2058,7 +2078,7 @@ export default function Home() {
                 <h2 className="text-2xl">Products</h2>
                 {role === "business" && (
                   <Button
-                    onClick={() => setShowAddProductForm(!showAddProductForm)}
+                    onClick={toggleAddProductForm}
                   >
                     <PackagePlus className="mr-1 h-4 w-4" /> Add Product
                   </Button>
@@ -2066,9 +2086,11 @@ export default function Home() {
               </div>
 
               {showAddProductForm && role === "business" && (
-                <Card className="border-[#E8EAF5] bg-white">
-                  <CardHeader>
-                    <CardTitle>Catalog Creation</CardTitle>
+                <Card className="mb-6 border-[#E5E8F5]">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm font-bold uppercase tracking-wider text-slate-800">
+                      {editingProduct ? "Edit Product" : "Add New Product"}
+                    </CardTitle>
                   </CardHeader>
                   <CardContent>
                     <form onSubmit={saveProduct} className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -2366,14 +2388,21 @@ export default function Home() {
                             <td className="px-4 py-3">
                               <div className="flex gap-1">
                                 {role === "business" ? (
-                                  <>
-                                    <Button variant="ghost" size="icon" onClick={() => updateProductStatus(product.id, product.status !== "active")}>
-                                      <Pencil className="h-4 w-4" />
-                                    </Button>
-                                    <Button variant="ghost" size="icon" className="text-red-500" onClick={() => deleteProduct(product.id)}>
-                                      <Trash2 className="h-4 w-4" />
-                                    </Button>
-                                  </>
+                                    <>
+                                      <Button variant="ghost" size="icon" onClick={() => startEditProduct(product)} title="Edit Product">
+                                        <Pencil className="h-4 w-4" />
+                                      </Button>
+                                      <Button variant="ghost" size="icon" onClick={() => updateProductStatus(product.id, product.status !== "active")} title={product.status === "active" ? "Deactivate" : "Activate"}>
+                                        {product.status === "active" ? (
+                                          <Eye className="h-4 w-4 text-emerald-500" />
+                                        ) : (
+                                          <EyeOff className="h-4 w-4 text-slate-400" />
+                                        )}
+                                      </Button>
+                                      <Button variant="ghost" size="icon" className="text-red-500" onClick={() => deleteProduct(product.id)} title="Delete Product">
+                                        <Trash2 className="h-4 w-4" />
+                                      </Button>
+                                    </>
                                 ) : (
                                   <Button variant="outline" size="sm" onClick={() => requestQuotationForProduct(product)}>
                                     Request Quote
@@ -2802,11 +2831,11 @@ export default function Home() {
                           )}
                         </p>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2 md:gap-3">
                         {role === "customer" && i.payment_status !== "paid" && (
                           <Button
                             size="sm"
-                            className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                            className="h-9 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg px-3.5 shadow-2xs"
                             onClick={() => {
                               setPayingInvoice(i);
                               setPayAmount(String(i.balance_due));
@@ -2818,7 +2847,7 @@ export default function Home() {
                         )}
                         {(role === "business" || role === "admin") && (
                           <select
-                            className="soft-input max-w-[150px] h-8 py-0 px-2 text-xs"
+                            className="bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary/30 transition-all h-9 cursor-pointer w-28 text-slate-800"
                             value={i.payment_status || "pending"}
                             onChange={(e) =>
                               updateInvoicePaymentStatus(i.id, e.target.value)
@@ -2831,7 +2860,7 @@ export default function Home() {
                           </select>
                         )}
                         <a
-                          className="inline-flex items-center rounded-md border border-[#D8DCF0] px-3 h-8 text-xs text-[#364067] bg-white hover:bg-slate-50 transition-colors"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 h-9 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-slate-900 shadow-2xs transition-all"
                           href={invoiceDownloadUrl(i.invoice_number)}
                           target="_blank"
                           rel="noreferrer"
@@ -2841,10 +2870,11 @@ export default function Home() {
                         <Button
                           variant="outline"
                           size="sm"
+                          className="h-9 border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900 font-bold rounded-lg px-3.5 shadow-2xs gap-1.5 text-xs"
                           onClick={() => shareInvoice(i.invoice_number)}
                           disabled={sharingInvoiceId === i.invoice_number}
                         >
-                          <Share2 className="mr-1 h-4 w-4" />
+                          <Share2 className="h-4 w-4" />
                           {sharingInvoiceId === i.invoice_number
                             ? "Sharing..."
                             : "Share"}
@@ -2853,6 +2883,7 @@ export default function Home() {
                           <Button
                             variant="outline"
                             size="sm"
+                            className="h-9 border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900 font-bold rounded-lg px-3.5 shadow-2xs text-xs"
                             onClick={() =>
                               shareInvoiceToCustomer(i.invoice_number)
                             }

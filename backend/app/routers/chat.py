@@ -181,7 +181,7 @@ def get_messages(conversation_id: int, db: Session = Depends(get_db), user: User
 
 
 @router.post("/messages/{conversation_id}")
-def send_message(
+async def send_message(
     conversation_id: int,
     payload: dict,
     db: Session = Depends(get_db),
@@ -204,6 +204,20 @@ def send_message(
     db.add(msg)
     db.commit()
     db.refresh(msg)
+
+    # Broadcast to active WebSockets in the conversation room
+    await manager.broadcast(
+        conversation_id,
+        {
+            "id": msg.id,
+            "conversation_id": conversation_id,
+            "sender_id": user.id,
+            "receiver_id": receiver_id,
+            "content": content,
+            "message_type": msg.message_type,
+            "created_at": msg.created_at.isoformat(),
+        },
+    )
 
     if msg.message_type == "quotation_request":
         push_notification(

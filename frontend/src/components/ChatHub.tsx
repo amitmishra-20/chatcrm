@@ -413,6 +413,9 @@ export default function ChatHub({
 
   // Delete message
   const handleDeleteMessage = (msgId: number) => {
+    if (!window.confirm("Are you sure you want to delete this message? This action cannot be undone.")) {
+      return;
+    }
     if (socket && socket.readyState === WebSocket.OPEN) {
       socket.send(`__delete__:${msgId}`);
     }

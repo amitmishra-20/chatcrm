@@ -130,7 +130,7 @@ export default function BusinessDashboard({
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-foreground">
-              {formatCurrency(dashboard.total_revenue || 0)}
+              {formatCurrency(dashboard.total_sales || dashboard.total_revenue || 0)}
             </div>
             <div className="mt-1 flex items-center gap-1 text-xs text-emerald-600 font-semibold">
               <TrendingUp className="h-3.5 w-3.5" />

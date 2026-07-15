@@ -102,6 +102,7 @@ def business_dashboard(db: Session = Depends(get_db), user: User = Depends(requi
         "total_customers": total_customers,
         "total_orders": total_orders,
         "total_sales": total_sales,
+        "total_revenue": total_sales,
         "total_products": total_products,
         "total_quotations": total_quotations,
         "total_invoices": total_invoices,
