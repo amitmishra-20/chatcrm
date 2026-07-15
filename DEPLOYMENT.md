@@ -231,20 +231,35 @@ If things aren't working as expected, inspect the logs of your frontend and back
 
 ## Redeploying Updates
 
-When you make changes to the codebase and push them to your GitHub repository, you can pull the updates and build them automatically on the VPS using the redeployment script:
+To update your live website after making changes to the codebase, follow this two-step workflow:
 
+### Step 1: On your Local Computer (Push Changes)
+Whenever you modify files or add features on your local computer, open a terminal on your computer and run:
 ```bash
-# 1. Go to the project directory
+# 1. Stage all your changes
+git add .
+
+# 2. Commit the changes
+git commit -m "Describe what changes you made"
+
+# 3. Push to GitHub
+git push origin main
+```
+
+### Step 2: On your VPS Server (Pull and Make Live)
+Log into your VPS via SSH, go to the project directory, and run the redeployment script:
+```bash
+# 1. Navigate to the project directory
 cd /var/www/chatcrm
 
-# 2. Make sure the redeployment script is executable (first time only)
+# 2. Make the script executable (first time only)
 chmod +x deployment/redeploy.sh
 
-# 3. Run the redeployment script with sudo
+# 3. Run the update script with sudo
 sudo ./deployment/redeploy.sh
 ```
 
-The script automatically pulls the latest changes, updates python & npm dependencies, rebuilds the Next.js app, and restarts both services.
+The script automatically pulls the latest changes from GitHub, updates any Python and npm dependencies, rebuilds the Next.js frontend, and restarts both services.
 
 ---
 
