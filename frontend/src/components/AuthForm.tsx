@@ -9,8 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 type Role = "customer" | "business" | "admin";
 
 type AuthFormProps = {
-  onLoginSuccess: (token: string, role: Role, rememberMe: boolean) => void;
-  onRegisterSuccess: (token: string, role: Role) => void;
+  onLoginSuccess: (token: string, role: Role, rememberMe: boolean, refreshToken?: string) => void;
+  onRegisterSuccess: (token: string, role: Role, refreshToken?: string) => void;
   apiRequest: <T = any>(...args: any[]) => Promise<T>;
 };
 
@@ -72,14 +72,14 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
       form.append("password", loginPassword);
       form.append("remember_me", rememberMe.toString());
 
-      const res = await apiRequest<{ access_token: string; role: Role }>(
+      const res = await apiRequest<{ access_token: string; role: Role; refresh_token: string }>(
         "/auth/login",
         "POST",
         form,
         undefined,
         { "Content-Type": "application/x-www-form-urlencoded" }
       );
-      onLoginSuccess(res.access_token, res.role, rememberMe);
+      onLoginSuccess(res.access_token, res.role, rememberMe, res.refresh_token);
     } catch (err) {
       handleError(err);
     } finally {
@@ -108,12 +108,12 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
         payload.gst_number = registerData.gst_number.trim() || null;
       }
 
-      const res = await apiRequest<{ access_token: string; role: Role }>(
+      const res = await apiRequest<{ access_token: string; role: Role; refresh_token: string }>(
         "/auth/register",
         "POST",
         payload
       );
-      onRegisterSuccess(res.access_token, res.role);
+      onRegisterSuccess(res.access_token, res.role, res.refresh_token);
     } catch (err) {
       handleError(err);
     } finally {

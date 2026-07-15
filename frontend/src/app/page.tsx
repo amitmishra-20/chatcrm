@@ -702,6 +702,24 @@ export default function Home() {
   };
 
   useEffect(() => {
+    const handleRefresh = (e: Event) => {
+      const newToken = (e as CustomEvent).detail;
+      setToken(newToken);
+    };
+    const handleExpired = () => {
+      signOut();
+      notifyError("Session expired. Please log in again.");
+    };
+
+    window.addEventListener("token-refreshed", handleRefresh);
+    window.addEventListener("session-expired", handleExpired);
+    return () => {
+      window.removeEventListener("token-refreshed", handleRefresh);
+      window.removeEventListener("session-expired", handleExpired);
+    };
+  }, []);
+
+  useEffect(() => {
     authedLoad();
   }, [token]);
 
@@ -855,29 +873,52 @@ export default function Home() {
   ]);
 
   const signOut = () => {
+    if (token) {
+      apiRequest("/auth/logout", "POST", undefined, token).catch(() => {});
+    }
     setToken("");
     setCurrentUser(null);
     setSelectedConversation(null);
     setMessages([]);
     localStorage.removeItem("chatcrm_token");
+    localStorage.removeItem("chatcrm_refresh_token");
     localStorage.removeItem("chatcrm_role");
   };
 
-  const handleLoginSuccess = (loginToken: string, userRole: Role, rememberMe: boolean) => {
+  const handleLoginSuccess = (
+    loginToken: string,
+    userRole: Role,
+    rememberMe: boolean,
+    refreshToken?: string,
+  ) => {
     setToken(loginToken);
     setRole(userRole);
     if (rememberMe) {
       localStorage.setItem("chatcrm_token", loginToken);
       localStorage.setItem("chatcrm_role", userRole);
+      if (refreshToken) {
+        localStorage.setItem("chatcrm_refresh_token", refreshToken);
+      }
+    } else {
+      if (refreshToken) {
+        localStorage.setItem("chatcrm_refresh_token", refreshToken);
+      }
     }
     notifySuccess("Login successful");
   };
 
-  const handleRegisterSuccess = (registerToken: string, userRole: Role) => {
+  const handleRegisterSuccess = (
+    registerToken: string,
+    userRole: Role,
+    refreshToken?: string,
+  ) => {
     setToken(registerToken);
     setRole(userRole);
     localStorage.setItem("chatcrm_token", registerToken);
     localStorage.setItem("chatcrm_role", userRole);
+    if (refreshToken) {
+      localStorage.setItem("chatcrm_refresh_token", refreshToken);
+    }
     notifySuccess("Registration successful");
   };
 
