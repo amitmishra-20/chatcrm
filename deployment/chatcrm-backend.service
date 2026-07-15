@@ -1,0 +1,16 @@
+[Unit]
+Description=ChatCRM FastAPI Backend
+After=network.target
+
+[Service]
+User={{USER}}
+WorkingDirectory={{WORKDIR}}/backend
+ExecStart={{WORKDIR}}/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --root-path /api
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+# Load env variables
+EnvironmentFile={{WORKDIR}}/backend/.env
+
+[Install]
+WantedBy=multi-user.target
