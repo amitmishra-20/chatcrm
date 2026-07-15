@@ -22,6 +22,7 @@ type BusinessDashboardProps = {
   conversations: any[];
   products: any[];
   notifications: any[];
+  quotations: any[];
   formatCurrency: (value: number) => string;
   formatStatusLabel: (value: string) => string;
   statusTone: (status: string) => "success" | "warning" | "danger" | "secondary";
@@ -35,6 +36,7 @@ export default function BusinessDashboard({
   conversations,
   products,
   notifications,
+  quotations,
   formatCurrency,
   formatStatusLabel,
   statusTone,
@@ -43,16 +45,51 @@ export default function BusinessDashboard({
 }: BusinessDashboardProps) {
   // SVG Chart interactive states
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const [selectedProductFilter, setSelectedProductFilter] = useState<string>("all");
 
-  // Mock revenue chart data (based on dashboard metrics or trends)
-  const chartData = dashboard.revenue_trend || [
-    { label: "Jan", value: 15000 },
-    { label: "Feb", value: 23000 },
-    { label: "Mar", value: 32000 },
-    { label: "Apr", value: 28000 },
-    { label: "May", value: 45000 },
-    { label: "Jun", value: 68000 },
-  ];
+  // Dynamic revenue trend data filtered by product
+  const getDynamicTrendData = () => {
+    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    
+    // Initialize 6 trailing months
+    const trendList: { label: string; monthVal: number; yearVal: number; value: number }[] = [];
+    const now = new Date();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      trendList.push({
+        label: `${monthNames[d.getMonth()]} ${d.getFullYear().toString().slice(-2)}`,
+        monthVal: d.getMonth(),
+        yearVal: d.getFullYear(),
+        value: 0,
+      });
+    }
+
+    orders.forEach((order) => {
+      if (!order.order_date) return;
+      const oDate = new Date(order.order_date);
+      const oMonth = oDate.getMonth();
+      const oYear = oDate.getFullYear();
+      
+      const match = trendList.find((t) => t.monthVal === oMonth && t.yearVal === oYear);
+      if (!match) return;
+
+      if (selectedProductFilter === "all") {
+        match.value += Number(order.total_amount || 0);
+      } else {
+        const qtn = quotations.find((q) => q.id === order.quotation_id);
+        if (qtn && qtn.items) {
+          const item = qtn.items.find((it: any) => String(it.product_id) === selectedProductFilter);
+          if (item) {
+            match.value += Number(item.subtotal || 0);
+          }
+        }
+      }
+    });
+
+    return trendList.map((t) => ({ label: t.label, value: t.value }));
+  };
+
+  const chartData = getDynamicTrendData();
 
   // Helper values for SVG chart
   const width = 600;
@@ -169,9 +206,23 @@ export default function BusinessDashboard({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="border-border/40 bg-white/80 backdrop-blur-sm lg:col-span-2 shadow-sm">
           <CardHeader>
-            <div className="flex items-center gap-2 text-primary">
-              <BarChart3 className="h-5 w-5" />
-              <CardTitle className="text-lg">Revenue Trends</CardTitle>
+            <div className="flex flex-row items-center justify-between">
+              <div className="flex items-center gap-2 text-primary">
+                <BarChart3 className="h-5 w-5" />
+                <CardTitle className="text-lg">Revenue Trends</CardTitle>
+              </div>
+              <select
+                className="soft-input-sm max-w-[180px] bg-white border border-slate-200"
+                value={selectedProductFilter}
+                onChange={(e) => setSelectedProductFilter(e.target.value)}
+              >
+                <option value="all">All Products</option>
+                {products.map((p) => (
+                  <option key={p.id} value={String(p.id)}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
             </div>
             <CardDescription>Monthly workspace earnings representation.</CardDescription>
           </CardHeader>

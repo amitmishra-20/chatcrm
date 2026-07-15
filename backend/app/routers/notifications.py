@@ -48,3 +48,11 @@ def unread_count(db: Session = Depends(get_db), user: User = Depends(get_current
         or 0
     )
     return {"unread_count": count}
+
+
+@router.delete("/clear-all")
+def clear_all_notifications(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    db.query(Notification).filter(Notification.user_id == user.id).delete(synchronize_session=False)
+    db.commit()
+    return {"message": "All notifications cleared"}
+

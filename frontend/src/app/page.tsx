@@ -960,6 +960,19 @@ export default function Home() {
     socket.send(content);
   };
 
+  const handleSendProductCard = (product: any) => {
+    const payload = {
+      type: "product",
+      content: `Product Shared: ${product.name}`,
+      product_id: product.product_id,
+      name: product.name,
+      unit_price: product.unit_price,
+      sku: product.sku,
+      image_url: product.image_url,
+    };
+    handleSendMessage(JSON.stringify(payload));
+  };
+
   const handleDeleteMessageLocal = (msgId: number) => {
     setMessages((prev) => prev.filter((m) => m.id !== msgId));
   };
@@ -1146,17 +1159,21 @@ export default function Home() {
     await authedLoad();
   };
 
-  const placeCounterOffer = async (id: number) => {
-    const amount = offerAmount[id];
-    const comment = offerComment[id];
-    if (!amount || amount <= 0) {
+  const placeCounterOffer = async (
+    id: number,
+    amount?: number,
+    comment?: string,
+  ) => {
+    const finalAmount = amount !== undefined ? amount : offerAmount[id];
+    const finalComment = comment !== undefined ? comment : offerComment[id];
+    if (!finalAmount || finalAmount <= 0) {
       notifyWarning("Enter a proposed amount");
       return;
     }
     await apiRequest(
       `/quotations/${id}/negotiate`,
       "POST",
-      { proposed_amount: amount, comment },
+      { proposed_amount: finalAmount, comment: finalComment },
       token,
     );
     notifySuccess("Negotiation offer sent");
@@ -1247,6 +1264,26 @@ export default function Home() {
     await apiRequest("/profile/me", "PATCH", profileForm, token);
     notifySuccess("Profile updated");
     await authedLoad();
+  };
+
+  const markAllNotificationsAsRead = async () => {
+    try {
+      await apiRequest("/notifications/read-all", "PATCH", undefined, token);
+      notifySuccess("All notifications marked as read");
+      await authedLoad();
+    } catch (e) {
+      notifyError(parseError(e));
+    }
+  };
+
+  const clearAllNotifications = async () => {
+    try {
+      await apiRequest("/notifications/clear-all", "DELETE", undefined, token);
+      notifySuccess("All notifications cleared");
+      await authedLoad();
+    } catch (e) {
+      notifyError(parseError(e));
+    }
   };
 
   const confirmOrderFromQuotation = async (
@@ -1607,6 +1644,7 @@ export default function Home() {
                 conversations={conversations}
                 products={products}
                 notifications={notifications}
+                quotations={quotations}
                 formatCurrency={formatCurrency}
                 formatStatusLabel={formatStatusLabel}
                 statusTone={statusTone}
@@ -1730,7 +1768,7 @@ export default function Home() {
                     setChatQuoteShipping={setChatQuoteShipping}
                     chatQuoteLines={chatQuoteLines}
                     setChatQuoteLines={setChatQuoteLines}
-                    onSendProductCard={handleSendMessage}
+                    onSendProductCard={handleSendProductCard}
                     onSendChatQuotation={saveChatQuotation}
                     onRequestQuotation={requestQuotationForProduct}
                     onViewQuotation={(q) => {
@@ -2693,12 +2731,25 @@ export default function Home() {
 
           {activeTab === "notifications" && (
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-2xl">Notifications</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+                <div>
+                  <h2 className="text-2xl font-semibold text-[#1A1C29]">Notifications</h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">Stay updated on sales activities and transactions.</p>
+                </div>
                 <div className="flex items-center gap-2">
                   <UiBadge variant="secondary">
                     {unreadNotificationCount} unread
                   </UiBadge>
+                  {unreadNotificationCount > 0 && (
+                    <Button variant="outline" size="sm" className="h-8 text-xs" onClick={markAllNotificationsAsRead}>
+                      Mark all read
+                    </Button>
+                  )}
+                  {notifications.length > 0 && (
+                    <Button variant="destructive" size="sm" className="h-8 text-xs bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-700 border-none" onClick={clearAllNotifications}>
+                      Clear all
+                    </Button>
+                  )}
                 </div>
               </div>
               {notifications.map((n) => (

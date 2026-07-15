@@ -188,7 +188,7 @@ def send_message(
     db.commit()
     db.refresh(msg)
 
-    push_notification(db, receiver_id, "New Message", f"You received a new message from {user.first_name}")
+    # Regular chat messages do not create persistent DB notifications to avoid indicator spam
     return msg
 
 
@@ -379,7 +379,7 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int):
             db.commit()
             db.refresh(msg)
 
-            push_notification(db, receiver_id, "New Message", f"You received a new message from {user.first_name}")
+            # Regular chat messages do not create persistent DB notifications to avoid indicator spam
 
             await manager.broadcast(
                 conversation_id,
