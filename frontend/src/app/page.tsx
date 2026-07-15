@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpDown,
   Bell,
@@ -27,6 +27,7 @@ import {
   Trash2,
   UserCircle,
   Users,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -288,8 +289,12 @@ export default function Home() {
   const [authHydrated, setAuthHydrated] = useState(false);
   const [token, setToken] = useState("");
   const [role, setRole] = useState<Role>("customer");
-  const [activeTab, setActiveTab] = useState<MainTab>("overview");
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [activeTab, setActiveTab] = useState<MainTab>("overview");
+  const activeTabRef = useRef<MainTab>("overview");
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
   const [error, setError] = useState("");
 
   const [products, setProducts] = useState<Product[]>([]);
@@ -331,6 +336,9 @@ export default function Home() {
   });
   const [productImageFile, setProductImageFile] = useState<File | null>(null);
   const [uploadingProductImage, setUploadingProductImage] = useState(false);
+  const [payingInvoice, setPayingInvoice] = useState<any>(null);
+  const [paymentMethod, setPaymentMethod] = useState<string>("UPI");
+  const [payAmount, setPayAmount] = useState<string>("");
 
   const [chatQuery, setChatQuery] = useState("");
   const [chatResults, setChatResults] = useState<ChatSearchUser[]>([]);
@@ -764,17 +772,23 @@ export default function Home() {
       const msg = JSON.parse(event.data);
       setMessages((prev) => [...prev, msg]);
       
-      // Trigger HTML5 Browser Notification if page is hidden
-      if (document.hidden && msg.sender_id !== currentUser?.id) {
-        if (msg.content && msg.content !== "__typing__" && msg.content !== "__stop_typing__" && !msg.content.startsWith("__seen__:") && !msg.content.startsWith("__delete__:")) {
-          let textToShow = msg.content;
-          try {
-            if (msg.content.startsWith("{") && msg.content.endsWith("}")) {
-              const parsed = JSON.parse(msg.content);
-              textToShow = parsed.content || parsed.text || "Attached media";
-            }
-          } catch {}
-          notifyBrowser("New Chat Message", textToShow);
+      const isSystemMsg = msg.content === "__typing__" || msg.content === "__stop_typing__" || msg.content?.startsWith("__seen__:") || msg.content?.startsWith("__delete__:");
+      if (!isSystemMsg && msg.sender_id !== currentUser?.id) {
+        let textToShow = msg.content;
+        try {
+          if (msg.content.startsWith("{") && msg.content.endsWith("}")) {
+            const parsed = JSON.parse(msg.content);
+            textToShow = parsed.content || parsed.text || "Shared product/quotation";
+          }
+        } catch {}
+
+        if (document.hidden || activeTabRef.current !== "chat" || selectedConversation !== msg.conversation_id) {
+          const conv = conversations.find((c) => c.conversation_id === msg.conversation_id);
+          const senderName = conv ? (conv.peer_business_name || conv.peer_name || conv.peer_email) : "Partner";
+          const alertText = `New message from ${senderName}: ${textToShow}`;
+          
+          notifyBrowser("New Chat Message", alertText);
+          notifyInfo(alertText);
         }
       }
     };
@@ -786,6 +800,33 @@ export default function Home() {
       setSocket(null);
     };
   }, [selectedConversation, token, currentUser]);
+
+  // 5 Minute Inactivity Session Lockout/Logout
+  useEffect(() => {
+    if (!token) return;
+
+    let timeoutId: NodeJS.Timeout;
+
+    const logoutUser = () => {
+      signOut();
+      notifyWarning("Logged out automatically due to 5 minutes of inactivity.");
+    };
+
+    const resetTimer = () => {
+      if (timeoutId) clearTimeout(timeoutId);
+      timeoutId = setTimeout(logoutUser, 300000);
+    };
+
+    const events = ["mousemove", "mousedown", "keypress", "scroll", "touchstart"];
+    events.forEach((name) => window.addEventListener(name, resetTimer));
+
+    resetTimer();
+
+    return () => {
+      if (timeoutId) clearTimeout(timeoutId);
+      events.forEach((name) => window.removeEventListener(name, resetTimer));
+    };
+  }, [token]);
 
   useEffect(() => {
     if (!token) return;
@@ -1286,6 +1327,28 @@ export default function Home() {
     }
   };
 
+  const submitPayment = async () => {
+    if (!payingInvoice) return;
+    const amt = Number(payAmount);
+    if (isNaN(amt) || amt <= 0 || amt > payingInvoice.balance_due) {
+      notifyWarning("Please enter a valid payment amount");
+      return;
+    }
+    try {
+      await apiRequest(
+        `/invoices/${payingInvoice.id}/pay`,
+        "POST",
+        { payment_method: paymentMethod, amount: amt },
+        token,
+      );
+      notifySuccess(`Payment of ${formatCurrency(amt)} via ${paymentMethod} successful!`);
+      setPayingInvoice(null);
+      await authedLoad();
+    } catch (e) {
+      notifyError(parseError(e));
+    }
+  };
+
   const confirmOrderFromQuotation = async (
     quotationId: number,
     deliveryAddressInput?: string,
@@ -1330,20 +1393,25 @@ export default function Home() {
   };
 
   const requestQuotationForProduct = async (product: Product) => {
-    if (role !== "customer" || !selectedBusinessCatalogId) {
+    let businessId = selectedBusinessCatalogId;
+    if (!businessId && selectedConversation) {
+      businessId = selectedConversationMeta?.peer_id || null;
+    }
+
+    if (role !== "customer" || !businessId) {
       notifyWarning("Select a business first");
       return;
     }
 
     let conversationId = businessConversations.find(
-      (conversation) => conversation.peer_id === selectedBusinessCatalogId,
+      (conversation) => conversation.peer_id === businessId,
     )?.conversation_id;
 
     if (!conversationId) {
       const created = await apiRequest<{ conversation_id: number }>(
         "/chat/conversations/create",
         "POST",
-        { peer_id: selectedBusinessCatalogId },
+        { peer_id: businessId },
         token,
       );
       conversationId = created.conversation_id;
@@ -2658,22 +2726,56 @@ export default function Home() {
                 {invoices.map((i) => (
                   <div
                     key={i.id}
-                    className="rounded-xl border border-[#E8EAF5] bg-white p-3"
+                    className="rounded-xl border border-[#E8EAF5] bg-white p-4 shadow-sm space-y-3"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <p className="font-semibold text-[#20253C]">
+                        <p className="font-semibold text-[#20253C] text-sm">
                           {i.invoice_number}
                         </p>
-                        <p className="text-xs text-[#74809F]">
-                          {i.payment_status} |{" "}
-                          {formatCurrency(Number(i.grand_total || 0))}
+                        <p className="text-xs text-[#74809F] mt-1 space-x-2 flex items-center flex-wrap gap-1">
+                          <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${
+                            i.payment_status === "paid"
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              : i.payment_status === "partial"
+                              ? "bg-sky-50 text-sky-700 border border-sky-200"
+                              : "bg-amber-50 text-amber-700 border border-amber-200"
+                          }`}>
+                            {i.payment_status}
+                          </span>
+                          <span>•</span>
+                          <span>Total: {formatCurrency(Number(i.grand_total || 0))}</span>
+                          {Number(i.amount_paid) > 0 && (
+                            <>
+                              <span>•</span>
+                              <span className="text-emerald-600 font-medium">Paid: {formatCurrency(Number(i.amount_paid))}</span>
+                            </>
+                          )}
+                          {Number(i.balance_due) > 0 && (
+                            <>
+                              <span>•</span>
+                              <span className="text-rose-600 font-medium">Due: {formatCurrency(Number(i.balance_due))}</span>
+                            </>
+                          )}
                         </p>
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {role === "customer" && i.payment_status !== "paid" && (
+                          <Button
+                            size="sm"
+                            className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                            onClick={() => {
+                              setPayingInvoice(i);
+                              setPayAmount(String(i.balance_due));
+                              setPaymentMethod("UPI");
+                            }}
+                          >
+                            Pay Invoice
+                          </Button>
+                        )}
                         {(role === "business" || role === "admin") && (
                           <select
-                            className="soft-input max-w-[150px]"
+                            className="soft-input max-w-[150px] h-8 py-0 px-2 text-xs"
                             value={i.payment_status || "pending"}
                             onChange={(e) =>
                               updateInvoicePaymentStatus(i.id, e.target.value)
@@ -2686,7 +2788,7 @@ export default function Home() {
                           </select>
                         )}
                         <a
-                          className="inline-flex items-center rounded-md border border-[#D8DCF0] px-3 py-1.5 text-sm text-[#364067]"
+                          className="inline-flex items-center rounded-md border border-[#D8DCF0] px-3 h-8 text-xs text-[#364067] bg-white hover:bg-slate-50 transition-colors"
                           href={invoiceDownloadUrl(i.invoice_number)}
                           target="_blank"
                           rel="noreferrer"
@@ -2717,14 +2819,102 @@ export default function Home() {
                         )}
                       </div>
                     </div>
-                    {String(i.payment_status || "").toLowerCase() !==
-                      "paid" && (
-                      <p className="mt-2 text-xs font-medium text-rose-600">
-                        Unpaid: {formatCurrency(Number(i.grand_total || 0))}
-                      </p>
-                    )}
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {payingInvoice && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+              <div className="bg-white rounded-2xl border border-slate-100 max-w-md w-full p-6 space-y-4 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+                <div className="flex justify-between items-center pb-2 border-b">
+                  <h3 className="text-lg font-bold text-slate-900">Make Payment</h3>
+                  <button onClick={() => setPayingInvoice(null)} className="text-slate-400 hover:text-slate-600 transition-colors">
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+                
+                <div className="space-y-3">
+                  <div>
+                    <p className="text-xs text-muted-foreground">Invoice Number</p>
+                    <p className="text-sm font-semibold text-slate-800">{payingInvoice.invoice_number}</p>
+                  </div>
+                  
+                  <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">Grand Total</p>
+                      <p className="text-sm font-bold text-slate-800">{formatCurrency(payingInvoice.grand_total)}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-muted-foreground">Balance Due</p>
+                      <p className="text-sm font-bold text-rose-600">{formatCurrency(payingInvoice.balance_due)}</p>
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-slate-700">Select Payment Method</label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {["UPI", "CARD", "NETBANKING"].map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setPaymentMethod(m)}
+                          className={`py-2 px-3 text-xs font-bold rounded-lg border transition-all ${
+                            paymentMethod === m
+                              ? "bg-primary border-primary text-white shadow-sm"
+                              : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                          }`}
+                        >
+                          {m === "UPI" ? "UPI / QR" : m === "CARD" ? "Card" : "NetBanking"}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {paymentMethod === "UPI" && (
+                    <div className="flex flex-col items-center justify-center p-4 bg-[#F8FAFC] border border-dashed border-[#CBD5E1] rounded-xl space-y-2">
+                      <div className="h-28 w-28 bg-white border border-slate-200 rounded-lg flex items-center justify-center shadow-inner relative overflow-hidden">
+                        <div className="absolute inset-2 flex flex-col justify-between items-center opacity-70">
+                          <div className="flex justify-between w-full">
+                            <div className="h-3 w-3 bg-slate-900" />
+                            <div className="h-3 w-3 bg-slate-900" />
+                          </div>
+                          <div className="text-[7px] text-slate-400 font-mono tracking-tighter">SCAN TO PAY</div>
+                          <div className="flex justify-between w-full">
+                            <div className="h-3 w-3 bg-slate-900" />
+                            <div className="h-3 w-3 bg-slate-900" />
+                          </div>
+                        </div>
+                      </div>
+                      <p className="text-[10px] text-slate-500 font-medium">Scan QR using GPay, PhonePe, or PayTM</p>
+                    </div>
+                  )}
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700">Payment Amount (INR)</label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-2 text-xs font-bold text-slate-400">₹</span>
+                      <input
+                        type="number"
+                        className="soft-input pl-7"
+                        placeholder={`Max ${payingInvoice.balance_due}`}
+                        value={payAmount}
+                        onChange={(e) => setPayAmount(e.target.value)}
+                        max={payingInvoice.balance_due}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button variant="outline" size="sm" onClick={() => setPayingInvoice(null)}>
+                    Cancel
+                  </Button>
+                  <Button size="sm" onClick={submitPayment}>
+                    Process Payment
+                  </Button>
+                </div>
               </div>
             </div>
           )}

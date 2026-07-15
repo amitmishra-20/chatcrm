@@ -69,6 +69,54 @@ def update_payment_status(
     }
 
 
+@router.post("/{invoice_id}/pay")
+def pay_invoice_customer(
+    invoice_id: int,
+    payload: dict,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles(UserRole.CUSTOMER.value, UserRole.ADMIN.value)),
+):
+    invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+
+    order = db.query(Order).filter(Order.id == invoice.order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    if user.role == UserRole.CUSTOMER.value and order.customer_id != user.id:
+        raise HTTPException(status_code=403, detail="Not your invoice")
+
+    payment_method = str(payload.get("payment_method") or "UPI").strip().upper()
+    amount = float(payload.get("amount") or invoice.balance_due)
+    if amount <= 0:
+        raise HTTPException(status_code=400, detail="Invalid payment amount")
+
+    invoice.amount_paid = min(float(invoice.amount_paid or 0) + amount, float(invoice.grand_total or 0))
+    invoice.balance_due = max(0.0, float(invoice.grand_total or 0) - float(invoice.amount_paid or 0))
+
+    if invoice.balance_due <= 0:
+        invoice.payment_status = "paid"
+    else:
+        invoice.payment_status = "partial"
+
+    push_notification(
+        db,
+        order.business_id,
+        "Invoice Payment Received",
+        f"Payment of {amount:.2f} INR received via {payment_method} for Invoice {invoice.invoice_number}",
+    )
+    db.commit()
+
+    return {
+        "message": f"Payment of {amount} processed successfully via {payment_method}.",
+        "invoice_number": invoice.invoice_number,
+        "payment_status": invoice.payment_status,
+        "amount_paid": invoice.amount_paid,
+        "balance_due": invoice.balance_due,
+    }
+
+
 @router.post("/generate/{order_id}")
 def generate_invoice(
     order_id: int,

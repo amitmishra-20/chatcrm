@@ -25,6 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { apiUrl } from "@/lib/api";
 
 type ChatHubProps = {
   token: string;
@@ -97,6 +98,13 @@ export default function ChatHub({
 
   // Pagination states
   const [visibleLimit, setVisibleLimit] = useState(30);
+
+  const getImgUrl = (url: string | null | undefined) => {
+    if (!url) return "";
+    if (url.startsWith("http://") || url.startsWith("https://")) return url;
+    const cleanPath = url.startsWith("/") ? url : `/${url}`;
+    return apiUrl(cleanPath);
+  };
 
   // Inline Negotiation state trackers (keyed by quotation ID)
   const [counterAmount, setCounterAmount] = useState<Record<number, string>>({});
@@ -456,7 +464,11 @@ export default function ChatHub({
           </div>
           <div>
             <p className="font-bold text-sm text-foreground">
-              {conversations.find((c) => c.conversation_id === selectedConversation)?.peer_business_name || "Active Chat"}
+              {(() => {
+                const conv = conversations.find((c) => c.conversation_id === selectedConversation);
+                if (!conv) return "Active Chat";
+                return conv.peer_business_name || conv.peer_name || conv.peer_email || "Active Chat";
+              })()}
             </p>
             <p className="text-xs text-emerald-600 font-medium">Online</p>
           </div>
@@ -539,7 +551,7 @@ export default function ChatHub({
                     {/* Image Attachment Preview */}
                     {msg.parsed.type === "image" && msg.parsed.file_url && (
                       <div className="mb-2 max-w-[220px] rounded-lg overflow-hidden border border-white/20">
-                        <img src={msg.parsed.file_url} alt="Attachment" className="w-full h-auto object-cover" />
+                        <img src={getImgUrl(msg.parsed.file_url)} alt="Attachment" className="w-full h-auto object-cover" />
                       </div>
                     )}
 
@@ -548,7 +560,7 @@ export default function ChatHub({
                       <div className="mb-2 flex items-center gap-2 bg-black/10 p-2.5 rounded-lg text-xs">
                         <FileText className="h-5 w-5 shrink-0" />
                         <span className="truncate max-w-[120px] font-semibold">{msg.parsed.file_name || "Document.pdf"}</span>
-                        <a href={msg.parsed.file_url} target="_blank" rel="noreferrer" className="text-white hover:underline">
+                        <a href={getImgUrl(msg.parsed.file_url)} target="_blank" rel="noreferrer" className="text-white hover:underline">
                           <Download className="h-4 w-4" />
                         </a>
                       </div>
@@ -558,7 +570,7 @@ export default function ChatHub({
                     {msg.parsed.type === "voice" && msg.parsed.file_url && (
                       <div className="mb-2 flex items-center gap-2 p-2 rounded-lg bg-black/10">
                         <Volume2 className="h-4 w-4 shrink-0" />
-                        <audio src={msg.parsed.file_url} controls className="h-6 w-40 text-black" />
+                        <audio src={getImgUrl(msg.parsed.file_url)} controls className="h-6 w-40 text-black" />
                       </div>
                     )}
 
@@ -571,7 +583,7 @@ export default function ChatHub({
                   <div className="border border-slate-200 bg-white rounded-xl shadow-md overflow-hidden max-w-[280px]">
                     <div className="h-32 bg-slate-50 relative flex items-center justify-center border-b">
                       {msg.parsed.image_url ? (
-                        <img src={msg.parsed.image_url} alt={msg.parsed.name} className="h-full w-full object-cover" />
+                        <img src={getImgUrl(msg.parsed.image_url)} alt={msg.parsed.name} className="h-full w-full object-cover" />
                       ) : (
                         <ShoppingBag className="h-10 w-10 text-slate-300" />
                       )}

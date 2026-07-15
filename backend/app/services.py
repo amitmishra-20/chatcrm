@@ -50,28 +50,28 @@ def render_invoice_pdf(
 
     c.setFont("Helvetica-Bold", 11)
     c.drawString(40, y, business.business_name or f"{business.first_name} {business.last_name}")
-    c.setFont("Helvetica", 10)
+    c.drawRightString(555, y, f"Invoice #: {invoice.invoice_number}")
     y -= 14
-    c.drawString(40, y, f"Email: {business.email}")
-    y -= 14
-    c.drawString(40, y, f"Contact: {business.mobile_number}")
-    y -= 14
-    c.drawString(40, y, f"Address: {business.business_address or business.default_address or '-'}")
-    y -= 14
-    c.drawString(40, y, f"GSTIN: {business.gst_number or '-'}")
 
-    y += 56
     c.setFont("Helvetica", 10)
-    c.drawString(40, y, f"Invoice Number: {invoice.invoice_number}")
+    c.drawString(40, y, f"Email: {business.email}")
+    c.drawRightString(555, y, f"Date: {invoice.created_at.strftime('%d-%m-%Y')}")
+    y -= 14
+
+    c.drawString(40, y, f"Contact: {business.mobile_number}")
+    c.drawRightString(555, y, f"Order ID: {order.order_id}")
+    y -= 14
+
+    c.drawString(40, y, f"Address: {business.business_address or business.default_address or '-'}")
+    c.drawRightString(555, y, f"Tracking: {order.tracking_number}")
+    y -= 14
+
+    c.drawString(40, y, f"GSTIN: {business.gst_number or '-'}")
+    c.drawRightString(555, y, f"Status: {invoice.payment_status.upper()}")
     y -= 18
-    c.drawString(40, y, f"Order ID: {order.order_id}")
-    y -= 18
-    c.drawString(40, y, f"Tracking Number: {order.tracking_number}")
-    y -= 18
-    c.drawString(40, y, f"Payment Status: {invoice.payment_status}")
-    y -= 18
+
     c.drawString(40, y, f"Delivery Address: {order.delivery_address}")
-    y -= 22
+    y -= 24
 
     c.setFont("Helvetica-Bold", 10)
     c.drawString(40, y, "Bill To")
