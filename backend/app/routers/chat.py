@@ -425,9 +425,10 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int):
                     target_msg = db.query(Message).filter(Message.id == target_msg_id).first()
                     if target_msg:
                         msg_payload = {}
-                        if target_msg.content.startswith("{") and target_msg.content.endswith("}"):
+                        trimmed_content = target_msg.content.strip() if target_msg.content else ""
+                        if trimmed_content.startswith("{") and trimmed_content.endswith("}"):
                             try:
-                                msg_payload = json.loads(target_msg.content)
+                                msg_payload = json.loads(trimmed_content)
                             except Exception:
                                 msg_payload = {"text": target_msg.content, "type": "text"}
                         else:

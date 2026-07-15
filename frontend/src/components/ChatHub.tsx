@@ -132,9 +132,10 @@ export default function ChatHub({
     const processed: any[] = [];
     propMessages.forEach((msg) => {
       let parsed = { text: msg.content, type: "text", reactions: {} };
+      const trimmed = msg.content ? msg.content.trim() : "";
       try {
-        if (msg.content.startsWith("{") && msg.content.endsWith("}")) {
-          parsed = { ...parsed, ...JSON.parse(msg.content) };
+        if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+          parsed = { ...parsed, ...JSON.parse(trimmed) };
         }
       } catch {}
       // Skip typings in the persistent storage listing

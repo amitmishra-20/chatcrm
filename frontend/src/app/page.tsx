@@ -793,9 +793,10 @@ export default function Home() {
           prev.map((m) => {
             if (m.id === msg.message_id) {
               let parsedPayload = { text: m.content, type: "text", reactions: {} };
+              const trimmedContent = m.content ? m.content.trim() : "";
               try {
-                if (m.content.startsWith("{") && m.content.endsWith("}")) {
-                  parsedPayload = JSON.parse(m.content);
+                if (trimmedContent.startsWith("{") && trimmedContent.endsWith("}")) {
+                  parsedPayload = JSON.parse(trimmedContent);
                 }
               } catch {}
               parsedPayload.reactions = msg.reactions;
@@ -815,9 +816,10 @@ export default function Home() {
       const isSystemMsg = msg.content === "__typing__" || msg.content === "__stop_typing__" || msg.content?.startsWith("__seen__:") || msg.content?.startsWith("__delete__:");
       if (!isSystemMsg && msg.sender_id !== currentUser?.id) {
         let textToShow = msg.content;
+        const trimmedContent = msg.content ? msg.content.trim() : "";
         try {
-          if (msg.content.startsWith("{") && msg.content.endsWith("}")) {
-            const parsed = JSON.parse(msg.content);
+          if (trimmedContent.startsWith("{") && trimmedContent.endsWith("}")) {
+            const parsed = JSON.parse(trimmedContent);
             textToShow = parsed.content || parsed.text || "Shared product/quotation";
           }
         } catch {}
