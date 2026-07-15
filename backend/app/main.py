@@ -1,19 +1,38 @@
+import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
+from app.config import settings
 from app.database import Base, SessionLocal, engine
 from app.models import User, UserRole
 from app.routers import auth, chat, dashboard, invoices, notifications, orders, products, profile, quotations, search_admin
 from app.security import hash_password
+from app.middleware import SecurityHeadersMiddleware, RequestLoggingMiddleware
 
-Base.metadata.create_all(bind=engine)
+# Configure logging
+import os
+os.makedirs("storage", exist_ok=True)
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    handlers=[
+        logging.StreamHandler(),
+        logging.FileHandler("storage/app.log", encoding="utf-8")
+    ]
+)
+
+# Base.metadata.create_all(bind=engine)  # Managed by Alembic migrations
 
 app = FastAPI(title="ChatCRM API", version="1.0.0")
 
+# Register custom middlewares
+app.add_middleware(RequestLoggingMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[settings.ALLOWED_ORIGIN] if settings.ALLOWED_ORIGIN != "*" else ["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -78,9 +97,10 @@ def seed_admin_user():
                     mobile_number="0000000000",
                     email="admin@chatcrm.local",
                     address="",
-                    password_hash=hash_password("admin123"),
+                    password_hash=hash_password(settings.INITIAL_ADMIN_PASSWORD),
                     role=UserRole.ADMIN.value,
                     business_name="ChatCRM",
+                    is_email_verified=True,
                 )
             )
             db.commit()

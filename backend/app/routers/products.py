@@ -10,6 +10,7 @@ from app.database import get_db
 from app.deps import get_current_user, require_roles
 from app.models import Conversation, Order, Product, Quotation, User, UserRole
 from app.schemas import ProductIn, ProductOut
+from app.utils import validate_image_file, scan_file_for_virus
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -39,14 +40,24 @@ async def upload_product_image(
     file: UploadFile = File(...),
     _: User = Depends(require_roles(UserRole.BUSINESS.value, UserRole.ADMIN.value)),
 ):
-    if not file.content_type or not file.content_type.startswith("image/"):
-        raise HTTPException(status_code=400, detail="Only image files are allowed")
+    # 1. Read content
+    content = await file.read()
+    
+    # 2. Validate content type, magic bytes, Pillow structure, and file size
+    filename = file.filename or ""
+    validate_image_file(content, filename)
+    
+    # 3. Perform dummy virus scan hook
+    scan_file_for_virus(content, filename)
 
-    suffix = Path(file.filename or "").suffix.lower() or ".png"
+    suffix = Path(filename).suffix.lower() or ".png"
+    # Whitelist suffixes
+    if suffix not in {".png", ".jpg", ".jpeg", ".gif", ".webp"}:
+        raise HTTPException(status_code=400, detail="Unsupported file extension")
+
     file_name = f"{uuid4().hex}{suffix}"
     output_path = UPLOAD_DIR / file_name
 
-    content = await file.read()
     output_path.write_bytes(content)
 
     return {
@@ -57,9 +68,11 @@ async def upload_product_image(
 
 @router.get("/images/{file_name}")
 def product_image(file_name: str):
-    file_path = (UPLOAD_DIR / file_name).resolve()
-    if not str(file_path).startswith(str(UPLOAD_DIR.resolve())):
-        raise HTTPException(status_code=400, detail="Invalid file path")
+    # Sanitize file name to prevent path traversal
+    clean_filename = Path(file_name).name
+    file_path = (UPLOAD_DIR / clean_filename).resolve()
+    if file_path.parent != UPLOAD_DIR.resolve():
+        raise HTTPException(status_code=400, detail="Access denied")
     if not file_path.exists() or not file_path.is_file():
         raise HTTPException(status_code=404, detail="Image not found")
     return FileResponse(path=str(file_path))
