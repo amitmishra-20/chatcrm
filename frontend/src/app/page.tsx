@@ -2467,7 +2467,7 @@ export default function Home() {
                           <UiBadge variant={statusTone(o.status)}>{o.status}</UiBadge>
                           {(role === "business" || role === "admin") && (
                             <select
-                              className="soft-input text-[11px] h-8 max-w-[120px]"
+                              className="soft-input-sm max-w-[120px]"
                               value={o.status}
                               onChange={(e) => updateOrderStatus(o.id, e.target.value)}
                             >
@@ -2498,7 +2498,7 @@ export default function Home() {
                             
                             {(role === "business" || role === "admin") && (
                               <select
-                                className="soft-input text-[10px] h-7 w-full"
+                                className="soft-input-sm w-full"
                                 value={o.status}
                                 onChange={(e) => updateOrderStatus(o.id, e.target.value)}
                               >
