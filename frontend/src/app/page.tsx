@@ -24,6 +24,7 @@ import {
   Share2,
   Send,
   ShoppingCart,
+  Trash2,
   UserCircle,
   Users,
 } from "lucide-react";
@@ -31,10 +32,17 @@ import { toast } from "sonner";
 
 import { Badge as UiBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { apiRequest, apiUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
+
+// Import modular subcomponents
+import AuthForm from "@/components/AuthForm";
+import CustomerDashboard from "@/components/CustomerDashboard";
+import BusinessDashboard from "@/components/BusinessDashboard";
+import ChatHub from "@/components/ChatHub";
+import ChatDrawer from "@/components/ChatDrawer";
 
 type Role = "customer" | "business" | "admin";
 type MainTab =
@@ -98,41 +106,34 @@ type Quotation = {
     name?: string;
     email?: string;
     mobile_number?: string;
+    gst_number?: string;
+    default_address?: string;
   };
   business_details?: {
     name?: string;
     owner_name?: string;
+    email?: string;
+    mobile_number?: string;
+    address?: string;
     gst_number?: string;
   };
-  items?: Array<{
+  items: Array<{
     id: number;
+    product_id: number;
     product_name: string;
     product_code: string;
     product_image?: string;
     quantity: number;
     unit_price: number;
-    gst: number;
+    discount?: number;
+    gst?: number;
     subtotal: number;
   }>;
 };
 
-type Conversation = {
-  conversation_id: number;
-  peer_id: number;
-  peer_name: string;
-  peer_role: string;
-  peer_user_id?: string;
-};
-
-type ChatSearchUser = {
-  id: number;
-  user_id: string;
-  first_name: string;
-  last_name: string;
-  full_name: string;
-  email: string;
-  role: Role;
-  business_name?: string;
+type QuoteLine = {
+  productId: string;
+  quantity: number;
 };
 
 type Offer = {
@@ -146,13 +147,30 @@ type Offer = {
   created_at: string;
 };
 
-type QuoteLine = {
-  productId: string;
-  quantity: number;
+type Conversation = {
+  conversation_id: number;
+  peer_id: number;
+  peer_name: string;
+  peer_role: string;
+  peer_user_id?: string;
+  peer_email?: string;
+  peer_business_name?: string;
+};
+
+type ChatSearchUser = {
+  id: number;
+  user_id: string;
+  first_name: string;
+  last_name: string;
+  full_name: string;
+  email: string;
+  role: string;
+  business_name?: string;
 };
 
 const tabsByRole: Record<Role, MainTab[]> = {
   customer: [
+    "overview", // Added Overview to Customer tabs
     "chat",
     "products",
     "profile",
@@ -185,7 +203,7 @@ function parseError(err: unknown): string {
         ? parsed.detail
         : JSON.stringify(parsed.detail);
   } catch {
-    // No-op.
+    // No-op
   }
   return err.message || "Request failed";
 }
@@ -210,14 +228,6 @@ function notifyLoading(message: string) {
   return toast.loading(message, {
     icon: <Loader2 className="h-4 w-4 animate-spin" />,
   });
-}
-
-function decodeMessageContent(content: string): any {
-  try {
-    return JSON.parse(content);
-  } catch {
-    return null;
-  }
 }
 
 function shellTitle(tab: MainTab): string {
@@ -274,115 +284,6 @@ function statusTone(
   return "secondary";
 }
 
-function Badge({
-  text,
-  tone = "teal",
-}: {
-  text: string;
-  tone?: "teal" | "orange" | "gray" | "red";
-}) {
-  const variant =
-    tone === "orange"
-      ? "warning"
-      : tone === "gray"
-        ? "secondary"
-        : tone === "red"
-          ? "danger"
-          : "success";
-  return <UiBadge variant={variant}>{text}</UiBadge>;
-}
-
-function Kpi({ title, value }: { title: string; value: number | string }) {
-  return (
-    <Card className="border-[hsl(var(--border))] bg-white/85 shadow-sm">
-      <CardHeader className="pb-2">
-        <p className="text-xs uppercase tracking-wide text-[hsl(var(--muted-foreground))]">
-          {title}
-        </p>
-      </CardHeader>
-      <CardContent>
-        <p className="text-3xl font-semibold text-[hsl(var(--foreground))]">
-          {value}
-        </p>
-      </CardContent>
-    </Card>
-  );
-}
-
-function MiniRevenueChart({
-  data,
-}: {
-  data: Array<{ label: string; value: number }>;
-}) {
-  if (!data.length) {
-    return (
-      <div className="flex h-52 items-center justify-center text-sm text-[hsl(var(--muted-foreground))]">
-        No revenue data available
-      </div>
-    );
-  }
-
-  const width = 680;
-  const height = 220;
-  const max = Math.max(...data.map((d) => d.value), 1);
-  const min = Math.min(...data.map((d) => d.value), 0);
-  const range = max - min || 1;
-  const stepX = width / Math.max(data.length - 1, 1);
-  const points = data
-    .map((d, i) => {
-      const x = i * stepX;
-      const y = height - ((d.value - min) / range) * height;
-      return `${x},${y}`;
-    })
-    .join(" ");
-
-  return (
-    <div className="space-y-4">
-      <svg
-        viewBox={`0 0 ${width} ${height + 28}`}
-        className="h-52 w-full"
-        preserveAspectRatio="none"
-      >
-        <defs>
-          <linearGradient id="revenue-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#5B5AF0" stopOpacity="0.3" />
-            <stop offset="100%" stopColor="#5B5AF0" stopOpacity="0.03" />
-          </linearGradient>
-        </defs>
-        {[0, 1, 2, 3].map((line) => (
-          <line
-            key={line}
-            x1={0}
-            y1={(height / 3) * line}
-            x2={width}
-            y2={(height / 3) * line}
-            stroke="rgba(93, 104, 128, 0.2)"
-            strokeDasharray="4 6"
-          />
-        ))}
-        <polyline
-          points={`${points} ${width},${height} 0,${height}`}
-          fill="url(#revenue-fill)"
-          stroke="none"
-        />
-        <polyline
-          points={points}
-          fill="none"
-          stroke="#5B5AF0"
-          strokeWidth={4}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      <div className="grid grid-cols-6 gap-2 text-xs text-[hsl(var(--muted-foreground))]">
-        {data.slice(-6).map((d) => (
-          <span key={d.label}>{d.label}</span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export default function Home() {
   const [authHydrated, setAuthHydrated] = useState(false);
   const [token, setToken] = useState("");
@@ -401,17 +302,6 @@ export default function Home() {
   const [adminOverview, setAdminOverview] = useState<any>(null);
   const [orderStatuses, setOrderStatuses] = useState<string[]>([]);
 
-  const [accountType, setAccountType] = useState<Role>("customer");
-  const [registerData, setRegisterData] = useState({
-    user_id: "",
-    first_name: "",
-    last_name: "",
-    mobile_number: "",
-    email: "",
-    password: "",
-    business_name: "",
-    gst_number: "",
-  });
   const [profileForm, setProfileForm] = useState<any>({
     first_name: "",
     last_name: "",
@@ -426,7 +316,6 @@ export default function Home() {
     contact_details: "",
     bank_details: "",
   });
-  const [loginData, setLoginData] = useState({ username: "", password: "" });
 
   const [productForm, setProductForm] = useState({
     product_id: "",
@@ -450,8 +339,6 @@ export default function Home() {
     number | null
   >(null);
   const [messages, setMessages] = useState<any[]>([]);
-  const [chatInput, setChatInput] = useState("");
-  const [chatMessageQuery, setChatMessageQuery] = useState("");
   const [socket, setSocket] = useState<WebSocket | null>(null);
   const [conversationQuotations, setConversationQuotations] = useState<
     Quotation[]
@@ -499,7 +386,6 @@ export default function Home() {
   const [quotationFilter, setQuotationFilter] = useState("all");
 
   const [invoiceOrderId, setInvoiceOrderId] = useState("");
-  const [invoiceAmountPaid, setInvoiceAmountPaid] = useState(0);
   const [invoicePaidDraft, setInvoicePaidDraft] = useState<
     Record<number, number>
   >({});
@@ -519,17 +405,28 @@ export default function Home() {
   const [productStockFilter, setProductStockFilter] = useState("all");
   const [productPage, setProductPage] = useState(1);
 
+  // Native Browser Notification helper
+  const notifyBrowser = (title: string, body: string) => {
+    if (typeof window !== "undefined" && "Notification" in window) {
+      if (Notification.permission === "granted") {
+        new Notification(title, { body });
+      }
+    }
+  };
+
   const activeProducts = useMemo(
     () => products.filter((p) => p.status === "active"),
     [products],
   );
   const tabs = useMemo(() => tabsByRole[role], [role]);
+  
   const selectedConversationMeta = useMemo(
     () =>
       conversations.find((c) => c.conversation_id === selectedConversation) ||
       null,
     [conversations, selectedConversation],
   );
+  
   const businessConversations = useMemo(
     () =>
       conversations.filter(
@@ -615,55 +512,6 @@ export default function Home() {
     };
   }, [quoteLines, activeProducts, quoteDiscount, quoteShipping]);
 
-  const chatQuotePreview = useMemo(() => {
-    const items = chatQuoteLines
-      .filter((line) => line.productId && line.quantity > 0)
-      .map((line) => ({
-        product_id: Number(line.productId),
-        quantity: Number(line.quantity),
-      }));
-    let gross = 0;
-    let tax = 0;
-    for (const item of items) {
-      const product = activeProducts.find((p) => p.id === item.product_id);
-      if (!product) continue;
-      const subtotal = product.unit_price * item.quantity;
-      gross += subtotal;
-      tax += subtotal * (product.tax_percentage / 100);
-    }
-    return {
-      gross,
-      tax,
-      shipping: chatQuoteShipping,
-      total: gross + tax + chatQuoteShipping - chatQuoteDiscount,
-    };
-  }, [chatQuoteLines, activeProducts, chatQuoteDiscount, chatQuoteShipping]);
-
-  const filteredMessages = useMemo(() => {
-    const query = chatMessageQuery.trim().toLowerCase();
-    if (!query) return messages;
-    return messages.filter((message) => {
-      const text = String(message.content || "").toLowerCase();
-      const parsed = decodeMessageContent(String(message.content || ""));
-      if (text.includes(query)) return true;
-      if (!parsed) return false;
-      return (
-        String(parsed.quotation_number || "")
-          .toLowerCase()
-          .includes(query) ||
-        String(parsed.order_id || "")
-          .toLowerCase()
-          .includes(query) ||
-        String(parsed.status || "")
-          .toLowerCase()
-          .includes(query) ||
-        String(parsed.note || "")
-          .toLowerCase()
-          .includes(query)
-      );
-    });
-  }, [messages, chatMessageQuery]);
-
   const commandItems = useMemo(
     () => tabs.filter((t) => t.includes(commandQuery.toLowerCase() as any)),
     [tabs, commandQuery],
@@ -715,15 +563,6 @@ export default function Home() {
     return filteredProducts.slice(start, start + productPageSize);
   }, [filteredProducts, productPage, productPageCount]);
 
-  const totalProducts = products.length;
-  const activeProductCount = products.filter(
-    (product) => product.status === "active",
-  ).length;
-  const outOfStockCount = products.filter(
-    (product) => product.available_quantity <= 0,
-  ).length;
-  const categoryCount = productCategories.length;
-
   useEffect(() => {
     const storedToken = localStorage.getItem("chatcrm_token");
     const storedRole = localStorage.getItem("chatcrm_role") as Role | null;
@@ -733,12 +572,15 @@ export default function Home() {
     }
 
     const savedQuoteDraft = localStorage.getItem("chatcrm_quote_draft");
-    const savedChatQuoteDraft = localStorage.getItem(
-      "chatcrm_chat_quote_draft",
-    );
     if (savedQuoteDraft) setQuoteLines(JSON.parse(savedQuoteDraft));
-    if (savedChatQuoteDraft) setChatQuoteLines(JSON.parse(savedChatQuoteDraft));
     setAuthHydrated(true);
+
+    // Prompt browser notification permission
+    if (typeof window !== "undefined" && "Notification" in window) {
+      if (Notification.permission === "default") {
+        Notification.requestPermission();
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -755,13 +597,6 @@ export default function Home() {
   useEffect(() => {
     localStorage.setItem("chatcrm_quote_draft", JSON.stringify(quoteLines));
   }, [quoteLines]);
-
-  useEffect(() => {
-    localStorage.setItem(
-      "chatcrm_chat_quote_draft",
-      JSON.stringify(chatQuoteLines),
-    );
-  }, [chatQuoteLines]);
 
   useEffect(() => {
     setProductPage(1);
@@ -871,12 +706,6 @@ export default function Home() {
   }, [token]);
 
   useEffect(() => {
-    if (role === "customer" && activeTab === "overview") {
-      setActiveTab("chat");
-    }
-  }, [role, activeTab]);
-
-  useEffect(() => {
     if (role !== "customer") return;
     if (!selectedBusinessCatalogId && businessConversations.length > 0) {
       setSelectedBusinessCatalogId(businessConversations[0].peer_id);
@@ -895,6 +724,7 @@ export default function Home() {
       .catch(() => setProducts([]));
   }, [token, role, selectedBusinessCatalogId]);
 
+  // WebSocket creation and seen indicator hook
   useEffect(() => {
     if (!token || !selectedConversation) return;
     apiRequest<any[]>(
@@ -911,8 +741,25 @@ export default function Home() {
       .replace("http://", "ws://")
       .replace("https://", "wss://");
     const ws = new WebSocket(wsUrl);
-    ws.onmessage = (event) =>
-      setMessages((prev) => [...prev, JSON.parse(event.data)]);
+    
+    ws.onmessage = (event) => {
+      const msg = JSON.parse(event.data);
+      setMessages((prev) => [...prev, msg]);
+      
+      // Trigger HTML5 Browser Notification if page is hidden
+      if (document.hidden && msg.sender_id !== currentUser?.id) {
+        if (msg.content && msg.content !== "__typing__" && msg.content !== "__stop_typing__" && !msg.content.startsWith("__seen__:") && !msg.content.startsWith("__delete__:")) {
+          let textToShow = msg.content;
+          try {
+            if (msg.content.startsWith("{") && msg.content.endsWith("}")) {
+              const parsed = JSON.parse(msg.content);
+              textToShow = parsed.content || parsed.text || "Attached media";
+            }
+          } catch {}
+          notifyBrowser("New Chat Message", textToShow);
+        }
+      }
+    };
     ws.onerror = () => setError("Chat socket connection failed");
     setSocket(ws);
 
@@ -920,7 +767,7 @@ export default function Home() {
       ws.close();
       setSocket(null);
     };
-  }, [selectedConversation, token]);
+  }, [selectedConversation, token, currentUser]);
 
   useEffect(() => {
     if (!token) return;
@@ -993,7 +840,7 @@ export default function Home() {
           setMessages(latestMessages);
         }
       } catch {
-        // Silent polling errors; manual actions still surface API errors.
+        // Silent polling
       }
     }, 4000);
 
@@ -1015,66 +862,22 @@ export default function Home() {
     localStorage.removeItem("chatcrm_role");
   };
 
-  const doLogin = async (e: FormEvent) => {
-    e.preventDefault();
-    setError("");
-    try {
-      const form = new URLSearchParams();
-      form.append("username", loginData.username.trim());
-      form.append("password", loginData.password);
-      const res = await apiRequest<{ access_token: string; role: Role }>(
-        "/auth/login",
-        "POST",
-        form,
-        undefined,
-        { "Content-Type": "application/x-www-form-urlencoded" },
-      );
-      setToken(res.access_token);
-      setRole(res.role);
-      localStorage.setItem("chatcrm_token", res.access_token);
-      localStorage.setItem("chatcrm_role", res.role);
-      notifySuccess("Login successful");
-    } catch (err) {
-      const message = parseError(err);
-      setError(message);
-      notifyError(message);
+  const handleLoginSuccess = (loginToken: string, userRole: Role, rememberMe: boolean) => {
+    setToken(loginToken);
+    setRole(userRole);
+    if (rememberMe) {
+      localStorage.setItem("chatcrm_token", loginToken);
+      localStorage.setItem("chatcrm_role", userRole);
     }
+    notifySuccess("Login successful");
   };
 
-  const doRegister = async (e: FormEvent) => {
-    e.preventDefault();
-    setError("");
-    try {
-      const payload: any = {
-        ...registerData,
-        user_id: registerData.user_id.trim(),
-        first_name: registerData.first_name.trim(),
-        last_name: registerData.last_name.trim(),
-        mobile_number: registerData.mobile_number.trim(),
-        email: registerData.email.trim().toLowerCase(),
-        business_name: registerData.business_name.trim(),
-        gst_number: registerData.gst_number.trim(),
-        role: accountType,
-      };
-      if (accountType === "customer") {
-        delete payload.business_name;
-        delete payload.gst_number;
-      }
-      const res = await apiRequest<{ access_token: string; role: Role }>(
-        "/auth/register",
-        "POST",
-        payload,
-      );
-      setToken(res.access_token);
-      setRole(res.role);
-      localStorage.setItem("chatcrm_token", res.access_token);
-      localStorage.setItem("chatcrm_role", res.role);
-      notifySuccess("Registration successful");
-    } catch (err) {
-      const message = parseError(err);
-      setError(message);
-      notifyError(message);
-    }
+  const handleRegisterSuccess = (registerToken: string, userRole: Role) => {
+    setToken(registerToken);
+    setRole(userRole);
+    localStorage.setItem("chatcrm_token", registerToken);
+    localStorage.setItem("chatcrm_role", userRole);
+    notifySuccess("Registration successful");
   };
 
   const searchUsers = async (q: string) => {
@@ -1110,10 +913,13 @@ export default function Home() {
     setSelectedConversation(res.conversation_id);
   };
 
-  const sendChat = () => {
-    if (!socket || !chatInput.trim()) return;
-    socket.send(chatInput.trim());
-    setChatInput("");
+  const handleSendMessage = (content: string) => {
+    if (!socket) return;
+    socket.send(content);
+  };
+
+  const handleDeleteMessageLocal = (msgId: number) => {
+    setMessages((prev) => prev.filter((m) => m.id !== msgId));
   };
 
   const updateLine = (
@@ -1153,199 +959,216 @@ export default function Home() {
     try {
       const form = new FormData();
       form.append("file", productImageFile);
-      const result = await apiRequest<{ image_url: string }>(
+      const res = await apiRequest<{ image_url: string }>(
         "/products/upload-image",
         "POST",
         form,
         token,
       );
-      return result.image_url;
+      return res.image_url;
+    } catch (e) {
+      notifyError(parseError(e));
+      return null;
     } finally {
       setUploadingProductImage(false);
     }
   };
 
-  const invoiceDownloadUrl = (invoiceNumber: string) => {
-    const encodedToken = encodeURIComponent(token);
-    return apiUrl(`/invoices/${invoiceNumber}/download?token=${encodedToken}`);
+  const saveProduct = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      let image_url = productForm.image_url;
+      if (productImageFile) {
+        const uploaded = await uploadProductImage();
+        if (!uploaded) return;
+        image_url = uploaded;
+      }
+      await apiRequest("/products", "POST", { ...productForm, image_url }, token);
+      notifySuccess("Product saved");
+      setProductForm({
+        product_id: "",
+        name: "",
+        category: "",
+        description: "",
+        image_url: "",
+        sku_code: "",
+        unit_price: 0,
+        tax_percentage: 0,
+        available_quantity: 0,
+        status: "active",
+      });
+      setProductImageFile(null);
+      setShowAddProductForm(false);
+      await authedLoad();
+    } catch (e) {
+      notifyError(parseError(e));
+    }
   };
 
-  const addProduct = async (e: FormEvent) => {
-    e.preventDefault();
-    const loadingId = notifyLoading("Saving product...");
-    const uploadedImageUrl = await uploadProductImage();
-    const payload = {
-      ...productForm,
-      image_url: uploadedImageUrl || productForm.image_url || undefined,
-    };
-    await apiRequest("/products", "POST", payload, token);
-    toast.dismiss(loadingId);
-    setProductImageFile(null);
-    setProductForm({
-      product_id: "",
-      name: "",
-      category: "",
-      description: "",
-      image_url: "",
-      sku_code: "",
-      unit_price: 0,
-      tax_percentage: 0,
-      available_quantity: 0,
-      status: "active",
-    });
-    notifySuccess("Product added");
+  const deleteProduct = async (id: number) => {
+    await apiRequest(`/products/${id}`, "DELETE", undefined, token);
+    notifySuccess("Product deleted");
     await authedLoad();
   };
 
-  const createQuotation = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!selectedQuoteCustomer) return notifyWarning("Select a customer first");
-    const items = toItems(quoteLines);
-    if (!items.length) return notifyWarning("Add at least one product line");
+  const updateProductStatus = async (id: number, active: boolean) => {
+    const product = products.find((p) => p.id === id);
+    if (!product) return;
+    await apiRequest(
+      `/products/${id}`,
+      "PUT",
+      {
+        ...product,
+        status: active ? "active" : "inactive",
+      },
+      token,
+    );
+    notifySuccess(`Product status changed to ${active ? "active" : "inactive"}`);
+    await authedLoad();
+  };
 
+  const saveQuotation = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!selectedQuoteCustomer) {
+      notifyWarning("Select a customer first");
+      return;
+    }
+    const items = toItems(quoteLines);
+    if (!items.length) {
+      notifyWarning("Add at least one valid product line");
+      return;
+    }
     await apiRequest(
       "/quotations",
       "POST",
       {
         customer_id: selectedQuoteCustomer.id,
-        validity_date: quoteValidity,
+        items,
         discount: quoteDiscount,
         shipping_charges: quoteShipping,
-        items,
+        validity_date: quoteValidity,
       },
       token,
     );
     notifySuccess("Quotation generated");
+    setQuoteLines([{ productId: "", quantity: 1 }]);
+    setQuoteDiscount(0);
+    setQuoteShipping(0);
+    setSelectedQuoteCustomer(null);
+    setQuoteCustomerQuery("");
     await authedLoad();
   };
 
-  const sendQuotationInChat = async () => {
+  const saveChatQuotation = async () => {
     if (!selectedConversation) return;
     const items = toItems(chatQuoteLines);
-    if (!items.length)
-      return notifyWarning("Add product lines for chat quotation");
-
-    const res = await apiRequest<any>(
+    if (!items.length) {
+      notifyWarning("Add at least one product item");
+      return;
+    }
+    await apiRequest(
       `/chat/conversations/${selectedConversation}/quotations`,
       "POST",
       {
-        validity_date: chatQuoteValidity,
+        items,
         discount: chatQuoteDiscount,
         shipping_charges: chatQuoteShipping,
-        items,
+        validity_date: chatQuoteValidity,
       },
       token,
     );
-    if (res.chat_message) setMessages((prev) => [...prev, res.chat_message]);
-    notifySuccess(`Quotation ${res.quotation_number} sent`);
-    await loadConversationQuotations(selectedConversation);
+    notifySuccess("Quotation shared in chat");
+    setChatQuoteLines([{ productId: "", quantity: 1 }]);
+    setChatQuoteDiscount(0);
+    setChatQuoteShipping(0);
     await authedLoad();
-  };
-
-  const sendOffer = async (quotationId: number) => {
-    const quotation = quotations.find((q) => q.id === quotationId);
-    if (
-      quotation &&
-      [
-        "accepted",
-        "rejected",
-        "expired",
-        "converted_to_order",
-        "closed",
-      ].includes(quotation.status)
-    ) {
-      notifyWarning("Quotation already finalized. Counter offer is disabled.");
-      return;
-    }
-    if (!offerAmount[quotationId] || Number(offerAmount[quotationId]) <= 0) {
-      notifyWarning("Enter a valid offer amount");
-      return;
-    }
-
-    await apiRequest(
-      `/quotations/${quotationId}/negotiate`,
-      "POST",
-      {
-        proposed_amount: offerAmount[quotationId],
-        comment: offerComment[quotationId] || "",
-      },
-      token,
-    );
-    await loadOffers(quotationId);
-    await authedLoad();
-    notifySuccess("Counter offer sent");
-  };
-
-  const finalizeOffer = async (quotationId: number, negotiationId: number) => {
-    await apiRequest(
-      `/quotations/${quotationId}/finalize`,
-      "POST",
-      { negotiation_id: negotiationId },
-      token,
-    );
-    await loadOffers(quotationId);
-    await authedLoad();
-    notifySuccess("Offer accepted");
   };
 
   const respondQuotation = async (
-    quotationId: number,
-    action: "accept" | "reject",
+    id: number,
+    action: "accept" | "reject" | "negotiate",
   ) => {
+    const amount = offerAmount[id] ?? undefined;
+    const comment = offerComment[id] ?? undefined;
+    if (action === "negotiate" && (!amount || amount <= 0)) {
+      notifyWarning("Enter a valid proposed amount to negotiate");
+      return;
+    }
     await apiRequest(
-      `/quotations/${quotationId}/respond`,
+      `/quotations/${id}/respond`,
       "POST",
-      { action },
+      { action, proposed_amount: amount, negotiation_comment: comment },
       token,
     );
+    notifySuccess(`Quotation ${action}ed`);
     await authedLoad();
-    notifySuccess(`Quotation ${action}`);
   };
 
-  const updateOrderStatus = async (orderId: number) => {
-    const statusValue = orderStatusMap[orderId];
-    if (!statusValue) return;
+  const placeCounterOffer = async (id: number) => {
+    const amount = offerAmount[id];
+    const comment = offerComment[id];
+    if (!amount || amount <= 0) {
+      notifyWarning("Enter a proposed amount");
+      return;
+    }
+    await apiRequest(
+      `/quotations/${id}/negotiate`,
+      "POST",
+      { proposed_amount: amount, comment },
+      token,
+    );
+    notifySuccess("Negotiation offer sent");
+    await authedLoad();
+  };
+
+  const finalizeOffer = async (quotationId: number, offerId: number) => {
+    await apiRequest(
+      `/quotations/${quotationId}/finalize`,
+      "POST",
+      { negotiation_id: offerId },
+      token,
+    );
+    notifySuccess("Negotiation offer finalized");
+    await authedLoad();
+  };
+
+  const updateOrderStatus = async (orderId: number, status: string) => {
     await apiRequest(
       `/orders/${orderId}/status`,
       "PATCH",
-      { status: statusValue },
+      { status },
       token,
     );
+    notifySuccess(`Order status updated to ${status}`);
+    await authedLoad();
+  };
+
+  const updateOrderAddress = async (orderId: number, address: string) => {
+    await apiRequest(
+      `/orders/${orderId}/delivery-address`,
+      "PATCH",
+      { delivery_address: address },
+      token,
+    );
+    notifySuccess("Delivery address updated");
     await authedLoad();
   };
 
   const generateInvoice = async () => {
-    if (!invoiceOrderId.trim()) return;
-    const result = await apiRequest<{ invoice_number: string }>(
-      `/invoices/generate/${Number(invoiceOrderId)}`,
+    if (!invoiceOrderId) return;
+    await apiRequest(
+      `/invoices/generate/${invoiceOrderId}`,
       "POST",
-      { amount_paid: Number(invoiceAmountPaid || 0) },
-      token,
-    );
-    notifySuccess(`Invoice ${result.invoice_number} generated`);
-    setInvoiceAmountPaid(0);
-    await authedLoad();
-  };
-
-  const runSearch = async () => {
-    if (!searchText.trim()) return setSearchResult(null);
-    const result = await apiRequest(
-      `/search?q=${encodeURIComponent(searchText)}`,
-      "GET",
       undefined,
       token,
     );
-    setSearchResult(result);
-  };
-
-  const markRead = async (id: number) => {
-    await apiRequest(`/notifications/${id}/read`, "PATCH", undefined, token);
+    notifySuccess("Invoice generated");
+    setInvoiceOrderId("");
     await authedLoad();
   };
 
-  const markAllNotificationsRead = async () => {
-    await apiRequest("/notifications/read-all", "PATCH", undefined, token);
-    await authedLoad();
+  const invoiceDownloadUrl = (invoiceNumber: string) => {
+    return apiUrl(`/invoices/${invoiceNumber}/download?token=${token}`);
   };
 
   const shareInvoice = async (invoiceNumber: string) => {
@@ -1461,6 +1284,21 @@ export default function Home() {
     await authedLoad();
   };
 
+  const runSearch = async () => {
+    if (!searchText.trim()) return;
+    try {
+      const data = await apiRequest<any>(
+        `/search?q=${encodeURIComponent(searchText.trim())}`,
+        "GET",
+        undefined,
+        token,
+      );
+      setSearchResult(data);
+    } catch {
+      setSearchResult(null);
+    }
+  };
+
   const manageUser = async (action: "suspend" | "activate") => {
     await apiRequest(
       `/admin/users/${Number(manageUserId)}/${action}`,
@@ -1483,169 +1321,14 @@ export default function Home() {
     );
   }
 
+  // Auth Screen Form
   if (!token) {
     return (
-      <main className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-8 md:px-8">
-        <section className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
-          <Card className="overflow-hidden border-none bg-linear-to-br from-[#2A2455] via-[#3446B5] to-[#5A52F4] text-white shadow-2xl">
-            <CardContent className="space-y-5 p-8 md:p-10">
-              <UiBadge variant="secondary" className="bg-white/20 text-white">
-                CHATCRM 2.0
-              </UiBadge>
-              <h1 className="text-4xl font-semibold leading-tight md:text-5xl">
-                Conversational CRM for Quotations, Orders, and Revenue Ops
-              </h1>
-              <p className="max-w-lg text-white/80">
-                Run your entire sales workflow from chat to invoice with live
-                negotiations, smart order tracking, and KPI-driven dashboards.
-              </p>
-            </CardContent>
-          </Card>
-          <div className="grid gap-4">
-            <Card>
-              <CardHeader>
-                <CardTitle>Login</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={doLogin} className="space-y-3">
-                  <Input
-                    placeholder="User ID or Email"
-                    value={loginData.username}
-                    onChange={(e) =>
-                      setLoginData({ ...loginData, username: e.target.value })
-                    }
-                  />
-                  <Input
-                    type="password"
-                    placeholder="Password"
-                    value={loginData.password}
-                    onChange={(e) =>
-                      setLoginData({ ...loginData, password: e.target.value })
-                    }
-                  />
-                  <Button
-                    className="h-11 w-full bg-linear-to-r from-[#5A52F4] to-[#4A8DFF] text-white shadow-md hover:brightness-110"
-                    type="submit"
-                  >
-                    Login
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>Create Account</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={doRegister} className="space-y-3">
-                  <select
-                    className="soft-input"
-                    value={accountType}
-                    onChange={(e) => setAccountType(e.target.value as Role)}
-                  >
-                    <option value="customer">Customer</option>
-                    <option value="business">Business</option>
-                  </select>
-                  <Input
-                    placeholder="User ID"
-                    value={registerData.user_id}
-                    onChange={(e) =>
-                      setRegisterData({
-                        ...registerData,
-                        user_id: e.target.value,
-                      })
-                    }
-                  />
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <Input
-                      placeholder="First Name"
-                      value={registerData.first_name}
-                      onChange={(e) =>
-                        setRegisterData({
-                          ...registerData,
-                          first_name: e.target.value,
-                        })
-                      }
-                    />
-                    <Input
-                      placeholder="Last Name"
-                      value={registerData.last_name}
-                      onChange={(e) =>
-                        setRegisterData({
-                          ...registerData,
-                          last_name: e.target.value,
-                        })
-                      }
-                    />
-                  </div>
-                  <Input
-                    placeholder="Mobile"
-                    value={registerData.mobile_number}
-                    onChange={(e) =>
-                      setRegisterData({
-                        ...registerData,
-                        mobile_number: e.target.value,
-                      })
-                    }
-                  />
-                  <Input
-                    placeholder="Email"
-                    value={registerData.email}
-                    onChange={(e) =>
-                      setRegisterData({
-                        ...registerData,
-                        email: e.target.value,
-                      })
-                    }
-                  />
-                  {accountType === "business" && (
-                    <div className="grid gap-3 md:grid-cols-2">
-                      <Input
-                        placeholder="Business Name"
-                        value={registerData.business_name}
-                        onChange={(e) =>
-                          setRegisterData({
-                            ...registerData,
-                            business_name: e.target.value,
-                          })
-                        }
-                      />
-                      <Input
-                        placeholder="GST Number"
-                        value={registerData.gst_number}
-                        onChange={(e) =>
-                          setRegisterData({
-                            ...registerData,
-                            gst_number: e.target.value,
-                          })
-                        }
-                      />
-                    </div>
-                  )}
-                  <Input
-                    type="password"
-                    placeholder="Password"
-                    value={registerData.password}
-                    onChange={(e) =>
-                      setRegisterData({
-                        ...registerData,
-                        password: e.target.value,
-                      })
-                    }
-                  />
-                  <Button
-                    className="h-11 w-full bg-linear-to-r from-[#5A52F4] to-[#4A8DFF] text-white shadow-md hover:brightness-110"
-                    type="submit"
-                  >
-                    Create Account
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
-          </div>
-        </section>
-        {error && <p className="feedback-error">{error}</p>}
-      </main>
+      <AuthForm
+        onLoginSuccess={handleLoginSuccess}
+        onRegisterSuccess={handleRegisterSuccess}
+        apiRequest={apiRequest}
+      />
     );
   }
 
@@ -1653,6 +1336,7 @@ export default function Home() {
     role === "business"
       ? Number(dashboard?.total_sales || 0)
       : orders.reduce((sum, item) => sum + Number(item.total_amount || 0), 0);
+  
   const newQuotations = quotations.filter((quotation: any) => {
     if (!quotation.created_at) return false;
     const created = new Date(quotation.created_at);
@@ -1662,13 +1346,16 @@ export default function Home() {
       created.getFullYear() === now.getFullYear()
     );
   }).length;
+  
   const completedOrders = orders.filter((order) => {
     const s = String(order.status || "").toLowerCase();
     return s.includes("deliver") || s.includes("complete");
   }).length;
+  
   const unpaidInvoices = invoices.filter(
     (invoice) => String(invoice.payment_status || "").toLowerCase() !== "paid",
   );
+  
   const unpaidAmount = unpaidInvoices.reduce(
     (sum, invoice) => sum + Number(invoice.grand_total || 0),
     0,
@@ -1729,6 +1416,8 @@ export default function Home() {
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-screen-2xl flex-col gap-4 px-3 py-3 md:px-6 md:py-5">
       <section className="grid min-h-[calc(100vh-2rem)] grid-cols-1 gap-4 lg:grid-cols-[250px_1fr]">
+        
+        {/* Navigation Sidebar */}
         <aside className="rounded-2xl border border-[#E7E8EE] bg-white p-4 shadow-[0_20px_40px_rgba(23,28,38,0.06)]">
           <div className="mb-4 flex items-center gap-2">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-linear-to-br from-[#6456F1] to-[#4A8DFF] text-white">
@@ -1798,6 +1487,7 @@ export default function Home() {
           </div>
         </aside>
 
+        {/* Action Panel Content Section */}
         <section className="rounded-2xl border border-[#E7E8EE] bg-[#F8F9FD] p-4 shadow-[0_20px_44px_rgba(23,28,38,0.07)] md:p-6">
           <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -1808,6 +1498,7 @@ export default function Home() {
                 Welcome back, {currentUser?.first_name}
               </h1>
             </div>
+            
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
@@ -1821,14 +1512,19 @@ export default function Home() {
                   </span>
                 )}
               </Button>
-              <div className="hidden h-10 items-center rounded-xl border border-[#E7EAF8] bg-white px-3 py-2 lg:flex">
-                <p className="text-[11px] uppercase tracking-wide text-[#7A83A3]">
-                  Revenue Overview
-                </p>
-                <p className="ml-2 text-sm font-semibold text-[#1D2033]">
-                  {formatCurrency(totalRevenue)}
-                </p>
-              </div>
+              
+              {/* Only show Revenue Overview to non-customers */}
+              {role !== "customer" && (
+                <div className="hidden h-10 items-center rounded-xl border border-[#E7EAF8] bg-white px-3 py-2 lg:flex">
+                  <p className="text-[11px] uppercase tracking-wide text-[#7A83A3]">
+                    Revenue Overview
+                  </p>
+                  <p className="ml-2 text-sm font-semibold text-[#1D2033]">
+                    {formatCurrency(totalRevenue)}
+                  </p>
+                </div>
+              )}
+              
               <Button
                 variant="outline"
                 className="h-10 bg-white"
@@ -1842,1316 +1538,336 @@ export default function Home() {
             </div>
           </header>
 
+          {/* Render layout view targeting active tab */}
           {activeTab === "overview" && (
-            <div className="space-y-5">
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-                <Card className="border-[#ECEEFA]">
-                  <CardContent className="flex items-start justify-between p-5">
-                    <div>
-                      <p className="text-sm text-[#70779A]">Total Revenue</p>
-                      <p className="mt-2 text-3xl font-semibold text-[#191B2C]">
-                        {formatCurrency(totalRevenue)}
-                      </p>
-                      <p className="mt-1 text-xs text-emerald-600">
-                        Live aggregate
-                      </p>
-                    </div>
-                    <span className="rounded-xl bg-[#EFEAFF] p-2 text-[#5A52F4]">
-                      <CircleDollarSign className="h-5 w-5" />
-                    </span>
-                  </CardContent>
-                </Card>
-                <Card className="border-[#ECEEFA]">
-                  <CardContent className="flex items-start justify-between p-5">
-                    <div>
-                      <p className="text-sm text-[#70779A]">New Quotations</p>
-                      <p className="mt-2 text-3xl font-semibold text-[#191B2C]">
-                        {newQuotations}
-                      </p>
-                      <p className="mt-1 text-xs text-emerald-600">
-                        Current month
-                      </p>
-                    </div>
-                    <span className="rounded-xl bg-[#E9F2FF] p-2 text-[#3C7BFF]">
-                      <FileText className="h-5 w-5" />
-                    </span>
-                  </CardContent>
-                </Card>
-                <Card className="border-[#ECEEFA]">
-                  <CardContent className="flex items-start justify-between p-5">
-                    <div>
-                      <p className="text-sm text-[#70779A]">Orders Completed</p>
-                      <p className="mt-2 text-3xl font-semibold text-[#191B2C]">
-                        {completedOrders}
-                      </p>
-                      <p className="mt-1 text-xs text-emerald-600">
-                        Delivered and confirmed
-                      </p>
-                    </div>
-                    <span className="rounded-xl bg-[#E8F8ED] p-2 text-[#2EA85E]">
-                      <ShoppingCart className="h-5 w-5" />
-                    </span>
-                  </CardContent>
-                </Card>
-                <Card className="border-[#ECEEFA]">
-                  <CardContent className="flex items-start justify-between p-5">
-                    <div>
-                      <p className="text-sm text-[#70779A]">Unpaid Invoices</p>
-                      <p className="mt-2 text-3xl font-semibold text-[#191B2C]">
-                        {unpaidInvoices.length}
-                      </p>
-                      <p className="mt-1 text-xs text-rose-600">
-                        {formatCurrency(unpaidAmount)}
-                      </p>
-                    </div>
-                    <span className="rounded-xl bg-[#FFEAF0] p-2 text-[#E04476]">
-                      <CreditCard className="h-5 w-5" />
-                    </span>
-                  </CardContent>
-                </Card>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.3fr_1fr]">
-                <Card className="border-[#ECEEFA]">
-                  <CardHeader className="flex flex-row items-center justify-between pb-3">
-                    <CardTitle>Revenue Overview</CardTitle>
-                    <UiBadge variant="outline">This Month</UiBadge>
-                  </CardHeader>
-                  <CardContent>
-                    <MiniRevenueChart data={revenueSeries} />
-                  </CardContent>
-                </Card>
-
-                <Card className="border-[#ECEEFA]">
-                  <CardHeader>
-                    <CardTitle>Sales Funnel</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    {funnelStats.map((item, index) => {
-                      const max = Math.max(
-                        ...funnelStats.map((f) => f.value),
-                        1,
-                      );
-                      const width = Math.max(
-                        18,
-                        Math.round((item.value / max) * (100 - index * 7)),
-                      );
-                      return (
-                        <div
-                          key={item.label}
-                          className="grid grid-cols-[110px_1fr_48px] items-center gap-3"
-                        >
-                          <p className="text-sm text-[#646C89]">{item.label}</p>
-                          <div className="h-8 rounded-lg bg-[#F0F2FA] p-1">
-                            <div
-                              className={cn("h-full rounded-md", item.color)}
-                              style={{ width: `${width}%` }}
-                            />
-                          </div>
-                          <p className="text-right text-sm font-semibold text-[#1D2033]">
-                            {item.value}
-                          </p>
-                        </div>
-                      );
-                    })}
-                  </CardContent>
-                </Card>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                <Card className="border-[#ECEEFA]">
-                  <CardHeader className="pb-2">
-                    <CardTitle>Recent Activity</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2">
-                    {notifications.slice(0, 8).map((n) => (
-                      <div
-                        key={n.id}
-                        className="grid grid-cols-[auto_1fr_auto] items-center gap-3 rounded-lg border border-[#ECEEFA] bg-white px-3 py-2"
-                      >
-                        <Badge
-                          text={n.is_read ? "read" : "new"}
-                          tone={n.is_read ? "gray" : "teal"}
-                        />
-                        <div className="min-w-0">
-                          <p className="font-semibold">{n.title}</p>
-                          <p className="truncate text-xs text-[#70779A]">
-                            {n.message}
-                          </p>
-                        </div>
-                        <p className="text-xs text-[#9AA0B6]">#{n.id}</p>
-                      </div>
-                    ))}
-                  </CardContent>
-                </Card>
-
-                <Card className="border-[#ECEEFA]">
-                  <CardHeader className="flex flex-row items-center justify-between pb-2">
-                    <CardTitle>Top Products</CardTitle>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setActiveTab("products")}
-                    >
-                      View All
-                    </Button>
-                  </CardHeader>
-                  <CardContent className="space-y-2">
-                    {topProductRows.length > 0 ? (
-                      topProductRows.map((product: any) => (
-                        <div
-                          key={product.name}
-                          className="flex items-center justify-between rounded-lg border border-[#ECEEFA] bg-white px-3 py-2"
-                        >
-                          <div>
-                            <p className="font-medium text-[#1D2033]">
-                              {product.name}
-                            </p>
-                            <p className="text-xs text-[#70779A]">
-                              {product.count} tracked items
-                            </p>
-                          </div>
-                          <UiBadge variant="outline">{product.count}</UiBadge>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="rounded-lg border border-dashed border-[#DADDF0] bg-white p-6 text-center text-sm text-[#7E84A0]">
-                        No top product data yet. Add products and orders to
-                        populate this panel.
-                      </div>
-                    )}
-
-                    <div className="flex flex-wrap gap-2 pt-2">
-                      <Button
-                        variant="outline"
-                        onClick={() => setActiveTab("chat")}
-                      >
-                        Open Chat
-                      </Button>
-                      <Button
-                        variant="outline"
-                        onClick={() => setActiveTab("quotations")}
-                      >
-                        Create Quotation
-                      </Button>
-                      <Button
-                        variant="outline"
-                        onClick={() => setActiveTab("orders")}
-                      >
-                        Manage Orders
-                      </Button>
-                      <Button
-                        variant="outline"
-                        onClick={() => setActiveTab("notifications")}
-                      >
-                        Notifications
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            </div>
+            role === "customer" ? (
+              <CustomerDashboard
+                conversations={conversations}
+                onSelectConversation={setSelectedConversation}
+                quotations={quotations}
+                orders={orders}
+                invoices={invoices}
+                formatCurrency={formatCurrency}
+                formatStatusLabel={formatStatusLabel}
+                statusTone={statusTone}
+                invoiceDownloadUrl={invoiceDownloadUrl}
+                shareInvoice={shareInvoice}
+                setSelectedTab={setActiveTab}
+                onSearch={(text) => {
+                  setSearchText(text);
+                  runSearch();
+                }}
+              />
+            ) : (
+              <BusinessDashboard
+                dashboard={dashboard}
+                orders={orders}
+                conversations={conversations}
+                products={products}
+                notifications={notifications}
+                formatCurrency={formatCurrency}
+                formatStatusLabel={formatStatusLabel}
+                statusTone={statusTone}
+                setSelectedTab={setActiveTab}
+                onSelectConversation={setSelectedConversation}
+              />
+            )
           )}
 
           {activeTab === "chat" && (
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-[340px_1fr]">
-              <Card className="border-[#E8EAF5] bg-white">
-                <CardHeader className="pb-3">
+            <div className="flex flex-col lg:flex-row gap-4 h-[600px]">
+              
+              {/* Left sidebar: active conversations selector */}
+              <Card className="w-full lg:w-72 border-[#E8EAF5] bg-white flex flex-col h-full shadow-sm">
+                <CardHeader className="pb-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <CardTitle>Chats</CardTitle>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      onClick={searchChatUsers}
-                    >
+                    <CardTitle className="text-md">Conversations</CardTitle>
+                    <Button variant="outline" size="icon" className="h-7 w-7" onClick={searchChatUsers}>
                       <SearchCheck className="h-4 w-4" />
                     </Button>
                   </div>
-                  <div className="flex items-center gap-2 text-sm">
-                    {[
-                      { key: "all", label: "All" },
-                      { key: "unread", label: "Unread" },
-                      { key: "starred", label: "Starred" },
-                    ].map((tab) => (
-                      <button
-                        key={tab.key}
-                        className={cn(
-                          "rounded-full px-3 py-1 text-xs font-medium",
-                          chatPanelTab === tab.key
-                            ? "bg-[#EEE8FF] text-[#5A52F4]"
-                            : "bg-[#F6F7FB] text-[#67708F]",
-                        )}
-                        onClick={() =>
-                          setChatPanelTab(
-                            tab.key as "all" | "unread" | "starred",
-                          )
-                        }
-                      >
-                        {tab.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="grid grid-cols-[1fr_auto] gap-2">
+                  <Input
+                    placeholder="Search chats..."
+                    value={chatListQuery}
+                    onChange={(e) => setChatListQuery(e.target.value)}
+                    className="text-xs h-8"
+                  />
+                  <div className="flex items-center gap-1.5 text-xs">
                     <Input
-                      placeholder="Search conversations..."
-                      value={chatListQuery}
-                      onChange={(e) => setChatListQuery(e.target.value)}
-                    />
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      onClick={searchChatUsers}
-                    >
-                      <ArrowUpDown className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  <div className="grid grid-cols-[1fr_auto] gap-2">
-                    <Input
-                      placeholder="Find users to chat"
+                      placeholder="Add partner username"
                       value={chatQuery}
                       onChange={(e) => setChatQuery(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && searchChatUsers()}
+                      className="h-8"
                     />
-                    <Button onClick={searchChatUsers}>Find</Button>
+                    <Button size="sm" className="h-8" onClick={searchChatUsers}>Add</Button>
                   </div>
                 </CardHeader>
-                <CardContent className="max-h-[560px] space-y-2 overflow-auto">
-                  {chatResults.slice(0, 4).map((user) => (
+                <CardContent className="flex-1 overflow-y-auto space-y-2 pb-4">
+                  {chatResults.map((user) => (
                     <button
                       key={`search-${user.id}`}
-                      className="flex w-full items-center justify-between rounded-xl border border-[#E8EAF5] bg-[#FBFBFF] p-3 text-left"
-                      onClick={() => connectUser(user)}
+                      className="flex w-full items-center justify-between rounded-lg border border-[#E8EAF5] bg-[#FBFBFF] p-2 text-left text-xs"
+                      onClick={() => {
+                        connectUser(user);
+                        setChatResults([]);
+                        setChatQuery("");
+                      }}
                     >
                       <div>
-                        <p className="font-medium text-[#22263D]">
-                          {user.full_name}
-                        </p>
-                        <p className="text-xs text-[#7680A0]">{user.user_id}</p>
+                        <p className="font-semibold">{user.full_name}</p>
+                        <p className="text-[10px] text-muted-foreground">{user.user_id}</p>
                       </div>
                       <UiBadge variant="outline">Connect</UiBadge>
                     </button>
                   ))}
 
-                  {visibleConversations.map((conversation) => (
+                  {visibleConversations.map((c) => (
                     <button
-                      key={conversation.conversation_id}
+                      key={c.conversation_id}
+                      onClick={() => setSelectedConversation(c.conversation_id)}
                       className={cn(
-                        "flex w-full items-start justify-between rounded-xl border p-3 text-left transition-colors",
-                        selectedConversation === conversation.conversation_id
-                          ? "border-[#CFC6FF] bg-[#F4F1FF]"
-                          : "border-[#E8EAF5] bg-white hover:bg-[#F8F9FF]",
+                        "flex w-full flex-col p-3 rounded-xl border text-left transition-all",
+                        selectedConversation === c.conversation_id
+                          ? "border-primary bg-primary/5 shadow-xs font-semibold"
+                          : "border-slate-100 bg-white hover:bg-slate-50"
                       )}
-                      onClick={() =>
-                        setSelectedConversation(conversation.conversation_id)
-                      }
                     >
-                      <div>
-                        <p className="font-semibold text-[#1F2338]">
-                          {conversation.peer_name}
-                        </p>
-                        <p className="text-xs text-[#7A83A1]">
-                          {conversation.peer_user_id || conversation.peer_role}
-                        </p>
+                      <div className="flex items-center justify-between w-full">
+                        <span className="text-xs truncate max-w-[140px] text-foreground font-bold">
+                          {c.peer_business_name || c.peer_name}
+                        </span>
+                        {selectedConversation === c.conversation_id && (
+                          <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                        )}
                       </div>
-                      {selectedConversation ===
-                        conversation.conversation_id && (
-                        <UiBadge
-                          variant="secondary"
-                          className="bg-[#DCD5FF] text-[#4C45D8]"
-                        >
-                          Active
-                        </UiBadge>
-                      )}
+                      <span className="text-[10px] text-muted-foreground mt-0.5">{c.peer_email}</span>
                     </button>
                   ))}
                 </CardContent>
               </Card>
 
-              <Card className="border-[#E8EAF5] bg-white">
-                <CardHeader className="border-b border-[#EEF0FA] pb-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <CardTitle>
-                        {selectedConversationMeta?.peer_name ||
-                          "Select a conversation"}
-                      </CardTitle>
-                      <p className="text-sm text-[#6E7797]">
-                        {selectedConversationMeta
-                          ? selectedConversationMeta.peer_role
-                          : "No active chat"}
-                      </p>
-                    </div>
-                    <Input
-                      className="w-full max-w-xs"
-                      placeholder="Search in this chat..."
-                      value={chatMessageQuery}
-                      onChange={(e) => setChatMessageQuery(e.target.value)}
+              {/* Middle & Right: Chat Area + Chat Drawer records side-by-side */}
+              {selectedConversation ? (
+                <div className="flex-1 flex flex-col lg:flex-row h-full overflow-hidden border border-slate-100 rounded-2xl shadow-sm">
+                  <div className="flex-1 min-w-0">
+                    <ChatHub
+                      token={token}
+                      currentUser={currentUser}
+                      selectedConversation={selectedConversation}
+                      conversations={conversations}
+                      messages={messages}
+                      socket={socket}
+                      apiRequest={apiRequest}
+                      onSendMessage={handleSendMessage}
+                      onDeleteMessageLocal={handleDeleteMessageLocal}
                     />
                   </div>
-                </CardHeader>
-                <CardContent className="space-y-4 p-4">
-                  <div className="h-[430px] space-y-3 overflow-auto rounded-xl bg-[#FCFCFF] p-3">
-                    {filteredMessages.map((message) => {
-                      const parsed =
-                        message.message_type === "quotation" ||
-                        message.message_type === "quotation_update"
-                          ? decodeMessageContent(message.content)
-                          : null;
-                      const own = message.sender_id === currentUser?.id;
-                      return (
-                        <div
-                          key={`${message.id}-${message.created_at}`}
-                          className={cn(
-                            "flex",
-                            own ? "justify-end" : "justify-start",
-                          )}
-                        >
-                          <div
-                            className={cn(
-                              "max-w-[78%] rounded-2xl px-4 py-3 text-sm shadow-sm",
-                              own
-                                ? "bg-[#ECE8FF] text-[#2B2F47]"
-                                : "bg-white text-[#252A43]",
-                            )}
-                          >
-                            {parsed ? (
-                              <div className="space-y-1">
-                                <p className="font-semibold">
-                                  {parsed.event === "order_confirmed"
-                                    ? `Order ${parsed.order_id || ""}`
-                                    : `Quotation ${parsed.quotation_number || ""}`}
-                                </p>
-                                <p>
-                                  Total:{" "}
-                                  {formatCurrency(
-                                    Number(parsed.total_value || 0),
-                                  )}
-                                </p>
-                                <p className="text-xs text-[#737B99]">
-                                  Status: {parsed.status}
-                                </p>
-                                {parsed.note && (
-                                  <p className="text-xs text-[#737B99]">
-                                    {parsed.note}
-                                  </p>
-                                )}
-                                {parsed.delivery_address && (
-                                  <p className="text-xs text-[#737B99]">
-                                    Delivery: {parsed.delivery_address}
-                                  </p>
-                                )}
-                              </div>
-                            ) : (
-                              <p>{message.content}</p>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  {/* Chat Records sidebar panel */}
+                  <ChatDrawer
+                    peerUser={{ id: selectedConversationMeta?.peer_id }}
+                    quotations={quotations}
+                    orders={orders}
+                    invoices={invoices}
+                    onViewQuotation={(q) => {
+                      setSelectedConversation(null); // Deselect chat to view details
+                      setActiveTab("quotations");
+                    }}
+                    onViewOrder={(o) => {
+                      setSelectedConversation(null);
+                      setActiveTab("orders");
+                    }}
+                    onViewInvoice={(i) => {
+                      setSelectedConversation(null);
+                      setActiveTab("invoices");
+                    }}
+                    formatCurrency={formatCurrency}
+                    statusTone={statusTone}
+                  />
+                </div>
+              ) : (
+                <div className="flex-1 border border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center p-6 text-center bg-white/50">
+                  <MessageSquare className="h-12 w-12 text-slate-300 animate-pulse mb-3" />
+                  <p className="font-bold text-foreground">Open a conversation to begin</p>
+                  <p className="text-xs text-muted-foreground max-w-xs mt-1">Select from recent chats on the left or add a username to start negotiating.</p>
+                </div>
+              )}
 
-                  <div className="flex items-center gap-2 rounded-xl border border-[#E6E8F4] bg-white p-2">
-                    <Button variant="ghost" size="icon">
-                      <Paperclip className="h-4 w-4" />
-                    </Button>
-                    <Input
-                      className="border-0 shadow-none focus-visible:ring-0"
-                      placeholder="Type a message..."
-                      value={chatInput}
-                      onChange={(e) => setChatInput(e.target.value)}
-                      onKeyDown={(e) => e.key === "Enter" && sendChat()}
-                      disabled={!selectedConversation}
-                    />
-                    <Button onClick={sendChat} disabled={!selectedConversation}>
-                      <Send className="h-4 w-4" />
-                    </Button>
-                  </div>
-
-                  {role === "business" &&
-                    selectedConversationMeta?.peer_role === "customer" && (
-                      <div className="rounded-2xl border border-[#E3E7FA] bg-linear-to-br from-white to-[#F6F8FF] p-4 shadow-sm">
-                        <h3 className="mb-2 text-sm font-semibold text-[#2B2F47]">
-                          Quick Quotation
-                        </h3>
-                        <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
-                          <Input
-                            placeholder="Validity YYYY-MM-DD"
-                            value={chatQuoteValidity}
-                            onChange={(e) =>
-                              setChatQuoteValidity(e.target.value)
-                            }
-                          />
-                          <Input
-                            type="number"
-                            placeholder="Discount"
-                            value={chatQuoteDiscount}
-                            onChange={(e) =>
-                              setChatQuoteDiscount(Number(e.target.value))
-                            }
-                          />
-                          <Input
-                            type="number"
-                            placeholder="Shipping"
-                            value={chatQuoteShipping}
-                            onChange={(e) =>
-                              setChatQuoteShipping(Number(e.target.value))
-                            }
-                          />
-                        </div>
-                        <div className="mt-2 space-y-2">
-                          {chatQuoteLines.map((line, index) => (
-                            <div
-                              key={`chat-line-${index}`}
-                              className="grid grid-cols-[1fr_110px_50px] gap-2"
-                            >
-                              <select
-                                className="soft-input"
-                                value={line.productId}
-                                onChange={(e) =>
-                                  updateLine(
-                                    index,
-                                    { productId: e.target.value },
-                                    setChatQuoteLines,
-                                  )
-                                }
-                              >
-                                <option value="">Select product</option>
-                                {activeProducts.map((product) => (
-                                  <option key={product.id} value={product.id}>
-                                    {product.name} ({product.product_id})
-                                  </option>
-                                ))}
-                              </select>
-                              <Input
-                                type="number"
-                                min={1}
-                                value={line.quantity}
-                                onChange={(e) =>
-                                  updateLine(
-                                    index,
-                                    { quantity: Number(e.target.value) },
-                                    setChatQuoteLines,
-                                  )
-                                }
-                              />
-                              <Button
-                                variant="outline"
-                                onClick={() =>
-                                  removeLine(index, setChatQuoteLines)
-                                }
-                              >
-                                X
-                              </Button>
-                            </div>
-                          ))}
-                        </div>
-                        <div className="mt-2 flex gap-2">
-                          <Button
-                            variant="outline"
-                            onClick={() => addLine(setChatQuoteLines)}
-                          >
-                            Add
-                          </Button>
-                          <Button onClick={sendQuotationInChat}>
-                            Send Quotation
-                          </Button>
-                        </div>
-                        <div className="mt-2 rounded-lg border border-[#E8EAF5] bg-white p-2 text-xs text-[#56618A]">
-                          <p>
-                            Subtotal: {formatCurrency(chatQuotePreview.gross)}
-                          </p>
-                          <p>GST: {formatCurrency(chatQuotePreview.tax)}</p>
-                          <p>
-                            Shipping:{" "}
-                            {formatCurrency(chatQuotePreview.shipping)}
-                          </p>
-                          <p className="font-semibold">
-                            Total: {formatCurrency(chatQuotePreview.total)}
-                          </p>
-                        </div>
-                      </div>
-                    )}
-                </CardContent>
-              </Card>
             </div>
           )}
 
           {activeTab === "profile" && (
-            <div className="space-y-4">
-              <Card className="border-[#E8EAF5] bg-white">
-                <CardHeader>
-                  <CardTitle>
-                    {role === "business"
-                      ? "Business Profile"
-                      : "Customer Profile"}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  {role === "customer" && (
-                    <>
-                      <Input
-                        placeholder="Profile Photo URL"
-                        value={profileForm.profile_photo_url || ""}
-                        onChange={(e) =>
-                          setProfileForm({
-                            ...profileForm,
-                            profile_photo_url: e.target.value,
-                          })
-                        }
-                      />
-                      <Input
-                        placeholder="Name"
-                        value={`${profileForm.first_name || ""} ${profileForm.last_name || ""}`.trim()}
-                        onChange={(e) => {
-                          const [firstName, ...rest] =
-                            e.target.value.split(" ");
-                          setProfileForm({
-                            ...profileForm,
-                            first_name: firstName || "",
-                            last_name: rest.join(" ") || "",
-                          });
-                        }}
-                      />
-                      <Input value={profileForm.email || ""} disabled />
-                      <Input
-                        placeholder="Mobile Number"
-                        value={profileForm.mobile_number || ""}
-                        onChange={(e) =>
-                          setProfileForm({
-                            ...profileForm,
-                            mobile_number: e.target.value,
-                          })
-                        }
-                      />
-                      <Input
-                        placeholder="Default Address"
-                        value={profileForm.default_address || ""}
-                        onChange={(e) =>
-                          setProfileForm({
-                            ...profileForm,
-                            default_address: e.target.value,
-                          })
-                        }
-                      />
-                      <Input
-                        placeholder="GST (Optional)"
-                        value={profileForm.gst_number || ""}
-                        onChange={(e) =>
-                          setProfileForm({
-                            ...profileForm,
-                            gst_number: e.target.value,
-                          })
-                        }
-                      />
-                    </>
-                  )}
+            <Card className="border-[#E8EAF5] bg-white">
+              <CardHeader>
+                <CardTitle>Profile Vault</CardTitle>
+                <CardDescription>
+                  Modify personal information and corporate details.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <label className="space-y-1 text-sm font-medium text-[#4B5475]">
+                    First Name
+                    <Input
+                      value={profileForm.first_name || ""}
+                      onChange={(e) =>
+                        setProfileForm({
+                          ...profileForm,
+                          first_name: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="space-y-1 text-sm font-medium text-[#4B5475]">
+                    Last Name
+                    <Input
+                      value={profileForm.last_name || ""}
+                      onChange={(e) =>
+                        setProfileForm({
+                          ...profileForm,
+                          last_name: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="space-y-1 text-sm font-medium text-[#4B5475]">
+                    Mobile Contact
+                    <Input
+                      value={profileForm.mobile_number || ""}
+                      onChange={(e) =>
+                        setProfileForm({
+                          ...profileForm,
+                          mobile_number: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="space-y-1 text-sm font-medium text-[#4B5475]">
+                    Shipping/Default Address
+                    <Input
+                      value={profileForm.default_address || ""}
+                      onChange={(e) =>
+                        setProfileForm({
+                          ...profileForm,
+                          default_address: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
 
                   {role === "business" && (
                     <>
-                      <Input
-                        placeholder="Company Logo URL"
-                        value={profileForm.company_logo_url || ""}
-                        onChange={(e) =>
-                          setProfileForm({
-                            ...profileForm,
-                            company_logo_url: e.target.value,
-                          })
-                        }
-                      />
-                      <Input
-                        placeholder="Company Name"
-                        value={profileForm.business_name || ""}
-                        onChange={(e) =>
-                          setProfileForm({
-                            ...profileForm,
-                            business_name: e.target.value,
-                          })
-                        }
-                      />
-                      <Input
-                        placeholder="Owner Name"
-                        value={profileForm.owner_name || ""}
-                        onChange={(e) =>
-                          setProfileForm({
-                            ...profileForm,
-                            owner_name: e.target.value,
-                          })
-                        }
-                      />
-                      <Input
-                        placeholder="Business Address"
-                        value={profileForm.business_address || ""}
-                        onChange={(e) =>
-                          setProfileForm({
-                            ...profileForm,
-                            business_address: e.target.value,
-                            default_address: e.target.value,
-                          })
-                        }
-                      />
-                      <Input
-                        placeholder="GST Number"
-                        value={profileForm.gst_number || ""}
-                        onChange={(e) =>
-                          setProfileForm({
-                            ...profileForm,
-                            gst_number: e.target.value,
-                          })
-                        }
-                      />
-                      <Input
-                        placeholder="Contact Details"
-                        value={profileForm.contact_details || ""}
-                        onChange={(e) =>
-                          setProfileForm({
-                            ...profileForm,
-                            contact_details: e.target.value,
-                          })
-                        }
-                      />
-                      <Input
-                        className="md:col-span-2"
-                        placeholder="Bank Details (Optional)"
-                        value={profileForm.bank_details || ""}
-                        onChange={(e) =>
-                          setProfileForm({
-                            ...profileForm,
-                            bank_details: e.target.value,
-                          })
-                        }
-                      />
-                    </>
-                  )}
-
-                  <div className="md:col-span-2">
-                    <Button onClick={saveProfile} className="w-full md:w-auto">
-                      Save Profile
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          )}
-
-          {activeTab === "quotations" && (
-            <div className="space-y-4">
-              {role === "business" && (
-                <div className="neo-subpanel p-3">
-                  <h3 className="text-lg">Create Quotation</h3>
-                  <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-[1fr_auto]">
-                    <input
-                      className="soft-input"
-                      placeholder="Search customer"
-                      value={quoteCustomerQuery}
-                      onChange={(e) => setQuoteCustomerQuery(e.target.value)}
-                      onKeyDown={(e) =>
-                        e.key === "Enter" && searchQuotationCustomers()
-                      }
-                    />
-                    <button
-                      className="soft-button"
-                      onClick={searchQuotationCustomers}
-                    >
-                      Find Customer
-                    </button>
-                  </div>
-                  <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
-                    {quoteCustomerResults.map((u) => (
-                      <button
-                        key={u.id}
-                        className={`neo-item text-left ${selectedQuoteCustomer?.id === u.id ? "ring-2 ring-[#7ad0c4]" : ""}`}
-                        onClick={() => setSelectedQuoteCustomer(u)}
-                      >
-                        <p className="font-semibold">{u.full_name}</p>
-                        <p className="text-xs text-[var(--muted)]">
-                          {u.user_id}
-                        </p>
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
-                    <input
-                      className="soft-input"
-                      placeholder="Validity YYYY-MM-DD"
-                      value={quoteValidity}
-                      onChange={(e) => setQuoteValidity(e.target.value)}
-                    />
-                    <input
-                      className="soft-input"
-                      type="number"
-                      placeholder="Discount"
-                      value={quoteDiscount}
-                      onChange={(e) => setQuoteDiscount(Number(e.target.value))}
-                    />
-                    <input
-                      className="soft-input"
-                      type="number"
-                      placeholder="Shipping Charges"
-                      value={quoteShipping}
-                      onChange={(e) => setQuoteShipping(Number(e.target.value))}
-                    />
-                  </div>
-
-                  <div className="mt-2 space-y-2">
-                    {quoteLines.map((line, i) => (
-                      <div
-                        key={`quote-line-${i}`}
-                        className="grid grid-cols-[1fr_110px_56px] gap-2"
-                      >
-                        <select
-                          className="soft-input"
-                          value={line.productId}
+                      <label className="space-y-1 text-sm font-medium text-[#4B5475]">
+                        Business Legal Name
+                        <Input
+                          value={profileForm.business_name || ""}
                           onChange={(e) =>
-                            updateLine(
-                              i,
-                              { productId: e.target.value },
-                              setQuoteLines,
-                            )
-                          }
-                        >
-                          <option value="">Select product</option>
-                          {activeProducts.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name} ({p.product_id})
-                            </option>
-                          ))}
-                        </select>
-                        <input
-                          className="soft-input"
-                          type="number"
-                          min={1}
-                          value={line.quantity}
-                          onChange={(e) =>
-                            updateLine(
-                              i,
-                              { quantity: Number(e.target.value) },
-                              setQuoteLines,
-                            )
+                            setProfileForm({
+                              ...profileForm,
+                              business_name: e.target.value,
+                            })
                           }
                         />
-                        <button
-                          className="soft-button"
-                          onClick={() => removeLine(i, setQuoteLines)}
-                        >
-                          X
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <button
-                      className="soft-button"
-                      onClick={() => addLine(setQuoteLines)}
-                    >
-                      Add Line
-                    </button>
-                    <button className="soft-button" onClick={createQuotation}>
-                      Generate Quotation
-                    </button>
-                  </div>
-
-                  <div className="mt-2 rounded-xl border border-[#d8e4e1] bg-[#f8fcfb] p-2 text-sm">
-                    <p>Subtotal: {quotePreview.gross.toFixed(2)}</p>
-                    <p>Tax: {quotePreview.tax.toFixed(2)}</p>
-                    <p>Shipping: {quotePreview.shipping.toFixed(2)}</p>
-                    <p className="font-semibold">
-                      Total: {quotePreview.total.toFixed(2)}
-                    </p>
-                  </div>
+                      </label>
+                      <label className="space-y-1 text-sm font-medium text-[#4B5475]">
+                        GSTIN
+                        <Input
+                          value={profileForm.gst_number || ""}
+                          onChange={(e) =>
+                            setProfileForm({
+                              ...profileForm,
+                              gst_number: e.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="space-y-1 text-sm font-medium text-[#4B5475]">
+                        Owner/Representative Name
+                        <Input
+                          value={profileForm.owner_name || ""}
+                          onChange={(e) =>
+                            setProfileForm({
+                              ...profileForm,
+                              owner_name: e.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="space-y-1 text-sm font-medium text-[#4B5475]">
+                        Business Address
+                        <Input
+                          value={profileForm.business_address || ""}
+                          onChange={(e) =>
+                            setProfileForm({
+                              ...profileForm,
+                              business_address: e.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="space-y-1 text-sm font-medium text-[#4B5475]">
+                        Contact Options
+                        <Input
+                          value={profileForm.contact_details || ""}
+                          onChange={(e) =>
+                            setProfileForm({
+                              ...profileForm,
+                              contact_details: e.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="space-y-1 text-sm font-medium text-[#4B5475]">
+                        Bank Account Information
+                        <Input
+                          value={profileForm.bank_details || ""}
+                          onChange={(e) =>
+                            setProfileForm({
+                              ...profileForm,
+                              bank_details: e.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                    </>
+                  )}
                 </div>
-              )}
-
-              <div className="flex flex-wrap gap-2">
-                <select
-                  className="soft-input max-w-xs"
-                  value={quotationFilter}
-                  onChange={(e) => setQuotationFilter(e.target.value)}
-                >
-                  <option value="all">All Quotations</option>
-                  {[...new Set(quotations.map((q) => q.status))].map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="space-y-3">
-                {filteredQuotations.map((q) => (
-                  <div
-                    key={q.id}
-                    className="rounded-2xl border border-[#DDE3F7] bg-white p-4 shadow-sm"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className="text-lg font-semibold text-[#1F2642]">
-                          {q.quotation_number}
-                        </p>
-                        <p className="text-xs text-[#6F7898]">
-                          Created{" "}
-                          {q.created_at
-                            ? new Date(q.created_at).toLocaleDateString()
-                            : "-"}{" "}
-                          | Expires {q.validity_date}
-                        </p>
-                      </div>
-                      <UiBadge variant={statusTone(q.status)}>
-                        {q.status}
-                      </UiBadge>
-                    </div>
-
-                    <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-                      <div className="rounded-xl border border-[#E8EAF5] bg-[#FAFBFF] p-3">
-                        <p className="text-xs uppercase text-[#8690B0]">
-                          Customer Details
-                        </p>
-                        <p className="font-medium">
-                          {q.customer_details?.name || "-"}
-                        </p>
-                        <p className="text-xs text-[#6F7898]">
-                          {q.customer_details?.email || "-"}
-                        </p>
-                        <p className="text-xs text-[#6F7898]">
-                          {q.customer_details?.mobile_number || "-"}
-                        </p>
-                      </div>
-                      <div className="rounded-xl border border-[#E8EAF5] bg-[#FAFBFF] p-3">
-                        <p className="text-xs uppercase text-[#8690B0]">
-                          Business Details
-                        </p>
-                        <p className="font-medium">
-                          {q.business_details?.name || "-"}
-                        </p>
-                        <p className="text-xs text-[#6F7898]">
-                          Owner: {q.business_details?.owner_name || "-"}
-                        </p>
-                        <p className="text-xs text-[#6F7898]">
-                          GST: {q.business_details?.gst_number || "-"}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 overflow-x-auto rounded-xl border border-[#E8EAF5]">
-                      <table className="min-w-full text-sm">
-                        <thead className="bg-[#F7F8FD] text-left text-xs uppercase text-[#7C85A6]">
-                          <tr>
-                            <th className="px-3 py-2">Product</th>
-                            <th className="px-3 py-2">Qty</th>
-                            <th className="px-3 py-2">Unit</th>
-                            <th className="px-3 py-2">GST</th>
-                            <th className="px-3 py-2">Subtotal</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {(q.items || []).map((item: any) => (
-                            <tr
-                              key={item.id}
-                              className="border-t border-[#EEF0FA] bg-white"
-                            >
-                              <td className="px-3 py-2">
-                                <div className="flex items-center gap-2">
-                                  <div className="h-8 w-8 overflow-hidden rounded border border-[#E8EAF5] bg-[#F3F5FB]">
-                                    {item.product_image ? (
-                                      <img
-                                        src={
-                                          String(item.product_image).startsWith(
-                                            "http",
-                                          )
-                                            ? item.product_image
-                                            : apiUrl(item.product_image)
-                                        }
-                                        alt={item.product_name}
-                                        className="h-full w-full object-cover"
-                                      />
-                                    ) : null}
-                                  </div>
-                                  <div>
-                                    <p className="font-medium">
-                                      {item.product_name}
-                                    </p>
-                                    <p className="text-xs text-[#74809F]">
-                                      {item.product_code}
-                                    </p>
-                                  </div>
-                                </div>
-                              </td>
-                              <td className="px-3 py-2">{item.quantity}</td>
-                              <td className="px-3 py-2">
-                                {formatCurrency(Number(item.unit_price || 0))}
-                              </td>
-                              <td className="px-3 py-2">{item.gst}%</td>
-                              <td className="px-3 py-2 font-medium">
-                                {formatCurrency(Number(item.subtotal || 0))}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    <div className="mt-3 grid grid-cols-2 gap-2 text-sm md:grid-cols-4">
-                      <div className="rounded-lg border border-[#E8EAF5] p-2">
-                        Discount: {formatCurrency(Number(q.discount || 0))}
-                      </div>
-                      <div className="rounded-lg border border-[#E8EAF5] p-2">
-                        GST: {formatCurrency(Number(q.gst || 0))}
-                      </div>
-                      <div className="rounded-lg border border-[#E8EAF5] p-2">
-                        Shipping:{" "}
-                        {formatCurrency(Number(q.shipping_charges || 0))}
-                      </div>
-                      <div className="rounded-lg border border-[#E8EAF5] p-2 font-semibold">
-                        Total:{" "}
-                        {formatCurrency(
-                          Number(q.grand_total || q.total_value || 0),
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <button
-                        className="soft-button"
-                        onClick={async () => {
-                          setOpenedOfferPanel(
-                            openedOfferPanel === q.id ? null : q.id,
-                          );
-                          if (openedOfferPanel !== q.id) await loadOffers(q.id);
-                        }}
-                      >
-                        {openedOfferPanel === q.id
-                          ? "Hide Negotiation"
-                          : "Open Negotiation"}
-                      </button>
-
-                      {role === "customer" &&
-                        [
-                          "sent",
-                          "viewed",
-                          "negotiating",
-                          "counter_offer",
-                        ].includes(q.status) && (
-                          <>
-                            <button
-                              className="soft-button"
-                              onClick={() => respondQuotation(q.id, "accept")}
-                            >
-                              Accept Offer
-                            </button>
-                            <button
-                              className="soft-button"
-                              onClick={() => respondQuotation(q.id, "reject")}
-                            >
-                              Reject
-                            </button>
-                          </>
-                        )}
-
-                      {role === "customer" && q.status === "accepted" && (
-                        <>
-                          <Button variant="outline" disabled>
-                            Accepted
-                          </Button>
-                          <Input
-                            className="max-w-md"
-                            placeholder="Delivery Address"
-                            value={
-                              deliveryAddressByQuotation[q.id] ||
-                              profileForm.default_address ||
-                              ""
-                            }
-                            onChange={(e) =>
-                              setDeliveryAddressByQuotation((prev) => ({
-                                ...prev,
-                                [q.id]: e.target.value,
-                              }))
-                            }
-                          />
-                          <button
-                            className="soft-button"
-                            onClick={() =>
-                              confirmOrderFromQuotation(
-                                q.id,
-                                deliveryAddressByQuotation[q.id],
-                              )
-                            }
-                          >
-                            Confirm Order
-                          </button>
-                        </>
-                      )}
-
-                      {role === "customer" &&
-                        ["converted_to_order", "closed"].includes(q.status) && (
-                          <Button variant="outline" disabled>
-                            Accepted
-                          </Button>
-                        )}
-                    </div>
-
-                    {openedOfferPanel === q.id && (
-                      <div className="mt-3 rounded-xl border border-[#d9e5e2] bg-[#f8fcfb] p-3">
-                        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-                          <input
-                            className="soft-input"
-                            type="number"
-                            placeholder="Propose amount"
-                            value={offerAmount[q.id] || ""}
-                            onChange={(e) =>
-                              setOfferAmount((prev) => ({
-                                ...prev,
-                                [q.id]: Number(e.target.value),
-                              }))
-                            }
-                          />
-                          <input
-                            className="soft-input"
-                            placeholder="Comment"
-                            value={offerComment[q.id] || ""}
-                            onChange={(e) =>
-                              setOfferComment((prev) => ({
-                                ...prev,
-                                [q.id]: e.target.value,
-                              }))
-                            }
-                          />
-                        </div>
-                        <button
-                          className="soft-button mt-2"
-                          onClick={() => sendOffer(q.id)}
-                          disabled={[
-                            "accepted",
-                            "rejected",
-                            "expired",
-                            "converted_to_order",
-                            "closed",
-                          ].includes(q.status)}
-                        >
-                          {[
-                            "accepted",
-                            "converted_to_order",
-                            "closed",
-                          ].includes(q.status)
-                            ? "Accepted"
-                            : "Send Offer"}
-                        </button>
-
-                        <div className="mt-3 space-y-2">
-                          {(offersByQuotation[q.id] || []).map((offer) => (
-                            <div key={offer.id} className="neo-item">
-                              <p className="font-semibold">
-                                {offer.sender_name} ({offer.sender_role}) {"->"}{" "}
-                                {offer.proposed_amount.toFixed(2)}
-                              </p>
-                              <p className="text-xs text-[var(--muted)]">
-                                {offer.comment || "No comment"}
-                              </p>
-                              {offer.sender_id !== currentUser?.id &&
-                                ![
-                                  "rejected",
-                                  "expired",
-                                  "converted_to_order",
-                                  "closed",
-                                ].includes(q.status) && (
-                                  <button
-                                    className="soft-button mt-2"
-                                    onClick={() =>
-                                      finalizeOffer(q.id, offer.id)
-                                    }
-                                  >
-                                    Finalize Offer
-                                  </button>
-                                )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
+                <Button className="w-full font-semibold py-4" onClick={saveProfile}>
+                  Save Profile Settings
+                </Button>
+              </CardContent>
+            </Card>
           )}
 
-          {activeTab === "orders" && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap gap-2">
-                <select
-                  className="soft-input max-w-xs"
-                  value={orderFilter}
-                  onChange={(e) => setOrderFilter(e.target.value)}
-                >
-                  <option value="all">All Orders</option>
-                  {orderStatuses.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-                <div className="segmented">
-                  <button
-                    className={orderView === "board" ? "seg-active" : "seg"}
-                    onClick={() => setOrderView("board")}
-                  >
-                    Board
-                  </button>
-                  <button
-                    className={orderView === "list" ? "seg-active" : "seg"}
-                    onClick={() => setOrderView("list")}
-                  >
-                    List
-                  </button>
-                </div>
-              </div>
-
-              {orderView === "list" && (
-                <div className="space-y-2">
-                  {filteredOrders.map((o) => (
-                    <div key={o.id} className="neo-item">
-                      <p className="font-semibold">{o.order_id}</p>
-                      <p className="text-xs text-[var(--muted)]">
-                        {o.tracking_number} | {o.total_amount}
-                      </p>
-                      {(role === "business" || role === "admin") && (
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          <select
-                            className="soft-input max-w-xs"
-                            value={orderStatusMap[o.id] || o.status}
-                            onChange={(e) =>
-                              setOrderStatusMap((prev) => ({
-                                ...prev,
-                                [o.id]: e.target.value,
-                              }))
-                            }
-                          >
-                            {orderStatuses.map((s) => (
-                              <option key={s} value={s}>
-                                {s}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            className="soft-button"
-                            onClick={() => updateOrderStatus(o.id)}
-                          >
-                            Update
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {orderView === "board" && (
-                <div className="order-board">
-                  {orderStatuses.map((s) => (
-                    <div key={s} className="order-col">
-                      <div className="order-col-head">
-                        <Badge text={s} tone="gray" />
-                        <span className="text-xs text-[var(--muted)]">
-                          {boardOrders[s]?.length || 0}
-                        </span>
-                      </div>
-                      <div className="space-y-2">
-                        {(boardOrders[s] || []).map((o) => (
-                          <div key={o.id} className="neo-item">
-                            <p className="font-semibold">{o.order_id}</p>
-                            <p className="text-xs text-[var(--muted)]">
-                              {o.tracking_number}
-                            </p>
-                            <p className="text-xs">{o.total_amount}</p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {activeTab === "products" && role === "business" && (
-            <div className="space-y-4">
+          {activeTab === "products" && (
+            <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-3xl font-semibold text-[#1D2033]">
-                    Products
-                  </h2>
-                  <p className="text-sm text-[#6F7898]">
-                    Manage your product catalog and inventory.
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <Button variant="outline">
-                    <FileText className="mr-2 h-4 w-4" />
-                    Import Products
-                  </Button>
+                <h2 className="text-2xl">Products</h2>
+                {role === "business" && (
                   <Button
-                    onClick={() => setShowAddProductForm((value) => !value)}
+                    onClick={() => setShowAddProductForm(!showAddProductForm)}
                   >
-                    <PackagePlus className="mr-2 h-4 w-4" />
-                    {showAddProductForm ? "Hide Form" : "Add Product"}
+                    <PackagePlus className="mr-1 h-4 w-4" /> Add Product
                   </Button>
-                </div>
+                )}
               </div>
 
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-                <Card className="border-[#ECEEFA]">
-                  <CardContent className="p-5">
-                    <p className="text-sm text-[#70779A]">Total Products</p>
-                    <p className="mt-1 text-3xl font-semibold text-[#1D2033]">
-                      {totalProducts}
-                    </p>
-                  </CardContent>
-                </Card>
-                <Card className="border-[#ECEEFA]">
-                  <CardContent className="p-5">
-                    <p className="text-sm text-[#70779A]">Active Products</p>
-                    <p className="mt-1 text-3xl font-semibold text-[#1D2033]">
-                      {activeProductCount}
-                    </p>
-                  </CardContent>
-                </Card>
-                <Card className="border-[#ECEEFA]">
-                  <CardContent className="p-5">
-                    <p className="text-sm text-[#70779A]">Out of Stock</p>
-                    <p className="mt-1 text-3xl font-semibold text-[#1D2033]">
-                      {outOfStockCount}
-                    </p>
-                  </CardContent>
-                </Card>
-                <Card className="border-[#ECEEFA]">
-                  <CardContent className="p-5">
-                    <p className="text-sm text-[#70779A]">Categories</p>
-                    <p className="mt-1 text-3xl font-semibold text-[#1D2033]">
-                      {categoryCount}
-                    </p>
-                  </CardContent>
-                </Card>
-              </div>
-
-              {showAddProductForm && (
-                <Card className="border-[#E7EAF8]">
+              {showAddProductForm && role === "business" && (
+                <Card className="border-[#E8EAF5] bg-white">
                   <CardHeader>
-                    <CardTitle>Add Product</CardTitle>
+                    <CardTitle>Catalog Creation</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <form
-                      onSubmit={addProduct}
-                      className="grid grid-cols-1 gap-2 md:grid-cols-2"
-                    >
+                    <form onSubmit={saveProduct} className="grid grid-cols-1 gap-3 md:grid-cols-2">
                       <label className="space-y-1 text-sm font-medium text-[#4B5475]">
-                        Product ID
+                        Unique Code ID
                         <Input
                           required
-                          placeholder="WH-001"
+                          placeholder="iphone15"
                           value={productForm.product_id}
                           onChange={(e) =>
                             setProductForm({
                               ...productForm,
-                              product_id: e.target.value,
+                              product_id: e.target.value.trim(),
                             })
                           }
                         />
@@ -3160,7 +1876,7 @@ export default function Home() {
                         Product Name
                         <Input
                           required
-                          placeholder="Wireless Headphones"
+                          placeholder="iPhone 15 Pro Max"
                           value={productForm.name}
                           onChange={(e) =>
                             setProductForm({
@@ -3185,10 +1901,10 @@ export default function Home() {
                         />
                       </label>
                       <label className="space-y-1 text-sm font-medium text-[#4B5475]">
-                        SKU Code
+                        SKU Reference
                         <Input
                           required
-                          placeholder="SKU-001"
+                          placeholder="SKU-MOB-01"
                           value={productForm.sku_code}
                           onChange={(e) =>
                             setProductForm({
@@ -3295,7 +2011,7 @@ export default function Home() {
                       </label>
                       <div className="md:col-span-2">
                         <Button
-                          className="w-full"
+                          className="w-full font-semibold py-4"
                           type="submit"
                           disabled={uploadingProductImage}
                         >
@@ -3435,15 +2151,20 @@ export default function Home() {
                             </td>
                             <td className="px-4 py-3">
                               <div className="flex gap-1">
-                                <Button variant="ghost" size="icon">
-                                  <Eye className="h-4 w-4" />
-                                </Button>
-                                <Button variant="ghost" size="icon">
-                                  <Pencil className="h-4 w-4" />
-                                </Button>
-                                <Button variant="ghost" size="icon">
-                                  <Ellipsis className="h-4 w-4" />
-                                </Button>
+                                {role === "business" ? (
+                                  <>
+                                    <Button variant="ghost" size="icon" onClick={() => updateProductStatus(product.id, product.status !== "active")}>
+                                      <Pencil className="h-4 w-4" />
+                                    </Button>
+                                    <Button variant="ghost" size="icon" className="text-red-500" onClick={() => deleteProduct(product.id)}>
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  </>
+                                ) : (
+                                  <Button variant="outline" size="sm" onClick={() => requestQuotationForProduct(product)}>
+                                    Request Quote
+                                  </Button>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -3500,6 +2221,299 @@ export default function Home() {
                   </div>
                 </CardContent>
               </Card>
+            </div>
+          )}
+
+          {activeTab === "quotations" && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-2xl">Quotations</h2>
+                <select
+                  className="soft-input max-w-[150px]"
+                  value={quotationFilter}
+                  onChange={(e) => setQuotationFilter(e.target.value)}
+                >
+                  <option value="all">All</option>
+                  <option value="sent">Sent</option>
+                  <option value="viewed">Viewed</option>
+                  <option value="accepted">Accepted</option>
+                  <option value="rejected">Rejected</option>
+                  <option value="counter_offer">Counter Offer</option>
+                </select>
+              </div>
+
+              {role === "business" && (
+                <Card className="border-[#E8EAF5] bg-white">
+                  <CardHeader>
+                    <CardTitle>Create Quotation</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <form onSubmit={saveQuotation} className="space-y-3">
+                      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                        <label className="space-y-1 text-sm font-medium text-[#4C5678]">
+                          Customer Username / Email Lookup
+                          <Input
+                            placeholder="Type user ID to search"
+                            value={quoteCustomerQuery}
+                            onChange={(e) => setQuoteCustomerQuery(e.target.value)}
+                            onKeyDown={(e) => e.key === "Enter" && searchQuotationCustomers()}
+                          />
+                        </label>
+                        <div className="flex items-end gap-1">
+                          <Button type="button" onClick={searchQuotationCustomers}>Lookup</Button>
+                          {selectedQuoteCustomer && (
+                            <UiBadge variant="success" className="h-9 flex items-center">
+                              Selected: {selectedQuoteCustomer.full_name}
+                            </UiBadge>
+                          )}
+                        </div>
+                      </div>
+
+                      {quoteCustomerResults.length > 0 && (
+                        <div className="p-2 border border-slate-100 rounded-lg max-h-24 overflow-y-auto space-y-1">
+                          {quoteCustomerResults.map((u) => (
+                            <button
+                              key={u.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedQuoteCustomer(u);
+                                setQuoteCustomerResults([]);
+                              }}
+                              className="w-full text-left p-1.5 hover:bg-slate-50 text-xs rounded"
+                            >
+                              {u.full_name} ({u.email})
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-3 gap-2">
+                        <label className="text-xs font-semibold">Discount (INR)</label>
+                        <label className="text-xs font-semibold">Shipping (INR)</label>
+                        <label className="text-xs font-semibold">Validity Date</label>
+                        <Input type="number" value={quoteDiscount} onChange={(e) => setQuoteDiscount(Number(e.target.value))} />
+                        <Input type="number" value={quoteShipping} onChange={(e) => setQuoteShipping(Number(e.target.value))} />
+                        <Input type="date" value={quoteValidity} onChange={(e) => setQuoteValidity(e.target.value)} />
+                      </div>
+
+                      <div className="space-y-2">
+                        <p className="text-xs font-bold">Lines</p>
+                        {quoteLines.map((line, idx) => (
+                          <div key={idx} className="flex gap-2 items-center">
+                            <select
+                              className="soft-input flex-1"
+                              value={line.productId}
+                              onChange={(e) => updateLine(idx, { productId: e.target.value }, setQuoteLines)}
+                            >
+                              <option value="">Select product</option>
+                              {activeProducts.map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {p.name} | {formatCurrency(p.unit_price)}
+                                </option>
+                              ))}
+                            </select>
+                            <Input
+                              type="number"
+                              className="w-20"
+                              value={line.quantity}
+                              onChange={(e) => updateLine(idx, { quantity: Number(e.target.value) }, setQuoteLines)}
+                            />
+                            <Button type="button" variant="destructive" size="icon" onClick={() => removeLine(idx, setQuoteLines)}>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ))}
+                        <div className="flex gap-2">
+                          <Button type="button" variant="outline" size="sm" onClick={() => addLine(setQuoteLines)}>Add Line</Button>
+                          <Button type="submit" size="sm">Generate</Button>
+                        </div>
+                      </div>
+                    </form>
+                  </CardContent>
+                </Card>
+              )}
+
+              <div className="space-y-3">
+                {filteredQuotations.map((q) => (
+                  <Card key={q.id} className="border-border/40 shadow-xs">
+                    <CardContent className="p-4 space-y-3">
+                      <div className="flex items-center justify-between border-b pb-2">
+                        <div>
+                          <p className="font-bold text-sm text-foreground">{q.quotation_number}</p>
+                          <p className="text-xs text-muted-foreground">Expires: {q.validity_date}</p>
+                        </div>
+                        <UiBadge variant={statusTone(q.status)}>{q.status}</UiBadge>
+                      </div>
+
+                      <div className="text-xs space-y-1">
+                        <p><strong>Customer:</strong> {q.customer_details?.name || `ID ${q.customer_id}`}</p>
+                        <p><strong>Business:</strong> {q.business_details?.name || `ID ${q.business_id}`}</p>
+                        <p><strong>Total Value:</strong> <span className="font-semibold text-primary">{formatCurrency(q.total_value)}</span></p>
+                      </div>
+
+                      {/* Negotiations lists */}
+                      <div className="space-y-1.5 pt-1 border-t">
+                        <button
+                          onClick={() => {
+                            setOpenedOfferPanel(openedOfferPanel === q.id ? null : q.id);
+                            if (openedOfferPanel !== q.id) loadOffers(q.id);
+                          }}
+                          className="text-xs font-semibold text-primary hover:underline"
+                        >
+                          {openedOfferPanel === q.id ? "Hide negotiation panel" : "View counter offers"}
+                        </button>
+
+                        {openedOfferPanel === q.id && (
+                          <div className="space-y-2 mt-2 bg-slate-50 p-3 rounded-lg border">
+                            {offersByQuotation[q.id]?.map((off) => (
+                              <div key={off.id} className="flex justify-between items-center text-xs p-1.5 border-b border-slate-200">
+                                <div>
+                                  <p><strong>{off.sender_name}</strong> ({off.sender_role})</p>
+                                  <p className="text-slate-500">{off.comment}</p>
+                                </div>
+                                <div className="flex gap-2 items-center">
+                                  <span className="font-semibold">{formatCurrency(off.proposed_amount)}</span>
+                                  {off.sender_id !== currentUser?.id && q.status !== "accepted" && q.status !== "converted_to_order" && (
+                                    <Button size="sm" onClick={() => finalizeOffer(q.id, off.id)}>Finalize</Button>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                            {!(offersByQuotation[q.id]?.length) && (
+                              <p className="text-[11px] text-muted-foreground">No counter offers placed yet.</p>
+                            )}
+
+                            {q.status !== "accepted" && q.status !== "converted_to_order" && (
+                              <div className="flex flex-wrap gap-2 pt-2 border-t">
+                                <Input
+                                  type="number"
+                                  placeholder="Counter value"
+                                  className="max-w-xs text-xs"
+                                  value={offerAmount[q.id] || ""}
+                                  onChange={(e) => setOfferAmount({ ...offerAmount, [q.id]: Number(e.target.value) })}
+                                />
+                                <Input
+                                  placeholder="Comment"
+                                  className="max-w-xs text-xs"
+                                  value={offerComment[q.id] || ""}
+                                  onChange={(e) => setOfferComment({ ...offerComment, [q.id]: e.target.value })}
+                                />
+                                <Button size="sm" onClick={() => placeCounterOffer(q.id)}>Send Offer</Button>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {role === "customer" && q.status === "accepted" && (
+                        <div className="pt-2">
+                          <Input
+                            placeholder="Optional shipping details"
+                            className="max-w-sm text-xs mb-2"
+                            id={`addr-${q.id}`}
+                            value={deliveryAddressByQuotation[q.id] || ""}
+                            onChange={(e) => setDeliveryAddressByQuotation({
+                              ...deliveryAddressByQuotation,
+                              [q.id]: e.target.value
+                            })}
+                          />
+                          <Button size="sm" onClick={() => confirmOrderFromQuotation(q.id, deliveryAddressByQuotation[q.id])}>
+                            Confirm Order
+                          </Button>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "orders" && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-2xl">Orders</h2>
+                <div className="flex gap-2">
+                  <select
+                    className="soft-input max-w-[150px]"
+                    value={orderFilter}
+                    onChange={(e) => setOrderFilter(e.target.value)}
+                  >
+                    <option value="all">All</option>
+                    <option value="confirmed">Confirmed</option>
+                    <option value="in_process">In Process</option>
+                    <option value="shipped">Shipped</option>
+                    <option value="delivered">Delivered</option>
+                    <option value="cancelled">Cancelled</option>
+                  </select>
+                  <Button variant="outline" onClick={() => setOrderView(orderView === "board" ? "list" : "board")}>
+                    {orderView === "board" ? "List View" : "Board View"}
+                  </Button>
+                </div>
+              </div>
+
+              {orderView === "list" ? (
+                <div className="space-y-2">
+                  {filteredOrders.map((o) => (
+                    <Card key={o.id} className="border-border/40">
+                      <CardContent className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <div>
+                          <p className="font-bold text-sm">{o.order_id}</p>
+                          <p className="text-muted-foreground">Tracking: {o.tracking_number}</p>
+                          <p className="mt-1">Address: {o.delivery_address}</p>
+                        </div>
+                        <div className="flex gap-3 items-center">
+                          <span className="font-bold">{formatCurrency(o.total_amount)}</span>
+                          <UiBadge variant={statusTone(o.status)}>{o.status}</UiBadge>
+                          {(role === "business" || role === "admin") && (
+                            <select
+                              className="soft-input text-[11px] h-8 max-w-[120px]"
+                              value={o.status}
+                              onChange={(e) => updateOrderStatus(o.id, e.target.value)}
+                            >
+                              {orderStatuses.map((st) => (
+                                <option key={st} value={st}>{st}</option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                <div className="order-board">
+                  {Object.entries(boardOrders).map(([column, items]) => (
+                    <div key={column} className="order-col">
+                      <div className="order-col-head pb-2 border-b">
+                        <span className="font-bold uppercase tracking-wider text-[#4E5675]">{column}</span>
+                        <UiBadge variant="secondary">{items.length}</UiBadge>
+                      </div>
+                      <div className="space-y-2 pt-2">
+                        {items.map((o) => (
+                          <div key={o.id} className="p-2.5 bg-white border border-slate-100 rounded-lg shadow-xs text-xs space-y-1.5">
+                            <p className="font-bold text-slate-800">{o.order_id}</p>
+                            <p className="text-slate-500 font-mono text-[10px]">{o.tracking_number}</p>
+                            <p className="font-semibold text-primary">{formatCurrency(o.total_amount)}</p>
+                            
+                            {(role === "business" || role === "admin") && (
+                              <select
+                                className="soft-input text-[10px] h-7 w-full"
+                                value={o.status}
+                                onChange={(e) => updateOrderStatus(o.id, e.target.value)}
+                              >
+                                {orderStatuses.map((st) => (
+                                  <option key={st} value={st}>{st}</option>
+                                ))}
+                              </select>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -3620,14 +2634,6 @@ export default function Home() {
                   <UiBadge variant="secondary">
                     {unreadNotificationCount} unread
                   </UiBadge>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={markAllNotificationsRead}
-                    disabled={!unreadNotificationCount}
-                  >
-                    Mark all read
-                  </Button>
                 </div>
               </div>
               {notifications.map((n) => (
@@ -3648,15 +2654,6 @@ export default function Home() {
                       ? new Date(n.created_at).toLocaleString()
                       : ""}
                   </p>
-                  {!n.is_read && (
-                    <Button
-                      className="mt-2"
-                      size="sm"
-                      onClick={() => markRead(n.id)}
-                    >
-                      Mark Read
-                    </Button>
-                  )}
                 </div>
               ))}
             </div>
@@ -3678,7 +2675,7 @@ export default function Home() {
                 </button>
               </div>
               {searchResult && (
-                <pre className="rounded-xl bg-[#11242d] p-3 text-xs text-[#e8f3f8]">
+                <pre className="rounded-xl bg-[#11242d] p-3 text-xs text-[#e8f3f8] overflow-auto max-h-80">
                   {JSON.stringify(searchResult, null, 2)}
                 </pre>
               )}
@@ -3722,8 +2719,7 @@ export default function Home() {
         </section>
       </section>
 
-      {error && <p className="feedback-error">{error}</p>}
-
+      {/* Command Palette navigation modal */}
       {commandOpen && (
         <div className="command-overlay" onClick={() => setCommandOpen(false)}>
           <div className="command-box" onClick={(e) => e.stopPropagation()}>
@@ -3754,4 +2750,39 @@ export default function Home() {
       )}
     </main>
   );
+}
+
+function Kpi({ title, value }: { title: string; value: number | string }) {
+  return (
+    <Card className="border-[#ECEEFA]">
+      <CardHeader className="pb-2">
+        <p className="text-xs uppercase tracking-wide text-[#7C819B]">
+          {title}
+        </p>
+      </CardHeader>
+      <CardContent>
+        <p className="text-3xl font-semibold text-[#191B2C]">
+          {value}
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function Badge({
+  text,
+  tone = "teal",
+}: {
+  text: string;
+  tone?: "teal" | "orange" | "gray" | "red";
+}) {
+  const variant =
+    tone === "orange"
+      ? "warning"
+      : tone === "gray"
+        ? "secondary"
+        : tone === "red"
+          ? "danger"
+          : "default";
+  return <UiBadge variant={variant as any}>{text}</UiBadge>;
 }

@@ -1,8 +1,12 @@
 import json
+import os
 from collections import defaultdict
 from datetime import datetime
+from pathlib import Path
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, File, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
@@ -13,6 +17,9 @@ from app.security import decode_token
 from app.services import generate_code, push_notification
 
 router = APIRouter(prefix="/chat", tags=["chat"])
+
+CHAT_UPLOAD_DIR = Path("storage/chat_uploads")
+CHAT_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
 class ConnectionManager:
@@ -390,3 +397,53 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int):
         manager.disconnect(conversation_id, websocket)
     finally:
         db.close()
+
+
+@router.post("/upload-file")
+async def upload_chat_file(
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+):
+    filename = file.filename or "file"
+    suffix = Path(filename).suffix.lower()
+    
+    # Restrict extensions for security
+    allowed_suffixes = {
+        ".png", ".jpg", ".jpeg", ".gif", ".webp",  # Images
+        ".pdf",                                   # PDFs
+        ".doc", ".docx", ".xls", ".xlsx",         # Documents
+        ".ppt", ".pptx", ".txt", ".csv",
+        ".mp3", ".wav", ".m4a", ".ogg", ".webm"   # Voice/Audio Messages
+    }
+    if suffix not in allowed_suffixes:
+        raise HTTPException(status_code=400, detail="File extension is not allowed.")
+
+    # Restrict file size (10 MB)
+    max_size = 10 * 1024 * 1024
+    content = await file.read()
+    if len(content) > max_size:
+        raise HTTPException(status_code=400, detail="File size exceeds the 10MB limit.")
+
+    file_name = f"{uuid4().hex}{suffix}"
+    output_path = CHAT_UPLOAD_DIR / file_name
+    output_path.write_bytes(content)
+
+    return {
+        "file_name": file_name,
+        "file_url": f"/chat/files/{file_name}",
+        "content_type": file.content_type
+    }
+
+
+@router.get("/files/{file_name}")
+def download_chat_file(file_name: str):
+    clean_filename = Path(file_name).name
+    file_path = (CHAT_UPLOAD_DIR / clean_filename).resolve()
+    
+    if file_path.parent != CHAT_UPLOAD_DIR.resolve():
+        raise HTTPException(status_code=400, detail="Access denied")
+        
+    if not file_path.exists() or not file_path.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+        
+    return FileResponse(path=str(file_path))
