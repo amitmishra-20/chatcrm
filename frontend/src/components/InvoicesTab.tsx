@@ -18,7 +18,7 @@ interface InvoicesTabProps {
   shareInvoice: (num: string) => void;
   sharingInvoiceId: string | null;
   shareInvoiceToCustomer: (num: string) => void;
-  updateInvoicePaymentStatus: (id: number, status: string) => void;
+  updateInvoicePaymentStatus: (id: number, status: string, amountPaid?: number) => void;
   payingInvoice: any;
   setPayingInvoice: (val: any) => void;
   payAmount: string;
@@ -51,6 +51,7 @@ export default function InvoicesTab({
   payInvoiceLocal,
   statusTone,
 }: InvoicesTabProps) {
+  const [draftPaid, setDraftPaid] = React.useState<Record<number, string>>({});
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -144,18 +145,43 @@ export default function InvoicesTab({
                 </Button>
               )}
               {(role === "business" || role === "admin") && (
-                <select
-                  className="bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary/30 transition-all h-9 cursor-pointer w-28 text-slate-800"
-                  value={i.payment_status || "pending"}
-                  onChange={(e) =>
-                    updateInvoicePaymentStatus(i.id, e.target.value)
-                  }
-                >
-                  <option value="pending">pending</option>
-                  <option value="partial">partial</option>
-                  <option value="paid">paid</option>
-                  <option value="overdue">overdue</option>
-                </select>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    className="bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary/30 transition-all h-9 cursor-pointer w-28 text-slate-800"
+                    value={i.payment_status || "pending"}
+                    onChange={(e) => {
+                      const newStatus = e.target.value;
+                      const newAmt = newStatus === "paid" ? String(i.grand_total) : (newStatus === "pending" ? "0" : String(i.amount_paid));
+                      setDraftPaid({ ...draftPaid, [i.id]: newAmt });
+                      updateInvoicePaymentStatus(i.id, newStatus, Number(newAmt));
+                    }}
+                  >
+                    <option value="pending">pending</option>
+                    <option value="partial">partial</option>
+                    <option value="paid">paid</option>
+                    <option value="overdue">overdue</option>
+                  </select>
+                  <div className="flex items-center gap-1">
+                    <span className="text-[10px] font-bold text-slate-500">Paid:</span>
+                    <Input
+                      type="number"
+                      className="w-20 h-9 text-xs"
+                      placeholder="Paid amount"
+                      value={draftPaid[i.id] !== undefined ? draftPaid[i.id] : String(i.amount_paid || 0)}
+                      onChange={(e) => setDraftPaid({ ...draftPaid, [i.id]: e.target.value })}
+                    />
+                    <Button
+                      size="sm"
+                      className="h-9 px-2.5 text-[10px] font-bold bg-primary hover:bg-primary/95 text-white"
+                      onClick={() => {
+                        const amt = Number(draftPaid[i.id] ?? i.amount_paid);
+                        updateInvoicePaymentStatus(i.id, i.payment_status, amt);
+                      }}
+                    >
+                      Update
+                    </Button>
+                  </div>
+                </div>
               )}
               <a
                 className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 h-9 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-slate-900 shadow-2xs transition-all"

@@ -66,6 +66,7 @@ def render_invoice_pdf(
     y = 800
 
     # Draw logo if it exists
+    has_logo = False
     if business.company_logo_url:
         logo_clean_path = business.company_logo_url.lstrip("/")
         possible_paths = [
@@ -75,87 +76,86 @@ def render_invoice_pdf(
         for lp in possible_paths:
             if lp.exists() and lp.is_file():
                 try:
-                    c.drawImage(str(lp), 40, y - 20, width=50, height=50, mask='auto')
+                    c.drawImage(str(lp), 40, 740, width=60, height=60, mask='auto')
+                    has_logo = True
                     break
                 except Exception:
                     pass
 
-    # Header - Title
-    c.setFont("Helvetica-Bold", 18)
-    c.drawString(100, y, "TAX INVOICE")
-    c.setFont("Helvetica", 10)
-    c.drawRightString(555, y + 2, f"Generated: {invoice.created_at.strftime('%d-%m-%Y %H:%M')}")
-    y -= 35
-
-    c.setLineWidth(0.8)
-    c.line(40, y, 555, y)
-    y -= 18
-
-    # Business Details
-    c.setFont("Helvetica-Bold", 11)
-    c.drawString(40, y, business.business_name or f"{business.first_name} {business.last_name}")
-    c.drawRightString(555, y, f"Invoice #: {invoice.invoice_number}")
-    y -= 14
-
-    c.setFont("Helvetica", 10)
-    c.drawString(40, y, f"Email: {business.email}")
-    c.drawRightString(555, y, f"Date: {invoice.created_at.strftime('%d-%m-%Y')}")
-    y -= 14
-
-    c.drawString(40, y, f"Contact: {business.mobile_number}")
-    c.drawRightString(555, y, f"Order ID: {order.order_id}")
-    y -= 14
-
-    # Wrap business address
-    addr_y = draw_wrapped_string(c, f"Address: {business.business_address or business.default_address or '-'}", 40, y, 240)
-    c.drawRightString(555, y, f"Tracking: {order.tracking_number}")
-    y = min(addr_y, y - 14)
-
-    c.drawString(40, y, f"GSTIN: {business.gst_number or '-'}")
-    c.drawRightString(555, y, f"Status: {invoice.payment_status.upper()}")
-    y -= 18
-
-    # Wrap delivery address
-    y = draw_wrapped_string(c, f"Delivery Address: {order.delivery_address}", 40, y, 500)
-    y -= 10
-
-    # Customer Billing info
-    c.setFont("Helvetica-Bold", 10)
-    c.drawString(40, y, "Bill To")
-    y -= 16
-    c.setFont("Helvetica", 10)
-    c.drawString(40, y, f"Customer: {customer.first_name} {customer.last_name} ({customer.email})")
-    y -= 18
-    c.drawString(40, y, f"Contact: {customer.mobile_number}")
-    y -= 18
+    # Left Column: Business branding details
+    text_x = 115 if has_logo else 40
+    c.setFont("Helvetica-Bold", 14)
+    c.drawString(text_x, 785, business.business_name or f"{business.first_name} {business.last_name}")
     
-    # Wrap customer address
-    y = draw_wrapped_string(c, f"Address: {customer.default_address or '-'}", 40, y, 500)
-    y -= 14
+    c.setFont("Helvetica", 9)
+    c.setFillColorRGB(0.2, 0.2, 0.2)
+    c.drawString(text_x, 770, f"Email: {business.email or '-'}")
+    c.drawString(text_x, 758, f"Contact: {business.mobile_number or '-'}")
+    c.drawString(text_x, 746, f"GSTIN: {business.gst_number or '-'}")
+    
+    # Right Column: Document Details
+    c.setFont("Helvetica-Bold", 20)
+    c.setFillColorRGB(0.1, 0.1, 0.1)
+    c.drawRightString(555, 785, "TAX INVOICE")
+    
+    c.setFont("Helvetica", 9)
+    c.setFillColorRGB(0.2, 0.2, 0.2)
+    c.drawRightString(555, 770, f"Invoice #: {invoice.invoice_number}")
+    c.drawRightString(555, 758, f"Date: {invoice.created_at.strftime('%d-%m-%Y')}")
+    c.drawRightString(555, 746, f"Order ID: {order.order_id}")
+    c.drawRightString(555, 734, f"Tracking: {order.tracking_number or '-'}")
+    c.drawRightString(555, 722, f"Status: {invoice.payment_status.upper()}")
+
+    # Divider line
+    y = 690
+    c.setLineWidth(0.5)
+    c.setStrokeColorRGB(0.8, 0.8, 0.8)
+    c.line(40, y + 10, 555, y + 10)
+    
+    # Left: Billing details
+    c.setFont("Helvetica-Bold", 10)
+    c.setFillColorRGB(0.1, 0.1, 0.1)
+    c.drawString(40, y, "BILL TO:")
+    c.setFont("Helvetica", 9)
+    c.drawString(40, y - 14, f"Customer: {customer.first_name} {customer.last_name}")
+    c.drawString(40, y - 26, f"Email: {customer.email}")
+    c.drawString(40, y - 38, f"Contact: {customer.mobile_number or '-'}")
+    billing_y = draw_wrapped_string(c, f"Address: {customer.default_address or '-'}", 40, y - 50, 240, line_height=12)
+    
+    # Right: Delivery details
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(300, y, "SHIP TO:")
+    c.setFont("Helvetica", 9)
+    c.drawString(300, y - 14, f"Recipient: {customer.first_name} {customer.last_name}")
+    delivery_y = draw_wrapped_string(c, f"Address: {order.delivery_address or '-'}", 300, y - 26, 255, line_height=12)
+    
+    y = min(billing_y, delivery_y) - 20
 
     # Table Header
     c.setFont("Helvetica-Bold", 10)
-    c.drawString(40, y, "Item")
+    c.setFillColorRGB(0.1, 0.1, 0.1)
+    c.drawString(40, y, "Item Description")
     c.drawString(260, y, "Qty")
-    c.drawString(300, y, "Unit Price")
-    c.drawString(380, y, "GST%")
-    c.drawRightString(555, y, "Amount")
-    y -= 10
+    c.drawString(310, y, "Unit Price (INR)")
+    c.drawString(400, y, "GST %")
+    c.drawRightString(555, y, "Total (INR)")
+    y -= 6
     c.line(40, y, 555, y)
     y -= 16
 
     total_tax = 0.0
     subtotal_amount = 0.0
-    c.setFont("Helvetica", 10)
+    c.setFont("Helvetica", 9)
+    c.setFillColorRGB(0.2, 0.2, 0.2)
     for item in quotation_items:
         tax = item["subtotal"] * (item["tax_percentage"] / 100)
         total_tax += tax
         subtotal_amount += item["subtotal"]
 
         c.drawString(40, y, f"{item['product_name']} ({item.get('sku') or '-'})")
-        c.drawString(262, y, str(item["quantity"]))
-        c.drawString(300, y, f"{item['unit_price']:.2f}")
-        c.drawString(382, y, f"{item['tax_percentage']:.2f}")
+        c.drawString(260, y, str(item["quantity"]))
+        c.drawString(310, y, f"{item['unit_price']:.2f}")
+        c.drawString(400, y, f"{item['tax_percentage']:.2f}%")
         c.drawRightString(555, y, f"{item['subtotal']:.2f}")
         y -= 16
         if y < 80:
@@ -165,21 +165,33 @@ def render_invoice_pdf(
     y -= 8
     c.line(40, y, 555, y)
     y -= 18
-    c.drawRightString(555, y, f"Subtotal: {subtotal_amount:.2f}")
+    
+    # Summary aligned right
+    c.setFont("Helvetica", 9)
+    c.drawRightString(420, y, "Subtotal:")
+    c.drawRightString(555, y, f"{subtotal_amount:.2f}")
+    y -= 14
+    c.drawRightString(420, y, "Discount:")
+    c.drawRightString(555, y, f"- {float(quotation.discount or 0):.2f}")
+    y -= 14
+    c.drawRightString(420, y, "Shipping:")
+    c.drawRightString(555, y, f"+ {float(quotation.shipping_charges or 0):.2f}")
+    y -= 14
+    c.drawRightString(420, y, "GST / Tax:")
+    c.drawRightString(555, y, f"+ {total_tax:.2f}")
     y -= 16
-    c.drawRightString(555, y, f"Discount: {float(quotation.discount or 0):.2f}")
-    y -= 16
-    c.drawRightString(555, y, f"Shipping: {float(quotation.shipping_charges or 0):.2f}")
-    y -= 16
-    c.drawRightString(555, y, f"GST/Tax: {total_tax:.2f}")
-    y -= 18
-    c.setFont("Helvetica-Bold", 12)
-    c.drawRightString(555, y, f"Grand Total: {invoice.grand_total:.2f}")
-    y -= 18
-    c.setFont("Helvetica", 11)
-    c.drawRightString(555, y, f"Amount Paid: {float(invoice.amount_paid or 0):.2f}")
-    y -= 16
-    c.drawRightString(555, y, f"Balance Due: {float(invoice.balance_due or 0):.2f}")
+    
+    c.setFont("Helvetica-Bold", 11)
+    c.drawRightString(420, y, "Grand Total:")
+    c.drawRightString(555, y, f"{invoice.grand_total:.2f}")
+    y -= 14
+    c.setFont("Helvetica", 10)
+    c.drawRightString(420, y, "Amount Paid:")
+    c.drawRightString(555, y, f"{float(invoice.amount_paid or 0):.2f}")
+    y -= 14
+    c.setFont("Helvetica-Bold", 10)
+    c.drawRightString(420, y, "Balance Due:")
+    c.drawRightString(555, y, f"{float(invoice.balance_due or 0):.2f}")
 
     # Draw QR code box (vector verification block)
     y -= 45
@@ -225,6 +237,7 @@ def render_quotation_pdf(
     y = 800
 
     # Draw logo if it exists
+    has_logo = False
     if business.company_logo_url:
         logo_clean_path = business.company_logo_url.lstrip("/")
         possible_paths = [
@@ -234,80 +247,75 @@ def render_quotation_pdf(
         for lp in possible_paths:
             if lp.exists() and lp.is_file():
                 try:
-                    c.drawImage(str(lp), 40, y - 20, width=50, height=50, mask='auto')
+                    c.drawImage(str(lp), 40, 740, width=60, height=60, mask='auto')
+                    has_logo = True
                     break
                 except Exception:
                     pass
 
-    # Header - Title
-    c.setFont("Helvetica-Bold", 18)
-    c.drawString(100, y, "PROPOSAL / QUOTATION")
-    c.setFont("Helvetica", 10)
-    c.drawRightString(555, y + 2, f"Date: {quotation.created_at.strftime('%d-%m-%Y %H:%M')}")
-    y -= 35
+    # Left Column: Business branding details
+    text_x = 115 if has_logo else 40
+    c.setFont("Helvetica-Bold", 14)
+    c.drawString(text_x, 785, business.business_name or f"{business.first_name} {business.last_name}")
+    
+    c.setFont("Helvetica", 9)
+    c.setFillColorRGB(0.2, 0.2, 0.2)
+    c.drawString(text_x, 770, f"Email: {business.email or '-'}")
+    c.drawString(text_x, 758, f"Contact: {business.mobile_number or '-'}")
+    c.drawString(text_x, 746, f"GSTIN: {business.gst_number or '-'}")
+    
+    # Right Column: Document Details
+    c.setFont("Helvetica-Bold", 20)
+    c.setFillColorRGB(0.1, 0.1, 0.1)
+    c.drawRightString(555, 785, "PROPOSAL / QUOTATION")
+    
+    c.setFont("Helvetica", 9)
+    c.setFillColorRGB(0.2, 0.2, 0.2)
+    c.drawRightString(555, 770, f"Quotation #: {quotation.quotation_number}")
+    c.drawRightString(555, 758, f"Date: {quotation.created_at.strftime('%d-%m-%Y %H:%M')}")
+    c.drawRightString(555, 746, f"Valid Until: {quotation.validity_date}")
 
-    c.setLineWidth(0.8)
-    c.line(40, y, 555, y)
-    y -= 18
-
-    # Business Details
-    c.setFont("Helvetica-Bold", 11)
-    c.drawString(40, y, business.business_name or f"{business.first_name} {business.last_name}")
-    c.drawRightString(555, y, f"Quotation #: {quotation.quotation_number}")
-    y -= 14
-
-    c.setFont("Helvetica", 10)
-    c.drawString(40, y, f"Email: {business.email}")
-    c.drawRightString(555, y, f"Valid Until: {quotation.validity_date}")
-    y -= 14
-
-    c.drawString(40, y, f"Contact: {business.mobile_number}")
-    y -= 14
-
-    # Wrap business address
-    addr_y = draw_wrapped_string(c, f"Address: {business.business_address or business.default_address or '-'}", 40, y, 240)
-    y = min(addr_y, y - 14)
-
-    c.drawString(40, y, f"GSTIN: {business.gst_number or '-'}")
-    y -= 18
-
-    # Customer Billing info
+    # Divider line
+    y = 690
+    c.setLineWidth(0.5)
+    c.setStrokeColorRGB(0.8, 0.8, 0.8)
+    c.line(40, y + 10, 555, y + 10)
+    
+    # Left: Billing details
     c.setFont("Helvetica-Bold", 10)
-    c.drawString(40, y, "Prepared For")
-    y -= 16
-    c.setFont("Helvetica", 10)
-    c.drawString(40, y, f"Customer: {customer.first_name} {customer.last_name} ({customer.email})")
-    y -= 18
-    c.drawString(40, y, f"Contact: {customer.mobile_number}")
-    y -= 18
-
-    # Wrap customer address
-    y = draw_wrapped_string(c, f"Address: {customer.default_address or '-'}", 40, y, 500)
-    y -= 24
+    c.setFillColorRGB(0.1, 0.1, 0.1)
+    c.drawString(40, y, "PREPARED FOR:")
+    c.setFont("Helvetica", 9)
+    c.drawString(40, y - 14, f"Customer: {customer.first_name} {customer.last_name}")
+    c.drawString(40, y - 26, f"Email: {customer.email}")
+    c.drawString(40, y - 38, f"Contact: {customer.mobile_number or '-'}")
+    y = draw_wrapped_string(c, f"Address: {customer.default_address or '-'}", 40, y - 50, 500, line_height=12) - 20
 
     # Table Header
     c.setFont("Helvetica-Bold", 10)
-    c.drawString(40, y, "Item")
+    c.setFillColorRGB(0.1, 0.1, 0.1)
+    c.drawString(40, y, "Item Description")
     c.drawString(260, y, "Qty")
-    c.drawString(300, y, "Unit Price")
-    c.drawString(380, y, "GST%")
-    c.drawRightString(555, y, "Amount")
-    y -= 10
+    c.drawString(310, y, "Unit Price (INR)")
+    c.drawString(400, y, "GST %")
+    c.drawRightString(555, y, "Total (INR)")
+    y -= 6
     c.line(40, y, 555, y)
     y -= 16
 
     total_tax = 0.0
     subtotal_amount = 0.0
-    c.setFont("Helvetica", 10)
+    c.setFont("Helvetica", 9)
+    c.setFillColorRGB(0.2, 0.2, 0.2)
     for item in quotation_items:
         tax = item["subtotal"] * (item["tax_percentage"] / 100)
         total_tax += tax
         subtotal_amount += item["subtotal"]
 
         c.drawString(40, y, f"{item['product_name']} ({item.get('sku') or '-'})")
-        c.drawString(262, y, str(item["quantity"]))
-        c.drawString(300, y, f"{item['unit_price']:.2f}")
-        c.drawString(382, y, f"{item['tax_percentage']:.2f}")
+        c.drawString(260, y, str(item["quantity"]))
+        c.drawString(310, y, f"{item['unit_price']:.2f}")
+        c.drawString(400, y, f"{item['tax_percentage']:.2f}%")
         c.drawRightString(555, y, f"{item['subtotal']:.2f}")
         y -= 16
         if y < 80:
@@ -317,17 +325,26 @@ def render_quotation_pdf(
     y -= 8
     c.line(40, y, 555, y)
     y -= 18
-    c.drawRightString(555, y, f"Subtotal: {subtotal_amount:.2f}")
+    
+    # Summary aligned right
+    c.setFont("Helvetica", 9)
+    c.drawRightString(420, y, "Subtotal:")
+    c.drawRightString(555, y, f"{subtotal_amount:.2f}")
+    y -= 14
+    c.drawRightString(420, y, "Discount:")
+    c.drawRightString(555, y, f"- {float(quotation.discount or 0):.2f}")
+    y -= 14
+    c.drawRightString(420, y, "Shipping:")
+    c.drawRightString(555, y, f"+ {float(quotation.shipping_charges or 0):.2f}")
+    y -= 14
+    c.drawRightString(420, y, "GST / Tax:")
+    c.drawRightString(555, y, f"+ {total_tax:.2f}")
     y -= 16
-    c.drawRightString(555, y, f"Discount: {float(quotation.discount or 0):.2f}")
-    y -= 16
-    c.drawRightString(555, y, f"Shipping: {float(quotation.shipping_charges or 0):.2f}")
-    y -= 16
-    c.drawRightString(555, y, f"GST/Tax: {total_tax:.2f}")
-    y -= 18
-    c.setFont("Helvetica-Bold", 12)
+    
+    c.setFont("Helvetica-Bold", 11)
     grand_total = subtotal_amount + float(quotation.shipping_charges or 0) + total_tax - float(quotation.discount or 0)
-    c.drawRightString(555, y, f"Grand Total: {grand_total:.2f}")
+    c.drawRightString(420, y, "Grand Total:")
+    c.drawRightString(555, y, f"{grand_total:.2f}")
 
     # Draw QR code box (vector verification block)
     y -= 45
