@@ -71,6 +71,9 @@ def seed_admin_user():
             "whatsapp_number": "ALTER TABLE users ADD COLUMN whatsapp_number VARCHAR(50)",
             "social_platform_info": "ALTER TABLE users ADD COLUMN social_platform_info TEXT",
             "invoice_footer": "ALTER TABLE users ADD COLUMN invoice_footer TEXT",
+            "failed_login_attempts": "ALTER TABLE users ADD COLUMN failed_login_attempts INTEGER DEFAULT 0",
+            "lockout_until": "ALTER TABLE users ADD COLUMN lockout_until TIMESTAMP",
+            "is_email_verified": "ALTER TABLE users ADD COLUMN is_email_verified BOOLEAN DEFAULT 0",
         }
         for col, stmt in user_alters.items():
             if col not in existing_user_cols:
