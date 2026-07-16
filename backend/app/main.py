@@ -22,7 +22,7 @@ logging.basicConfig(
     ]
 )
 
-# Base.metadata.create_all(bind=engine)  # Managed by Alembic migrations
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="ChatCRM API", version="1.0.0")
 
