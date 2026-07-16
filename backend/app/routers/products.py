@@ -81,6 +81,12 @@ def product_image(file_name: str):
 @router.get("/", response_model=list[ProductOut])
 def list_products(
     search: str | None = None,
+    category: str | None = None,
+    subcategory: str | None = None,
+    status: str | None = None,
+    low_stock: bool | None = None,
+    limit: int = 100,
+    offset: int = 0,
     business_id: int | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
@@ -114,8 +120,94 @@ def list_products(
 
     if search:
         search_term = f"%{search.lower()}%"
-        query = query.filter(Product.name.ilike(search_term))
-    return query.order_by(Product.id.desc()).all()
+        query = query.filter(
+            or_(
+                Product.name.ilike(search_term),
+                Product.sku_code.ilike(search_term),
+                Product.barcode.ilike(search_term),
+            )
+        )
+
+    if category:
+        query = query.filter(Product.category == category)
+    if subcategory:
+        query = query.filter(Product.subcategory == subcategory)
+    if status:
+        query = query.filter(Product.status == status)
+    if low_stock is not None:
+        if low_stock:
+            query = query.filter(Product.available_quantity <= Product.low_stock_threshold)
+        else:
+            query = query.filter(Product.available_quantity > Product.low_stock_threshold)
+
+    return query.order_by(Product.id.desc()).offset(offset).limit(limit).all()
+
+
+@router.post("/bulk-upload")
+def bulk_upload_products(
+    file: UploadFile = File(...),
+    user: User = Depends(require_roles(UserRole.BUSINESS.value)),
+    db: Session = Depends(get_db),
+):
+    content = file.file.read()
+    try:
+        text_data = content.decode("utf-8")
+    except UnicodeDecodeError:
+        try:
+            text_data = content.decode("latin1")
+        except Exception:
+            raise HTTPException(status_code=400, detail="Unable to decode file content")
+
+    import csv
+    import io
+    f = io.StringIO(text_data)
+    reader = csv.DictReader(f)
+
+    products_added = []
+    for row in reader:
+        name = (row.get("name") or "").strip()
+        if not name:
+            continue
+
+        p_id = (row.get("product_id") or "").strip() or f"PROD-{uuid4().hex[:8].upper()}"
+        sku = (row.get("sku_code") or "").strip() or f"SKU-{uuid4().hex[:8].upper()}"
+        barcode = (row.get("barcode") or "").strip() or f"BAR-{uuid4().hex[:8].upper()}"
+
+        existing = db.query(Product).filter(Product.product_id == p_id).first()
+        if existing:
+            continue
+
+        try:
+            price = float(row.get("unit_price") or 0.0)
+            tax = float(row.get("tax_percentage") or 0.0)
+            qty = int(row.get("available_quantity") or 0)
+            thresh = int(row.get("low_stock_threshold") or 5)
+        except ValueError:
+            continue
+
+        product = Product(
+            product_id=p_id,
+            name=name,
+            category=(row.get("category") or "General").strip(),
+            subcategory=(row.get("subcategory") or "").strip() or None,
+            description=(row.get("description") or "").strip(),
+            image_url=(row.get("image_url") or "").strip() or None,
+            image_gallery=(row.get("image_gallery") or "").strip() or None,
+            sku_code=sku,
+            barcode=barcode,
+            unit_price=price,
+            tax_percentage=tax,
+            available_quantity=qty,
+            low_stock_threshold=thresh,
+            variants=(row.get("variants") or "").strip() or None,
+            status=(row.get("status") or "active").strip().lower() or "active",
+            business_id=user.id,
+        )
+        db.add(product)
+        products_added.append(product)
+
+    db.commit()
+    return {"message": f"Successfully imported {len(products_added)} products"}
 
 
 @router.put("/{product_id}", response_model=ProductOut)

@@ -48,6 +48,7 @@ import ChatDrawer from "@/components/ChatDrawer";
 import QuotationsTab from "@/components/QuotationsTab";
 import OrdersTab from "@/components/OrdersTab";
 import InvoicesTab from "@/components/InvoicesTab";
+import ProductsTab from "@/components/ProductsTab";
 
 type Role = "customer" | "business" | "admin";
 type MainTab =
@@ -301,11 +302,34 @@ export default function Home() {
   }, [activeTab]);
   const [error, setError] = useState("");
 
+  const notifiedIdsRef = useRef<Set<number>>(new Set());
+  
+  useEffect(() => {
+    if (typeof window !== "undefined" && "Notification" in window) {
+      if (Notification.permission === "default") {
+        Notification.requestPermission();
+      }
+    }
+  }, []);
+
   const [products, setProducts] = useState<Product[]>([]);
   const [quotations, setQuotations] = useState<Quotation[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
   const [invoices, setInvoices] = useState<any[]>([]);
   const [notifications, setNotifications] = useState<any[]>([]);
+  const updateNotifications = (latest: any[]) => {
+    if (notifiedIdsRef.current.size > 0) {
+      latest.forEach((n) => {
+        if (!notifiedIdsRef.current.has(n.id)) {
+          notifyBrowser(n.title, n.message);
+        }
+      });
+    }
+    const newSet = new Set<number>();
+    latest.forEach((n) => newSet.add(n.id));
+    notifiedIdsRef.current = newSet;
+    setNotifications(latest);
+  };
   const [dashboard, setDashboard] = useState<any>({});
   const [searchResult, setSearchResult] = useState<any>(null);
   const [adminOverview, setAdminOverview] = useState<any>(null);
@@ -324,6 +348,9 @@ export default function Home() {
     business_address: "",
     contact_details: "",
     bank_details: "",
+    whatsapp_number: "",
+    social_platform_info: "",
+    invoice_footer: "",
   });
 
   const [productForm, setProductForm] = useState({
@@ -366,21 +393,30 @@ export default function Home() {
   const [quoteCustomerResults, setQuoteCustomerResults] = useState<
     ChatSearchUser[]
   >([]);
+  const getSevenDaysLaterDate = () => {
+    const d = new Date();
+    d.setDate(d.getDate() + 7);
+    return d.toISOString().split("T")[0];
+  };
+
   const [selectedQuoteCustomer, setSelectedQuoteCustomer] =
     useState<ChatSearchUser | null>(null);
-  const [quoteValidity, setQuoteValidity] = useState("");
+  const [quoteValidity, setQuoteValidity] = useState(getSevenDaysLaterDate());
   const [quoteDiscount, setQuoteDiscount] = useState(0);
   const [quoteShipping, setQuoteShipping] = useState(0);
   const [quoteLines, setQuoteLines] = useState<QuoteLine[]>([
     { productId: "", quantity: 1 },
   ]);
 
-  const [chatQuoteValidity, setChatQuoteValidity] = useState("");
+  const [chatQuoteValidity, setChatQuoteValidity] = useState(getSevenDaysLaterDate());
   const [chatQuoteDiscount, setChatQuoteDiscount] = useState(0);
   const [chatQuoteShipping, setChatQuoteShipping] = useState(0);
   const [chatQuoteLines, setChatQuoteLines] = useState<QuoteLine[]>([
     { productId: "", quantity: 1 },
   ]);
+  const [quoteCreationMode, setQuoteCreationMode] = useState<"registered" | "external">("registered");
+  const [quoteExtName, setQuoteExtName] = useState("");
+  const [quoteExtMobile, setQuoteExtMobile] = useState("");
   const [deliveryAddressByQuotation, setDeliveryAddressByQuotation] = useState<
     Record<number, string>
   >({});
@@ -494,10 +530,22 @@ export default function Home() {
 
   const boardOrders = useMemo(() => {
     const map: Record<string, any[]> = {};
-    for (const status of orderStatuses) map[status] = [];
+    const standards = ["pending", "confirmed", "packed", "shipped", "delivered", "completed", "cancelled", "returned", "refunded"];
+    for (const std of standards) {
+      map[std] = [];
+    }
+    for (const status of orderStatuses) {
+      map[status.toLowerCase()] = [];
+    }
     for (const order of filteredOrders) {
-      if (!map[order.status]) map[order.status] = [];
-      map[order.status].push(order);
+      let s = (order.status || "").toLowerCase();
+      if (s === "in_process") {
+        s = "confirmed";
+      }
+      if (!map[s]) {
+        map[s] = [];
+      }
+      map[s].push(order);
     }
     return map;
   }, [filteredOrders, orderStatuses]);
@@ -674,7 +722,7 @@ export default function Home() {
       setQuotations(q);
       setOrders(o);
       setInvoices(inv);
-      setNotifications(notif);
+      updateNotifications(notif);
       setConversations(conv);
       setProducts(prod);
       setOrderStatuses(statusResp.statuses || []);
@@ -732,6 +780,55 @@ export default function Home() {
       window.removeEventListener("session-expired", handleExpired);
     };
   }, []);
+
+  useEffect(() => {
+    if (!token || !messages.length) return;
+    const quoteIds = new Set<number>();
+    for (const msg of messages) {
+      if (msg.message_type === "quotation" || msg.message_type === "quotation_update") {
+        try {
+          const content = typeof msg.content === "string" ? JSON.parse(msg.content) : msg.content;
+          if (content && content.quotation_id) {
+            quoteIds.add(Number(content.quotation_id));
+          }
+        } catch {}
+      }
+    }
+    quoteIds.forEach((qId) => {
+      apiRequest<any[]>(
+        `/quotations/${qId}/negotiations`,
+        "GET",
+        undefined,
+        token
+      ).then((offers) => {
+        setOffersByQuotation((prev) => {
+          const existing = prev[qId] || [];
+          if (JSON.stringify(existing) === JSON.stringify(offers)) {
+            return prev;
+          }
+          return { ...prev, [qId]: offers };
+        });
+      }).catch(() => {});
+
+      apiRequest<any>(
+        `/quotations/${qId}`,
+        "GET",
+        undefined,
+        token
+      ).then((qData) => {
+        setQuotations((prev) => {
+          const idx = prev.findIndex((x) => x.id === qId);
+          if (idx !== -1) {
+            if (prev[idx].status === qData.status && prev[idx].total_value === qData.total_value) {
+              return prev;
+            }
+            return prev.map((x) => x.id === qId ? qData : x);
+          }
+          return [qData, ...prev];
+        });
+      }).catch(() => {});
+    });
+  }, [messages, token]);
 
   useEffect(() => {
     authedLoad();
@@ -888,7 +985,7 @@ export default function Home() {
               : apiRequest("/admin/overview", "GET", undefined, token),
         ]);
         setConversations(latestConversations);
-        setNotifications(latestNotifications);
+        updateNotifications(latestNotifications);
         setQuotations(latestQuotations);
         setOrders(latestOrders);
         setInvoices(latestInvoices);
@@ -1190,34 +1287,72 @@ export default function Home() {
 
   const saveQuotation = async (e: FormEvent) => {
     e.preventDefault();
-    if (!selectedQuoteCustomer) {
+    if (quoteCreationMode === "registered" && !selectedQuoteCustomer) {
       notifyWarning("Select a customer first");
       return;
+    }
+    if (quoteCreationMode === "external") {
+      if (!quoteExtName.trim()) {
+        notifyWarning("Enter external customer name");
+        return;
+      }
+      if (!quoteExtMobile.trim()) {
+        notifyWarning("Enter external customer WhatsApp number");
+        return;
+      }
     }
     const items = toItems(quoteLines);
     if (!items.length) {
       notifyWarning("Add at least one valid product line");
       return;
     }
-    await apiRequest(
-      "/quotations",
-      "POST",
-      {
-        customer_id: selectedQuoteCustomer.id,
-        items,
-        discount: quoteDiscount,
-        shipping_charges: quoteShipping,
-        validity_date: quoteValidity,
-      },
-      token,
-    );
-    notifySuccess("Quotation generated");
-    setQuoteLines([{ productId: "", quantity: 1 }]);
-    setQuoteDiscount(0);
-    setQuoteShipping(0);
-    setSelectedQuoteCustomer(null);
-    setQuoteCustomerQuery("");
-    await authedLoad();
+
+    const payload: any = {
+      items,
+      discount: quoteDiscount,
+      shipping_charges: quoteShipping,
+      validity_date: quoteValidity,
+    };
+
+    if (quoteCreationMode === "registered") {
+      payload.customer_id = selectedQuoteCustomer?.id;
+    } else {
+      payload.external_customer_name = quoteExtName;
+      payload.external_customer_mobile = quoteExtMobile;
+    }
+
+    try {
+      const res = await apiRequest<any>(
+        "/quotations",
+        "POST",
+        payload,
+        token,
+      );
+      notifySuccess("Quotation generated successfully");
+      
+      // Reset inputs
+      setQuoteLines([{ productId: "", quantity: 1 }]);
+      setQuoteDiscount(0);
+      setQuoteShipping(0);
+      setSelectedQuoteCustomer(null);
+      setQuoteCustomerQuery("");
+      setQuoteExtName("");
+      setQuoteExtMobile("");
+      await authedLoad();
+
+      if (quoteCreationMode === "external") {
+        const qNum = res.quotation_number || "Proposal";
+        const val = res.total || items.reduce((acc, it) => {
+          const prod = products.find((p) => p.id === it.product_id);
+          return acc + (prod ? prod.unit_price * it.quantity : 0);
+        }, 0);
+        const messageText = `Hi ${quoteExtName},\n\nWe have generated Quotation #${qNum} for your request.\n\nDownload/View PDF: http://127.0.0.1:8000/quotations/${res.quotation_id}/pdf?token=${token}\n\nGenerated via ChatCRM - Grow and manage your business conversations seamlessly. Join free today!`;
+        const waUrl = `https://api.whatsapp.com/send?phone=${encodeURIComponent(quoteExtMobile)}&text=${encodeURIComponent(messageText)}`;
+        window.open(waUrl, "_blank");
+      }
+    } catch (err) {
+      notifyError(parseError(err));
+    }
   };
 
   const saveChatQuotation = async () => {
@@ -1336,6 +1471,14 @@ export default function Home() {
     return apiUrl(`/invoices/${invoiceNumber}/download?token=${token}`);
   };
 
+  const quotationDownloadUrl = (qId: number) => {
+    return apiUrl(`/quotations/${qId}/pdf?token=${token}`);
+  };
+
+  const handleRedirectToRecord = (type: "quotation" | "order" | "invoice") => {
+    setActiveTab(type === "quotation" ? "quotations" : type === "order" ? "orders" : "invoices");
+  };
+
   const shareInvoice = async (invoiceNumber: string) => {
     const url = invoiceDownloadUrl(invoiceNumber);
     setSharingInvoiceId(invoiceNumber);
@@ -1363,7 +1506,71 @@ export default function Home() {
       token,
     );
     notifySuccess(`Invoice ${invoiceNumber} shared to customer`);
+    if (selectedConversation) {
+      handleSendMessage(JSON.stringify({
+        type: "invoice",
+        invoice_number: invoiceNumber,
+        text: `Here is Invoice #${invoiceNumber}`
+      }));
+    }
     await authedLoad();
+  };
+
+  const [profilePhotoFile, setProfilePhotoFile] = useState<File | null>(null);
+  const [companyLogoFile, setCompanyLogoFile] = useState<File | null>(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+
+  const uploadProfilePhoto = async () => {
+    if (!profilePhotoFile) return;
+    setUploadingPhoto(true);
+    const formData = new FormData();
+    formData.append("file", profilePhotoFile);
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/profile/upload-photo`, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${token}`,
+        },
+        body: formData,
+      });
+      if (!res.ok) throw new Error(await res.text() || "Upload failed");
+      const data = await res.json();
+      notifySuccess("Profile photo uploaded!");
+      setProfileForm((prev: any) => ({ ...prev, profile_photo_url: data.photo_url }));
+      setProfilePhotoFile(null);
+      await authedLoad();
+    } catch (err: any) {
+      notifyError(err.message || "Failed to upload profile photo");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const uploadCompanyLogo = async () => {
+    if (!companyLogoFile) return;
+    setUploadingLogo(true);
+    const formData = new FormData();
+    formData.append("file", companyLogoFile);
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/profile/upload-logo`, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${token}`,
+        },
+        body: formData,
+      });
+      if (!res.ok) throw new Error(await res.text() || "Upload failed");
+      const data = await res.json();
+      notifySuccess("Company logo uploaded!");
+      setProfileForm((prev: any) => ({ ...prev, company_logo_url: data.logo_url }));
+      setCompanyLogoFile(null);
+      await authedLoad();
+    } catch (err: any) {
+      notifyError(err.message || "Failed to upload company logo");
+    } finally {
+      setUploadingLogo(false);
+    }
   };
 
   const saveProfile = async () => {
@@ -1816,23 +2023,28 @@ export default function Home() {
                   </div>
                 </CardHeader>
                 <CardContent className="flex-1 overflow-y-auto space-y-2 pb-4">
-                  {chatResults.map((user) => (
-                    <button
-                      key={`search-${user.id}`}
-                      className="flex w-full items-center justify-between rounded-lg border border-[#E8EAF5] bg-[#FBFBFF] p-2 text-left text-xs"
-                      onClick={() => {
-                        connectUser(user);
-                        setChatResults([]);
-                        setChatQuery("");
-                      }}
-                    >
-                      <div>
-                        <p className="font-semibold">{user.full_name}</p>
-                        <p className="text-[10px] text-muted-foreground">{user.user_id}</p>
-                      </div>
-                      <UiBadge variant="outline">Connect</UiBadge>
-                    </button>
-                  ))}
+                  {chatResults.map((user) => {
+                    const isAlreadyContacted = conversations.some((c) => c.peer_id === user.id);
+                    return (
+                      <button
+                        key={`search-${user.id}`}
+                        className="flex w-full items-center justify-between rounded-lg border border-[#E8EAF5] bg-[#FBFBFF] p-2 text-left text-xs"
+                        onClick={() => {
+                          connectUser(user);
+                          setChatResults([]);
+                          setChatQuery("");
+                        }}
+                      >
+                        <div>
+                          <p className="font-semibold">{user.full_name}</p>
+                          <p className="text-[10px] text-muted-foreground">{user.user_id}</p>
+                        </div>
+                        {!isAlreadyContacted && (
+                          <UiBadge variant="success" className="text-[9px]">New</UiBadge>
+                        )}
+                      </button>
+                    );
+                  })}
 
                   {visibleConversations.map((c) => (
                     <button
@@ -1884,6 +2096,9 @@ export default function Home() {
                       onRequestQuotation={requestQuotationForProduct}
                       formatCurrency={formatCurrency}
                       statusTone={statusTone}
+                      quotationDownloadUrl={quotationDownloadUrl}
+                      invoiceDownloadUrl={invoiceDownloadUrl}
+                      onRedirectToRecord={handleRedirectToRecord}
                     />
                   </div>
                   {/* Chat Records sidebar panel */}
@@ -1941,6 +2156,65 @@ export default function Home() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
+                {/* Photo & Logo Upload Headers */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-4 border-b">
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold text-slate-700">Profile Photo</p>
+                    {profileForm.profile_photo_url && (
+                      <img
+                        src={profileForm.profile_photo_url.startsWith("http") ? profileForm.profile_photo_url : apiUrl(profileForm.profile_photo_url)}
+                        alt="Avatar"
+                        className="h-16 w-16 rounded-full object-cover border border-indigo-100"
+                      />
+                    )}
+                    <div className="flex gap-2">
+                      <Input
+                        type="file"
+                        accept="image/*"
+                        className="text-xs max-w-[200px]"
+                        onChange={(e) => setProfilePhotoFile(e.target.files?.[0] || null)}
+                      />
+                      <Button
+                        size="sm"
+                        type="button"
+                        disabled={!profilePhotoFile || uploadingPhoto}
+                        onClick={uploadProfilePhoto}
+                      >
+                        {uploadingPhoto ? "..." : "Upload"}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {role === "business" && (
+                    <div className="space-y-2">
+                      <p className="text-xs font-semibold text-slate-700">Company Logo</p>
+                      {profileForm.company_logo_url && (
+                        <img
+                          src={profileForm.company_logo_url.startsWith("http") ? profileForm.company_logo_url : apiUrl(profileForm.company_logo_url)}
+                          alt="Logo"
+                          className="h-16 w-24 object-contain border border-indigo-100 p-1 bg-white"
+                        />
+                      )}
+                      <div className="flex gap-2">
+                        <Input
+                          type="file"
+                          accept="image/*"
+                          className="text-xs max-w-[200px]"
+                          onChange={(e) => setCompanyLogoFile(e.target.files?.[0] || null)}
+                        />
+                        <Button
+                          size="sm"
+                          type="button"
+                          disabled={!companyLogoFile || uploadingLogo}
+                          onClick={uploadCompanyLogo}
+                        >
+                          {uploadingLogo ? "..." : "Upload"}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <label className="space-y-1 text-sm font-medium text-[#4B5475]">
                     First Name
@@ -1986,6 +2260,46 @@ export default function Home() {
                         setProfileForm({
                           ...profileForm,
                           default_address: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="space-y-1 text-sm font-medium text-[#4B5475]">
+                    WhatsApp Number
+                    <Input
+                      placeholder="e.g. +919876543210"
+                      value={profileForm.whatsapp_number || ""}
+                      onChange={(e) =>
+                        setProfileForm({
+                          ...profileForm,
+                          whatsapp_number: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="space-y-1 text-sm font-medium text-[#4B5475]">
+                    Social Platform Info
+                    <Input
+                      placeholder="e.g. Instagram: @mybiz, Telegram: @biz_support"
+                      value={profileForm.social_platform_info || ""}
+                      onChange={(e) =>
+                        setProfileForm({
+                          ...profileForm,
+                          social_platform_info: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="space-y-1 text-sm font-medium text-[#4B5475] md:col-span-2">
+                    Saved Addresses List (one per line)
+                    <textarea
+                      className="flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 text-slate-800"
+                      placeholder="Add one address per line to save them for future checkouts"
+                      value={profileForm.address || ""}
+                      onChange={(e) =>
+                        setProfileForm({
+                          ...profileForm,
+                          address: e.target.value,
                         })
                       }
                     />
@@ -2065,6 +2379,20 @@ export default function Home() {
                           }
                         />
                       </label>
+                      <label className="space-y-1 text-sm font-medium text-[#4B5475] md:col-span-2">
+                        Invoice/Quotation Footer Terms & Notes
+                        <textarea
+                          className="flex min-h-[60px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 text-slate-800"
+                          placeholder="E.g. 1. Terms of payment. 2. Warranty details. 3. Bank routing info."
+                          value={profileForm.invoice_footer || ""}
+                          onChange={(e) =>
+                            setProfileForm({
+                              ...profileForm,
+                              invoice_footer: e.target.value,
+                            })
+                          }
+                        />
+                      </label>
                     </>
                   )}
                 </div>
@@ -2076,398 +2404,45 @@ export default function Home() {
           )}
 
           {activeTab === "products" && (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-2xl">Products</h2>
-                {role === "business" && (
-                  <Button
-                    onClick={toggleAddProductForm}
-                  >
-                    <PackagePlus className="mr-1 h-4 w-4" /> Add Product
-                  </Button>
-                )}
-              </div>
-
-              {showAddProductForm && role === "business" && (
-                <Card className="mb-6 border-[#E5E8F5]">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-sm font-bold uppercase tracking-wider text-slate-800">
-                      {editingProduct ? "Edit Product" : "Add New Product"}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <form onSubmit={saveProduct} className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                      <label className="space-y-1 text-sm font-medium text-[#4B5475]">
-                        Unique Code ID
-                        <Input
-                          required
-                          placeholder="iphone15"
-                          value={productForm.product_id}
-                          onChange={(e) =>
-                            setProductForm({
-                              ...productForm,
-                              product_id: e.target.value.trim(),
-                            })
-                          }
-                        />
-                      </label>
-                      <label className="space-y-1 text-sm font-medium text-[#4B5475]">
-                        Product Name
-                        <Input
-                          required
-                          placeholder="iPhone 15 Pro Max"
-                          value={productForm.name}
-                          onChange={(e) =>
-                            setProductForm({
-                              ...productForm,
-                              name: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                      <label className="space-y-1 text-sm font-medium text-[#4B5475]">
-                        Category
-                        <Input
-                          required
-                          placeholder="Electronics"
-                          value={productForm.category}
-                          onChange={(e) =>
-                            setProductForm({
-                              ...productForm,
-                              category: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                      <label className="space-y-1 text-sm font-medium text-[#4B5475]">
-                        SKU Reference
-                        <Input
-                          required
-                          placeholder="SKU-MOB-01"
-                          value={productForm.sku_code}
-                          onChange={(e) =>
-                            setProductForm({
-                              ...productForm,
-                              sku_code: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                      <label className="space-y-1 text-sm font-medium text-[#4B5475] md:col-span-2">
-                        Description
-                        <Input
-                          required
-                          placeholder="Write a short product description"
-                          value={productForm.description}
-                          onChange={(e) =>
-                            setProductForm({
-                              ...productForm,
-                              description: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                      <label className="space-y-1 text-sm font-medium text-[#4B5475] md:col-span-2">
-                        Product Image Upload
-                        <div className="flex flex-wrap items-center gap-3">
-                          <Input
-                            type="file"
-                            accept="image/*"
-                            onChange={(e) =>
-                              setProductImageFile(e.target.files?.[0] || null)
-                            }
-                          />
-                          <span className="text-xs text-[#7B83A3]">
-                            or paste external URL below
-                          </span>
-                        </div>
-                        {productImageFile && (
-                          <div className="mt-2 flex items-center gap-3 rounded-lg bg-[#F6F7FD] p-2 text-xs text-[#55608A]">
-                            <ImagePlus className="h-4 w-4" />
-                            <span>{productImageFile.name}</span>
-                          </div>
-                        )}
-                        <Input
-                          placeholder="https://example.com/product-image.png"
-                          value={productForm.image_url}
-                          onChange={(e) =>
-                            setProductForm({
-                              ...productForm,
-                              image_url: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                      <label className="space-y-1 text-sm font-medium text-[#4B5475]">
-                        Unit Price
-                        <Input
-                          required
-                          type="number"
-                          min={0}
-                          step="0.01"
-                          placeholder="2499"
-                          value={productForm.unit_price}
-                          onChange={(e) =>
-                            setProductForm({
-                              ...productForm,
-                              unit_price: Number(e.target.value),
-                            })
-                          }
-                        />
-                      </label>
-                      <label className="space-y-1 text-sm font-medium text-[#4B5475]">
-                        Tax %
-                        <Input
-                          required
-                          type="number"
-                          min={0}
-                          step="0.01"
-                          placeholder="18"
-                          value={productForm.tax_percentage}
-                          onChange={(e) =>
-                            setProductForm({
-                              ...productForm,
-                              tax_percentage: Number(e.target.value),
-                            })
-                          }
-                        />
-                      </label>
-                      <label className="space-y-1 text-sm font-medium text-[#4B5475]">
-                        Available Quantity
-                        <Input
-                          required
-                          type="number"
-                          min={0}
-                          placeholder="45"
-                          value={productForm.available_quantity}
-                          onChange={(e) =>
-                            setProductForm({
-                              ...productForm,
-                              available_quantity: Number(e.target.value),
-                            })
-                          }
-                        />
-                      </label>
-                      <div className="md:col-span-2">
-                        <Button
-                          className="w-full font-semibold py-4"
-                          type="submit"
-                          disabled={uploadingProductImage}
-                        >
-                          {uploadingProductImage
-                            ? "Uploading image and saving..."
-                            : "Save Product"}
-                        </Button>
-                      </div>
-                    </form>
-                  </CardContent>
-                </Card>
-              )}
-
-              <Card className="border-[#E8EAF5]">
-                <CardContent className="space-y-3 p-4">
-                  <div className="grid grid-cols-1 gap-2 md:grid-cols-[1.4fr_1fr_1fr_1fr_auto]">
-                    <Input
-                      placeholder="Search products..."
-                      value={productSearchText}
-                      onChange={(e) => setProductSearchText(e.target.value)}
-                    />
-                    <select
-                      className="soft-input"
-                      value={productCategoryFilter}
-                      onChange={(e) => setProductCategoryFilter(e.target.value)}
-                    >
-                      <option value="all">All Categories</option>
-                      {productCategories.map((category) => (
-                        <option key={category} value={category}>
-                          {category}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      className="soft-input"
-                      value={productStatusFilter}
-                      onChange={(e) => setProductStatusFilter(e.target.value)}
-                    >
-                      <option value="all">All Status</option>
-                      <option value="active">Active</option>
-                      <option value="inactive">Inactive</option>
-                    </select>
-                    <select
-                      className="soft-input"
-                      value={productStockFilter}
-                      onChange={(e) => setProductStockFilter(e.target.value)}
-                    >
-                      <option value="all">Stock Status</option>
-                      <option value="in-stock">In Stock</option>
-                      <option value="out-of-stock">Out Of Stock</option>
-                    </select>
-                    <Button variant="outline">Filters</Button>
-                  </div>
-
-                  <div className="overflow-x-auto rounded-xl border border-[#E8EAF5]">
-                    <table className="min-w-full text-sm">
-                      <thead className="bg-[#F7F8FD] text-left text-xs uppercase text-[#7C85A6]">
-                        <tr>
-                          <th className="px-4 py-3">Product</th>
-                          <th className="px-4 py-3">Category</th>
-                          <th className="px-4 py-3">Price</th>
-                          <th className="px-4 py-3">Stock</th>
-                          <th className="px-4 py-3">Status</th>
-                          <th className="px-4 py-3">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {pagedProducts.map((product) => (
-                          <tr
-                            key={product.id}
-                            className="border-t border-[#EEF0FA] bg-white"
-                          >
-                            <td className="px-4 py-3">
-                              <div className="flex items-center gap-2">
-                                <div className="h-10 w-10 overflow-hidden rounded-md border border-[#E8EAF5] bg-[#F3F5FB]">
-                                  {product.image_url ? (
-                                    <img
-                                      src={
-                                        String(product.image_url).startsWith(
-                                          "http",
-                                        )
-                                          ? product.image_url
-                                          : apiUrl(product.image_url)
-                                      }
-                                      alt={product.name}
-                                      className="h-full w-full object-cover"
-                                    />
-                                  ) : null}
-                                </div>
-                                <div>
-                                  <p className="font-medium text-[#22263D]">
-                                    {product.name}
-                                  </p>
-                                  <p className="text-xs text-[#74809F]">
-                                    SKU:{" "}
-                                    {product.sku_code || product.product_id}
-                                  </p>
-                                </div>
-                              </div>
-                            </td>
-                            <td className="px-4 py-3">
-                              <UiBadge variant="outline">
-                                {product.category || "General"}
-                              </UiBadge>
-                            </td>
-                            <td className="px-4 py-3 font-medium text-[#2A304A]">
-                              {formatCurrency(Number(product.unit_price || 0))}
-                            </td>
-                            <td className="px-4 py-3">
-                              <p
-                                className={cn(
-                                  "font-semibold",
-                                  product.available_quantity > 0
-                                    ? "text-emerald-600"
-                                    : "text-rose-600",
-                                )}
-                              >
-                                {product.available_quantity}
-                              </p>
-                              <p
-                                className={cn(
-                                  "text-xs",
-                                  product.available_quantity > 0
-                                    ? "text-emerald-600"
-                                    : "text-rose-600",
-                                )}
-                              >
-                                {product.available_quantity > 0
-                                  ? "In Stock"
-                                  : "Out Of Stock"}
-                              </p>
-                            </td>
-                            <td className="px-4 py-3">
-                              <UiBadge variant={statusTone(product.status)}>
-                                {product.status}
-                              </UiBadge>
-                            </td>
-                            <td className="px-4 py-3">
-                              <div className="flex gap-1">
-                                {role === "business" ? (
-                                    <>
-                                      <Button variant="ghost" size="icon" onClick={() => startEditProduct(product)} title="Edit Product">
-                                        <Pencil className="h-4 w-4" />
-                                      </Button>
-                                      <Button variant="ghost" size="icon" onClick={() => updateProductStatus(product.id, product.status !== "active")} title={product.status === "active" ? "Deactivate" : "Activate"}>
-                                        {product.status === "active" ? (
-                                          <Eye className="h-4 w-4 text-emerald-500" />
-                                        ) : (
-                                          <EyeOff className="h-4 w-4 text-slate-400" />
-                                        )}
-                                      </Button>
-                                      <Button variant="ghost" size="icon" className="text-red-500" onClick={() => deleteProduct(product.id)} title="Delete Product">
-                                        <Trash2 className="h-4 w-4" />
-                                      </Button>
-                                    </>
-                                ) : (
-                                  <Button variant="outline" size="sm" onClick={() => requestQuotationForProduct(product)}>
-                                    Request Quote
-                                  </Button>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                        {!pagedProducts.length && (
-                          <tr>
-                            <td
-                              className="px-4 py-8 text-center text-sm text-[#7A83A1]"
-                              colSpan={6}
-                            >
-                              No products match the selected filters.
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  <div className="flex items-center justify-between text-sm text-[#6F7898]">
-                    <p>
-                      Showing{" "}
-                      {(productPage - 1) * productPageSize +
-                        (pagedProducts.length ? 1 : 0)}{" "}
-                      to{" "}
-                      {(productPage - 1) * productPageSize +
-                        pagedProducts.length}{" "}
-                      of {filteredProducts.length} products
-                    </p>
-                    <div className="flex items-center gap-1">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          setProductPage((p) => Math.max(1, p - 1))
-                        }
-                      >
-                        Prev
-                      </Button>
-                      <span className="px-2">
-                        {productPage} / {productPageCount}
-                      </span>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          setProductPage((p) =>
-                            Math.min(productPageCount, p + 1),
-                          )
-                        }
-                      >
-                        Next
-                      </Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+            <ProductsTab
+              role={role}
+              products={products}
+              filteredProducts={filteredProducts}
+              pagedProducts={pagedProducts}
+              productSearchText={productSearchText}
+              setProductSearchText={setProductSearchText}
+              productCategoryFilter={productCategoryFilter}
+              setProductCategoryFilter={setProductCategoryFilter}
+              productCategories={productCategories}
+              productStatusFilter={productStatusFilter}
+              setProductStatusFilter={setProductStatusFilter}
+              productStockFilter={productStockFilter}
+              setProductStockFilter={setProductStockFilter}
+              productPage={productPage}
+              setProductPage={setProductPage}
+              productPageCount={productPageCount}
+              productPageSize={productPageSize}
+              showAddProductForm={showAddProductForm}
+              toggleAddProductForm={toggleAddProductForm}
+              editingProduct={editingProduct}
+              productForm={productForm}
+              setProductForm={setProductForm}
+              productImageFile={productImageFile}
+              setProductImageFile={setProductImageFile}
+              uploadingProductImage={uploadingProductImage}
+              saveProduct={saveProduct}
+              startEditProduct={startEditProduct}
+              updateProductStatus={updateProductStatus}
+              deleteProduct={deleteProduct}
+              requestQuotationForProduct={requestQuotationForProduct}
+              formatCurrency={formatCurrency}
+              statusTone={statusTone}
+              apiUrl={apiUrl}
+              onBulkUploadSuccess={authedLoad}
+              token={token}
+              notifySuccess={notifySuccess}
+              notifyError={notifyError}
+            />
           )}
 
           {activeTab === "quotations" && (
@@ -2512,6 +2487,13 @@ export default function Home() {
               deliveryAddressByQuotation={deliveryAddressByQuotation}
               setDeliveryAddressByQuotation={setDeliveryAddressByQuotation}
               confirmOrderFromQuotation={confirmOrderFromQuotation}
+              quoteCreationMode={quoteCreationMode}
+              setQuoteCreationMode={setQuoteCreationMode}
+              quoteExtName={quoteExtName}
+              setQuoteExtName={setQuoteExtName}
+              quoteExtMobile={quoteExtMobile}
+              setQuoteExtMobile={setQuoteExtMobile}
+              quotationDownloadUrl={quotationDownloadUrl}
             />
           )}
 

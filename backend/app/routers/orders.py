@@ -13,7 +13,12 @@ router = APIRouter(prefix="/orders", tags=["orders"])
 
 @router.get("/status-options")
 def status_options(_: User = Depends(get_current_user)):
-    return {"statuses": [status.value for status in OrderStatus]}
+    return {
+        "statuses": [
+            "pending", "confirmed", "packed", "shipped", "delivered", "completed",
+            "cancelled", "returned", "refunded", "quotation_generated", "under_negotiation", "in_process"
+        ]
+    }
 
 
 @router.get("/")
@@ -47,9 +52,39 @@ def update_status(
     if user.role == UserRole.BUSINESS.value and order.business_id != user.id:
         raise HTTPException(status_code=403, detail="Not your order")
 
-    allowed = [status.value for status in OrderStatus]
-    if payload.status not in allowed:
-        raise HTTPException(status_code=400, detail=f"Invalid status. Allowed: {', '.join(allowed)}")
+    allowed = {
+        "pending", "confirmed", "packed", "shipped", "delivered", "completed",
+        "cancelled", "returned", "refunded", "quotation_generated", "under_negotiation", "in_process"
+    }
+    if payload.status.lower() not in allowed:
+        raise HTTPException(status_code=400, detail=f"Invalid status. Allowed: {', '.join(sorted(allowed))}")
+
+    current = (order.status or "pending").lower()
+    target = payload.status.lower()
+
+    # Workflow transition matrix
+    TRANSITIONS = {
+        "quotation_generated": {"pending", "confirmed", "packed", "shipped", "cancelled"},
+        "under_negotiation": {"pending", "confirmed", "packed", "shipped", "cancelled"},
+        "pending": {"confirmed", "cancelled"},
+        "in_process": {"confirmed", "packed", "cancelled"},  # support legacy database status
+        "confirmed": {"packed", "cancelled"},
+        "packed": {"shipped", "cancelled"},
+        "shipped": {"delivered"},
+        "delivered": {"completed", "returned"},
+        "completed": {"returned"},
+        "returned": {"refunded"},
+        "cancelled": set(),
+        "refunded": set(),
+    }
+
+    if current != target:
+        valid_targets = TRANSITIONS.get(current, set())
+        if target not in valid_targets:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid transition: Cannot change status from '{current}' to '{target}'."
+            )
 
     order.status = payload.status
     push_notification(db, order.customer_id, "Order Status Changed", f"Order {order.order_id} is now {payload.status}")

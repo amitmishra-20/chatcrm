@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Search, MessageSquare, FileText, ShoppingCart, CreditCard, ChevronRight } from "lucide-react";
+import { Search, MessageSquare, FileText, ShoppingCart, ChevronRight, Download } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 type CustomerDashboardProps = {
   conversations: any[];
@@ -36,6 +37,7 @@ export default function CustomerDashboard({
 }: CustomerDashboardProps) {
   const [purchaseTab, setPurchaseTab] = useState<"quotations" | "orders" | "invoices">("quotations");
   const [searchText, setSearchText] = useState("");
+  const [showOverview, setShowOverview] = useState(false);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,197 +66,246 @@ export default function CustomerDashboard({
         </button>
       </form>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* 2. Recent Chats Sidebar */}
-        <Card className="border-border/40 bg-white/80 backdrop-blur-sm lg:col-span-1 shadow-sm">
-          <CardHeader className="pb-3">
-            <div className="flex items-center gap-2 text-primary">
-              <MessageSquare className="h-5 w-5" />
-              <CardTitle className="text-lg">Recent Chats</CardTitle>
-            </div>
-            <CardDescription>Connect instantly with your business relations.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
-            {conversations.slice(0, 5).map((chat) => (
-              <div
-                key={chat.conversation_id}
-                onClick={() => {
-                  onSelectConversation(chat.conversation_id);
-                  setSelectedTab("chat");
-                }}
-                className="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-primary/20 hover:bg-primary/5 cursor-pointer transition-all duration-200"
-              >
-                <div className="space-y-0.5">
-                  <p className="font-semibold text-sm text-foreground">
-                    {chat.peer_business_name || chat.peer_name}
-                  </p>
-                  <p className="text-xs text-muted-foreground truncate max-w-[160px]">
-                    {chat.peer_email}
-                  </p>
-                </div>
-                <ChevronRight className="h-4 w-4 text-muted-foreground" />
-              </div>
-            ))}
-            {!conversations.length && (
-              <div className="text-center py-8 text-xs text-muted-foreground">
-                No active conversations yet.
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* 3. Purchase Overview Tabs */}
-        <Card className="border-border/40 bg-white/80 backdrop-blur-sm lg:col-span-2 shadow-sm">
-          <CardHeader className="pb-2">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+      {!showOverview ? (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          {/* 2. Recent Chats Sidebar */}
+          <Card className="border-border/40 bg-white/80 backdrop-blur-sm lg:col-span-2 shadow-sm">
+            <CardHeader className="pb-3">
               <div className="flex items-center gap-2 text-primary">
-                <ShoppingCart className="h-5 w-5" />
-                <CardTitle className="text-lg">Purchase Overview</CardTitle>
+                <MessageSquare className="h-5 w-5" />
+                <CardTitle className="text-lg">Recent Chats</CardTitle>
               </div>
-              <div className="segmented">
-                <button
-                  type="button"
-                  className={purchaseTab === "quotations" ? "seg-active" : "seg"}
-                  onClick={() => setPurchaseTab("quotations")}
+              <CardDescription>Connect instantly with your business relations.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
+              {conversations.slice(0, 5).map((chat) => (
+                <div
+                  key={chat.conversation_id}
+                  onClick={() => {
+                    onSelectConversation(chat.conversation_id);
+                    setSelectedTab("chat");
+                  }}
+                  className="flex items-center justify-between p-3.5 rounded-xl border border-slate-100 hover:border-primary/20 hover:bg-primary/5 cursor-pointer transition-all duration-200"
                 >
-                  Quotations
-                </button>
-                <button
-                  type="button"
-                  className={purchaseTab === "orders" ? "seg-active" : "seg"}
-                  onClick={() => setPurchaseTab("orders")}
-                >
-                  Orders
-                </button>
-                <button
-                  type="button"
-                  className={purchaseTab === "invoices" ? "seg-active" : "seg"}
-                  onClick={() => setPurchaseTab("invoices")}
-                >
-                  Invoices
-                </button>
+                  <div className="space-y-0.5">
+                    <p className="font-semibold text-sm text-foreground">
+                      {chat.peer_business_name || chat.peer_name}
+                    </p>
+                    <p className="text-xs text-muted-foreground truncate max-w-[160px]">
+                      {chat.peer_email}
+                    </p>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                </div>
+              ))}
+              {!conversations.length && (
+                <div className="text-center py-8 text-xs text-muted-foreground">
+                  No active conversations yet.
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* 3. Purchase Overview Redirect Button Card */}
+          <Card className="border-border/40 bg-white/80 backdrop-blur-sm lg:col-span-1 shadow-sm flex flex-col justify-between p-6">
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 text-indigo-600">
+                <FileText className="h-6 w-6" />
+                <h3 className="text-lg font-bold">Record Vault</h3>
+              </div>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Access and track your transactions history, custom proposals, purchase orders, and payment invoices in one secure space.
+              </p>
+              <div className="grid grid-cols-3 gap-2 pt-2 text-center text-xs">
+                <div className="bg-indigo-50/50 p-2.5 rounded-xl">
+                  <p className="font-bold text-indigo-600 text-base">{quotations.length}</p>
+                  <p className="text-[9px] text-slate-500">Quotes</p>
+                </div>
+                <div className="bg-emerald-50/50 p-2.5 rounded-xl">
+                  <p className="font-bold text-emerald-600 text-base">{orders.length}</p>
+                  <p className="text-[9px] text-slate-500">Orders</p>
+                </div>
+                <div className="bg-amber-50/50 p-2.5 rounded-xl">
+                  <p className="font-bold text-amber-600 text-base">{invoices.length}</p>
+                  <p className="text-[9px] text-slate-500">Invoices</p>
+                </div>
               </div>
             </div>
-            <CardDescription>Track all quotations, invoices, and active orders.</CardDescription>
-          </CardHeader>
-          <CardContent className="pt-4 max-h-[380px] overflow-y-auto pr-1">
-            
-            {/* Tab contents */}
-            {purchaseTab === "quotations" && (
-              <div className="space-y-2">
-                {quotations.map((q) => (
-                  <div
-                    key={q.id}
-                    className="flex items-center justify-between p-3.5 rounded-xl border border-slate-100 bg-white hover:shadow-sm transition-all"
-                  >
-                    <div>
-                      <p className="font-semibold text-sm text-foreground">{q.quotation_number}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        Expires: {q.validity_date}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <p className="font-semibold text-sm text-foreground">
-                        {formatCurrency(q.total_value)}
-                      </p>
-                      <Badge variant={statusTone(q.status)}>
-                        {formatStatusLabel(q.status)}
-                      </Badge>
-                    </div>
-                  </div>
-                ))}
-                {!quotations.length && (
-                  <div className="text-center py-12 text-sm text-muted-foreground">
-                    No quotations found.
-                  </div>
-                )}
-              </div>
-            )}
+            <Button
+              className="w-full h-12 text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white border-none mt-6 shadow-xs"
+              onClick={() => setShowOverview(true)}
+            >
+              Purchase Overview
+            </Button>
+          </Card>
+        </div>
+      ) : (
+        <div className="space-y-4 animate-slide-up">
+          <div className="flex justify-between items-center bg-white p-3 rounded-xl border border-slate-100 shadow-sm">
+            <span className="text-xs text-muted-foreground">Purchase Vault Navigation</span>
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-xs h-9 font-semibold"
+              onClick={() => setShowOverview(false)}
+            >
+              ← Back to Chat
+            </Button>
+          </div>
 
-            {purchaseTab === "orders" && (
-              <div className="space-y-2">
-                {orders.map((o) => (
-                  <div
-                    key={o.id}
-                    className="flex items-center justify-between p-3.5 rounded-xl border border-slate-100 bg-white hover:shadow-sm transition-all"
+          {/* 3. Purchase Overview Tabs */}
+          <Card className="border-border/40 bg-white/80 backdrop-blur-sm shadow-sm">
+            <CardHeader className="pb-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-primary">
+                  <ShoppingCart className="h-5 w-5" />
+                  <CardTitle className="text-lg">Purchase Overview</CardTitle>
+                </div>
+                <div className="segmented">
+                  <button
+                    type="button"
+                    className={purchaseTab === "quotations" ? "seg-active" : "seg"}
+                    onClick={() => setPurchaseTab("quotations")}
                   >
-                    <div>
-                      <p className="font-semibold text-sm text-foreground">{o.order_id}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        Tracking: <span className="font-mono bg-slate-50 px-1 py-0.5 rounded text-[11px]">{o.tracking_number}</span>
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <p className="font-semibold text-sm text-foreground">
-                        {formatCurrency(o.total_amount)}
-                      </p>
-                      <Badge variant={statusTone(o.status)}>
-                        {formatStatusLabel(o.status)}
-                      </Badge>
-                    </div>
-                  </div>
-                ))}
-                {!orders.length && (
-                  <div className="text-center py-12 text-sm text-muted-foreground">
-                    No orders found.
-                  </div>
-                )}
+                    Quotations
+                  </button>
+                  <button
+                    type="button"
+                    className={purchaseTab === "orders" ? "seg-active" : "seg"}
+                    onClick={() => setPurchaseTab("orders")}
+                  >
+                    Orders
+                  </button>
+                  <button
+                    type="button"
+                    className={purchaseTab === "invoices" ? "seg-active" : "seg"}
+                    onClick={() => setPurchaseTab("invoices")}
+                  >
+                    Invoices
+                  </button>
+                </div>
               </div>
-            )}
-
-            {purchaseTab === "invoices" && (
-              <div className="space-y-2">
-                {invoices.map((i) => (
-                  <div
-                    key={i.id}
-                    className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-100 bg-white hover:shadow-sm transition-all"
-                  >
-                    <div className="space-y-0.5">
-                      <p className="font-semibold text-sm text-foreground">{i.invoice_number}</p>
-                      <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-                        Status: <Badge className="text-[10px] px-1 py-0" variant={statusTone(i.payment_status)}>{i.payment_status}</Badge>
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <div className="text-right">
-                        <p className="font-semibold text-sm text-foreground">
-                          {formatCurrency(i.grand_total)}
+              <CardDescription>Track all quotations, invoices, and active orders.</CardDescription>
+            </CardHeader>
+            <CardContent className="pt-4 max-h-[420px] overflow-y-auto pr-1">
+              
+              {/* Tab contents */}
+              {purchaseTab === "quotations" && (
+                <div className="space-y-2">
+                  {quotations.map((q) => (
+                    <div
+                      key={q.id}
+                      className="flex items-center justify-between p-3.5 rounded-xl border border-slate-100 bg-white hover:shadow-sm transition-all"
+                    >
+                      <div>
+                        <p className="font-semibold text-sm text-foreground">{q.quotation_number}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          Expires: {q.validity_date}
                         </p>
-                        {i.balance_due > 0 && (
-                          <p className="text-[10px] text-red-500 font-semibold mt-0.5">
-                            Due: {formatCurrency(i.balance_due)}
-                          </p>
-                        )}
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <a
-                          href={invoiceDownloadUrl(i.invoice_number)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center justify-center text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer"
-                        >
-                          PDF
-                        </a>
-                        <button
-                          onClick={() => shareInvoice(i.invoice_number)}
-                          className="inline-flex items-center justify-center text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer"
-                        >
-                          Share
-                        </button>
+                      <div className="flex items-center gap-3">
+                        <p className="font-semibold text-sm text-foreground">
+                          {formatCurrency(q.total_value)}
+                        </p>
+                        <Badge variant={statusTone(q.status)}>
+                          {formatStatusLabel(q.status)}
+                        </Badge>
                       </div>
                     </div>
-                  </div>
-                ))}
-                {!invoices.length && (
-                  <div className="text-center py-12 text-sm text-muted-foreground">
-                    No invoices found.
-                  </div>
-                )}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+                  ))}
+                  {!quotations.length && (
+                    <div className="text-center py-12 text-sm text-muted-foreground">
+                      No quotations found.
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {purchaseTab === "orders" && (
+                <div className="space-y-2">
+                  {orders.map((o) => (
+                    <div
+                      key={o.id}
+                      className="flex items-center justify-between p-3.5 rounded-xl border border-slate-100 bg-white hover:shadow-sm transition-all"
+                    >
+                      <div>
+                        <p className="font-semibold text-sm text-foreground">{o.order_id}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          Tracking: <span className="font-mono bg-slate-50 px-1 py-0.5 rounded text-[11px]">{o.tracking_number}</span>
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <p className="font-semibold text-sm text-foreground">
+                          {formatCurrency(o.total_amount)}
+                        </p>
+                        <Badge variant={statusTone(o.status)}>
+                          {formatStatusLabel(o.status)}
+                        </Badge>
+                      </div>
+                    </div>
+                  ))}
+                  {!orders.length && (
+                    <div className="text-center py-12 text-sm text-muted-foreground">
+                      No orders found.
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {purchaseTab === "invoices" && (
+                <div className="space-y-2">
+                  {invoices.map((i) => (
+                    <div
+                      key={i.id}
+                      className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-100 bg-white hover:shadow-sm transition-all"
+                    >
+                      <div className="space-y-0.5">
+                        <p className="font-semibold text-sm text-foreground">{i.invoice_number}</p>
+                        <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                          Status: <Badge className="text-[10px] px-1 py-0" variant={statusTone(i.payment_status)}>{i.payment_status}</Badge>
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <div className="text-right">
+                          <p className="font-semibold text-sm text-foreground">
+                            {formatCurrency(i.grand_total)}
+                          </p>
+                          {i.balance_due > 0 && (
+                            <p className="text-[10px] text-red-500 font-semibold mt-0.5">
+                              Due: {formatCurrency(i.balance_due)}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <a
+                            href={invoiceDownloadUrl(i.invoice_number)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center justify-center text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer"
+                          >
+                            PDF
+                          </a>
+                          <button
+                            onClick={() => shareInvoice(i.invoice_number)}
+                            className="inline-flex items-center justify-center text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer"
+                          >
+                            Share
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {!invoices.length && (
+                    <div className="text-center py-12 text-sm text-muted-foreground">
+                      No invoices found.
+                    </div>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

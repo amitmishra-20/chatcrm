@@ -48,6 +48,13 @@ interface QuotationsTabProps {
   deliveryAddressByQuotation: Record<number, string>;
   setDeliveryAddressByQuotation: (val: Record<number, string>) => void;
   confirmOrderFromQuotation: (id: number, addr: string) => void;
+  quoteCreationMode?: "registered" | "external";
+  setQuoteCreationMode?: (mode: "registered" | "external") => void;
+  quoteExtName?: string;
+  setQuoteExtName?: (name: string) => void;
+  quoteExtMobile?: string;
+  setQuoteExtMobile?: (mobile: string) => void;
+  quotationDownloadUrl?: (qId: number) => string;
 }
 
 export default function QuotationsTab({
@@ -91,6 +98,13 @@ export default function QuotationsTab({
   deliveryAddressByQuotation,
   setDeliveryAddressByQuotation,
   confirmOrderFromQuotation,
+  quoteCreationMode = "registered",
+  setQuoteCreationMode,
+  quoteExtName = "",
+  setQuoteExtName,
+  quoteExtMobile = "",
+  setQuoteExtMobile,
+  quotationDownloadUrl,
 }: QuotationsTabProps) {
   return (
     <div className="space-y-4">
@@ -117,41 +131,86 @@ export default function QuotationsTab({
           </CardHeader>
           <CardContent>
             <form onSubmit={saveQuotation} className="space-y-3">
-              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-                <label className="space-y-1 text-sm font-medium text-[#4C5678]">
-                  Customer Username / Email Lookup
-                  <Input
-                    placeholder="Type user ID to search"
-                    value={quoteCustomerQuery}
-                    onChange={(e) => setQuoteCustomerQuery(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && searchQuotationCustomers()}
+              {/* Creation Mode Options */}
+              <div className="flex gap-4 pb-2 border-b">
+                <label className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer text-[#4C5678]">
+                  <input
+                    type="radio"
+                    checked={quoteCreationMode === "registered"}
+                    onChange={() => setQuoteCreationMode?.("registered")}
+                    className="text-primary focus:ring-primary h-3.5 w-3.5"
                   />
+                  Registered ChatCRM User
                 </label>
-                <div className="flex items-end gap-1">
-                  <Button type="button" onClick={searchQuotationCustomers}>Lookup</Button>
-                  {selectedQuoteCustomer && (
-                    <UiBadge variant="success" className="h-9 flex items-center">
-                      Selected: {selectedQuoteCustomer.full_name}
-                    </UiBadge>
-                  )}
-                </div>
+                <label className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer text-[#4C5678]">
+                  <input
+                    type="radio"
+                    checked={quoteCreationMode === "external"}
+                    onChange={() => setQuoteCreationMode?.("external")}
+                    className="text-primary focus:ring-primary h-3.5 w-3.5"
+                  />
+                  External Customer (Send via WhatsApp)
+                </label>
               </div>
 
-              {quoteCustomerResults.length > 0 && (
-                <div className="p-2 border border-slate-100 rounded-lg max-h-24 overflow-y-auto space-y-1">
-                  {quoteCustomerResults.map((u) => (
-                    <button
-                      key={u.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedQuoteCustomer(u);
-                        setQuoteCustomerResults([]);
-                      }}
-                      className="w-full text-left p-1.5 hover:bg-slate-50 text-xs rounded"
-                    >
-                      {u.full_name} ({u.email})
-                    </button>
-                  ))}
+              {quoteCreationMode === "registered" ? (
+                <>
+                  <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                    <label className="space-y-1 text-sm font-medium text-[#4C5678]">
+                      Customer Username / Email Lookup
+                      <Input
+                        placeholder="Type user ID to search"
+                        value={quoteCustomerQuery}
+                        onChange={(e) => setQuoteCustomerQuery(e.target.value)}
+                        onKeyDown={(e) => e.key === "Enter" && searchQuotationCustomers()}
+                      />
+                    </label>
+                    <div className="flex items-end gap-1">
+                      <Button type="button" onClick={searchQuotationCustomers}>Lookup</Button>
+                      {selectedQuoteCustomer && (
+                        <UiBadge variant="success" className="h-9 flex items-center">
+                          Selected: {selectedQuoteCustomer.full_name}
+                        </UiBadge>
+                      )}
+                    </div>
+                  </div>
+
+                  {quoteCustomerResults.length > 0 && (
+                    <div className="p-2 border border-slate-100 rounded-lg max-h-24 overflow-y-auto space-y-1">
+                      {quoteCustomerResults.map((u) => (
+                        <button
+                          key={u.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedQuoteCustomer(u);
+                            setQuoteCustomerResults([]);
+                          }}
+                          className="w-full text-left p-1.5 hover:bg-slate-50 text-xs rounded"
+                        >
+                          {u.full_name} ({u.email})
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <label className="space-y-1 text-sm font-medium text-[#4C5678]">
+                    Customer Name *
+                    <Input
+                      placeholder="E.g. John Doe"
+                      value={quoteExtName}
+                      onChange={(e) => setQuoteExtName?.(e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1 text-sm font-medium text-[#4C5678]">
+                    WhatsApp Number *
+                    <Input
+                      placeholder="E.g. +919876543210"
+                      value={quoteExtMobile}
+                      onChange={(e) => setQuoteExtMobile?.(e.target.value)}
+                    />
+                  </label>
                 </div>
               )}
 
@@ -219,8 +278,8 @@ export default function QuotationsTab({
                 <p><strong>Total Value:</strong> <span className="font-semibold text-primary">{formatCurrency(q.total_value)}</span></p>
               </div>
 
-              {/* Negotiations lists */}
-              <div className="space-y-1.5 pt-1 border-t">
+              {/* PDF & Counter Offer Actions */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t">
                 <button
                   type="button"
                   onClick={() => {
@@ -232,7 +291,19 @@ export default function QuotationsTab({
                   {openedOfferPanel === q.id ? "Hide negotiation panel" : "View counter offers"}
                 </button>
 
-                {openedOfferPanel === q.id && (
+                {quotationDownloadUrl && (
+                  <a
+                    href={quotationDownloadUrl(q.id)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-slate-800"
+                  >
+                    <FileText className="h-3.5 w-3.5" /> PDF
+                  </a>
+                )}
+              </div>
+
+              {openedOfferPanel === q.id && (
                   <div className="space-y-2 mt-2 bg-slate-50 p-3 rounded-lg border">
                     {offersByQuotation[q.id]?.map((off) => (
                       <div key={off.id} className="flex justify-between items-center text-xs p-1.5 border-b border-slate-200">
@@ -272,7 +343,6 @@ export default function QuotationsTab({
                     )}
                   </div>
                 )}
-              </div>
 
               {role === "customer" && q.status === "accepted" && (
                 <div className="pt-2">

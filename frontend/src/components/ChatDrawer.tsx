@@ -218,33 +218,38 @@ export default function ChatDrawer({
           </button>
           {openSection === "create_quote" && (
             <div className="pl-2 pr-1 py-2 bg-white border border-slate-200 rounded-lg p-3 space-y-3.5 max-h-[340px] overflow-y-auto animate-slide-down">
-              <div className="grid grid-cols-2 gap-2 text-[10px]">
+              <div className="space-y-3.5">
                 <div className="space-y-1">
-                  <label className="font-semibold text-slate-600">Discount (INR)</label>
-                  <Input
-                    type="number"
-                    value={chatQuoteDiscount}
-                    onChange={(e) => setChatQuoteDiscount(Number(e.target.value))}
-                    className="h-7 text-xs"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="font-semibold text-slate-600">Shipping (INR)</label>
-                  <Input
-                    type="number"
-                    value={chatQuoteShipping}
-                    onChange={(e) => setChatQuoteShipping(Number(e.target.value))}
-                    className="h-7 text-xs"
-                  />
-                </div>
-                <div className="space-y-1 col-span-2">
-                  <label className="font-semibold text-slate-600">Validity Date</label>
+                  <label className="font-semibold text-slate-600 text-[10px]">Validity Date</label>
                   <Input
                     type="date"
                     value={chatQuoteValidity}
                     onChange={(e) => setChatQuoteValidity(e.target.value)}
-                    className="h-7 text-xs"
+                    className="h-8 text-xs w-full"
                   />
+                </div>
+                <div className="space-y-1.5 border-t pt-2.5">
+                  <p className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">Adjustments & Charges</p>
+                  <div className="grid grid-cols-2 gap-2 text-[10px]">
+                    <div className="space-y-1">
+                      <label className="font-semibold text-slate-600">Discount (INR)</label>
+                      <Input
+                        type="number"
+                        value={chatQuoteDiscount}
+                        onChange={(e) => setChatQuoteDiscount(Number(e.target.value))}
+                        className="h-7 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="font-semibold text-slate-600">Shipping (INR)</label>
+                      <Input
+                        type="number"
+                        value={chatQuoteShipping}
+                        onChange={(e) => setChatQuoteShipping(Number(e.target.value))}
+                        className="h-7 text-xs"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
 

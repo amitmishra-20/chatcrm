@@ -51,6 +51,9 @@ type ChatHubProps = {
   onRequestQuotation: (product: any) => Promise<void>;
   formatCurrency: (val: number) => string;
   statusTone: (status: string) => "success" | "warning" | "danger" | "secondary";
+  quotationDownloadUrl?: (qId: number) => string;
+  invoiceDownloadUrl?: (invoiceNumber: string) => string;
+  onRedirectToRecord?: (type: "quotation" | "order" | "invoice") => void;
 };
 
 export default function ChatHub({
@@ -74,6 +77,9 @@ export default function ChatHub({
   onRequestQuotation,
   formatCurrency,
   statusTone,
+  quotationDownloadUrl,
+  invoiceDownloadUrl,
+  onRedirectToRecord,
 }: ChatHubProps) {
   // Chat States
   const [messages, setMessages] = useState<any[]>([]);
@@ -107,6 +113,7 @@ export default function ChatHub({
   const prevConvIdRef = useRef<number | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
 
   const getImgUrl = (url: string | null | undefined) => {
@@ -451,9 +458,9 @@ export default function ChatHub({
   };
 
   // Inline accept & confirm order on quotation card
-  const submitConfirmOrder = async (qId: number) => {
-    const address = deliveryAddr[qId] || "";
-    if (!address.trim()) {
+  const submitConfirmOrder = async (qId: number, overrideAddress?: string) => {
+    const address = (overrideAddress || deliveryAddr[qId] || "").trim();
+    if (!address) {
       alert("Please enter a shipping address.");
       return;
     }
@@ -568,6 +575,7 @@ export default function ChatHub({
           const isMe = msg.sender_id === currentUser.id;
           const isQuotation = msg.parsed.type === "quotation";
           const isProduct = msg.parsed.type === "product";
+          const isInvoice = msg.parsed.type === "invoice";
           
           return (
             <div
@@ -583,7 +591,7 @@ export default function ChatHub({
                 )}
 
                 {/* 3.1 RENDERING: Standard Text or Custom structural types */}
-                {!isQuotation && !isProduct && (
+                {!isQuotation && !isProduct && !isInvoice && (
                   <div
                     className={`p-3.5 rounded-2xl shadow-sm text-sm leading-relaxed whitespace-pre-wrap ${
                       isMe
@@ -656,107 +664,208 @@ export default function ChatHub({
                   </div>
                 )}
 
-                {/* 3.3 RENDERING: Premium Interactive Quotation Card */}
-                {isQuotation && (
-                  <div className="border-2 border-indigo-100 bg-white rounded-xl shadow-lg p-4 max-w-[320px] space-y-3.5">
-                    <div className="flex items-center justify-between border-b pb-2">
-                      <div>
-                        <p className="font-bold text-xs text-slate-900 flex items-center gap-1">
-                          <FileText className="h-3.5 w-3.5 text-indigo-500" />
-                          {msg.parsed.quotation_number}
-                        </p>
-                        <p className="text-[10px] text-muted-foreground">Expires: {msg.parsed.validity_date}</p>
+                {/* 3.3 RENDERING: Custom Invoice Card */}
+                {isInvoice && (
+                  <div className="border border-slate-200 bg-white rounded-xl shadow-md overflow-hidden max-w-[280px]">
+                    <div className="p-3.5 space-y-3">
+                      <div className="flex items-center gap-2 text-emerald-600">
+                        <FileText className="h-5 w-5 shrink-0" />
+                        <div>
+                          <h4 className="font-bold text-xs text-slate-900 truncate">Invoice {msg.parsed.invoice_number}</h4>
+                          <p className="text-[10px] text-muted-foreground">Shared Invoice Document</p>
+                        </div>
                       </div>
-                      <Badge variant={statusTone(msg.parsed.status)} className="text-[9px]">
-                        {msg.parsed.status}
-                      </Badge>
-                    </div>
-
-                    <div className="space-y-1.5 text-xs">
-                      <div className="flex justify-between font-semibold">
-                        <span className="text-slate-600">Total Value:</span>
-                        <span className="text-primary font-bold">{formatCurrency(msg.parsed.total_value)}</span>
-                      </div>
-                      {msg.parsed.note && <p className="text-[10px] text-slate-500 bg-slate-50 p-1.5 rounded">{msg.parsed.note}</p>}
-                    </div>
-
-                    {/* Inline Counter Offers Details */}
-                    {offersByQuotation[msg.parsed.quotation_id]?.length > 0 && (
-                      <div className="bg-slate-50 border border-slate-100 p-2.5 rounded-lg text-[10px] space-y-1.5">
-                        <p className="font-bold text-slate-700">Negotiation History</p>
-                        {offersByQuotation[msg.parsed.quotation_id].map((off) => (
-                          <div key={off.id} className="flex justify-between border-b border-slate-200 pb-1">
-                            <span>{off.sender_name} ({off.sender_role}):</span>
-                            <span className="font-semibold text-slate-900">{formatCurrency(off.proposed_amount)}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Interactive workflow buttons */}
-                    <div className="space-y-2 pt-1 border-t">
-                      {/* Customer Actions */}
-                      {role === "customer" && (msg.parsed.status === "sent" || msg.parsed.status === "counter_offer") && (
-                        <div className="flex flex-col gap-2">
-                          <div className="flex gap-2">
-                            <Button
-                              size="sm"
-                              className="flex-1 text-[11px] h-8"
-                              onClick={() => setShowAddrBox((prev) => ({ ...prev, [msg.parsed.quotation_id]: !prev[msg.parsed.quotation_id] }))}
-                            >
-                              Accept & Confirm
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                              className="text-[11px] h-8 px-2"
-                              onClick={() => onRespondQuotation(msg.parsed.quotation_id, "reject")}
-                            >
-                              Reject
-                            </Button>
-                          </div>
+                      <div className="flex gap-2 pt-1 border-t">
+                        {invoiceDownloadUrl && (
+                          <a
+                            href={invoiceDownloadUrl(msg.parsed.invoice_number)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex-1 inline-flex items-center justify-center text-xs h-9 font-semibold bg-slate-50 border hover:bg-slate-100 rounded-lg text-slate-800"
+                          >
+                            <Download className="h-3.5 w-3.5 mr-1" /> PDF
+                          </a>
+                        )}
+                        {onRedirectToRecord && (
                           <Button
                             size="sm"
                             variant="outline"
-                            className="text-[11px] h-8 w-full"
-                            onClick={() => setShowCounterBox((prev) => ({ ...prev, [msg.parsed.quotation_id]: !prev[msg.parsed.quotation_id] }))}
+                            className="flex-1 text-xs h-9 font-semibold"
+                            onClick={() => onRedirectToRecord("invoice")}
                           >
-                            Propose Counter Offer
+                            View Record
                           </Button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 3.3 RENDERING: Premium Interactive Quotation Card */}
+                {isQuotation && (() => {
+                  const qObj = quotations?.find((q) => q.id === msg.parsed.quotation_id);
+                  const currentStatus = qObj ? qObj.status : msg.parsed.status;
+                  const currentValue = qObj ? qObj.total_value : msg.parsed.total_value;
+
+                  return (
+                    <div className="border-2 border-indigo-100 bg-white rounded-xl shadow-lg p-4 max-w-[320px] space-y-3.5">
+                      <div className="flex items-center justify-between border-b pb-2">
+                        <div>
+                          <p className="font-bold text-xs text-slate-900 flex items-center gap-1">
+                            <FileText className="h-3.5 w-3.5 text-indigo-500" />
+                            {msg.parsed.quotation_number}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground">Expires: {msg.parsed.validity_date}</p>
+                        </div>
+                        <Badge variant={statusTone(currentStatus)} className="text-[9px]">
+                          {currentStatus}
+                        </Badge>
+                      </div>
+
+                      <div className="space-y-1.5 text-xs">
+                        <div className="flex justify-between font-semibold">
+                          <span className="text-slate-600">Total Value:</span>
+                          <span className="text-primary font-bold">{formatCurrency(currentValue)}</span>
+                        </div>
+                        {msg.parsed.note && <p className="text-[10px] text-slate-500 bg-slate-50 p-1.5 rounded">{msg.parsed.note}</p>}
+                      </div>
+
+                      {/* Inline Counter Offers Details */}
+                      {offersByQuotation[msg.parsed.quotation_id]?.length > 0 && (
+                        <div className="bg-slate-50 border border-slate-100 p-2.5 rounded-lg text-[10px] space-y-1.5">
+                          <p className="font-bold text-slate-700">Negotiation History</p>
+                          {offersByQuotation[msg.parsed.quotation_id].map((off: any) => (
+                            <div key={off.id} className="flex justify-between border-b border-slate-200 pb-1">
+                              <span>{off.sender_name} ({off.sender_role}):</span>
+                              <span className="font-semibold text-slate-900">{formatCurrency(off.proposed_amount)}</span>
+                            </div>
+                          ))}
                         </div>
                       )}
 
-                      {/* Business Actions for customer's counter offer */}
-                      {role === "business" && msg.parsed.status === "counter_offer" && (
-                        <div className="space-y-2">
-                          <p className="text-[10px] text-amber-700 font-semibold flex items-center gap-1 bg-amber-50 p-2 rounded">
-                            <TrendingUp className="h-3.5 w-3.5" /> Customer counter-offer received.
-                          </p>
-                          <div className="flex gap-2">
-                            {offersByQuotation[msg.parsed.quotation_id]?.length > 0 && (
+                      <div className="flex gap-2 pt-1 border-t">
+                        {quotationDownloadUrl && (
+                          <a
+                            href={quotationDownloadUrl(msg.parsed.quotation_id)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex-1 inline-flex items-center justify-center text-xs h-9 font-semibold bg-slate-50 border hover:bg-slate-100 rounded-lg text-slate-800"
+                          >
+                            <FileText className="h-3.5 w-3.5 mr-1" /> PDF
+                          </a>
+                        )}
+                        {onRedirectToRecord && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="flex-1 text-xs h-9 font-semibold"
+                            onClick={() => onRedirectToRecord(currentStatus === "converted_to_order" ? "order" : "quotation")}
+                          >
+                            {currentStatus === "converted_to_order" ? "View Order" : "Go to Record"}
+                          </Button>
+                        )}
+                      </div>
+
+                      {/* Interactive workflow buttons */}
+                      <div className="space-y-2 pt-1 border-t">
+                        {/* Customer Actions */}
+                        {role === "customer" && (currentStatus === "sent" || currentStatus === "counter_offer" || currentStatus === "negotiating") && (
+                          <div className="flex flex-col gap-2">
+                            <div className="flex gap-2">
                               <Button
                                 size="sm"
-                                className="flex-1 text-[11px] h-8"
-                                onClick={() => {
-                                  const list = offersByQuotation[msg.parsed.quotation_id];
-                                  const latestOffer = list[list.length - 1];
-                                  onFinalizeOffer(msg.parsed.quotation_id, latestOffer.id);
-                                }}
+                                className="flex-1 text-xs h-10 font-semibold"
+                                onClick={() => setShowAddrBox((prev) => ({ ...prev, [msg.parsed.quotation_id]: !prev[msg.parsed.quotation_id] }))}
                               >
-                                Finalize Offer
+                                Accept & Confirm
                               </Button>
-                            )}
+                              
+                              {/* Finalize offer if the last offer came from business */}
+                              {(() => {
+                                const list = offersByQuotation[msg.parsed.quotation_id] || [];
+                                const latest = list[list.length - 1];
+                                if (latest && latest.sender_role === "business") {
+                                  return (
+                                    <Button
+                                      size="sm"
+                                      className="flex-1 text-xs h-10 bg-emerald-600 hover:bg-emerald-700 text-white border-none font-semibold"
+                                      onClick={() => onFinalizeOffer(msg.parsed.quotation_id, latest.id)}
+                                    >
+                                      Finalize Offer
+                                    </Button>
+                                  );
+                                }
+                                return null;
+                              })()}
+
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                className="text-xs h-10 px-3 font-semibold"
+                                onClick={() => onRespondQuotation(msg.parsed.quotation_id, "reject")}
+                              >
+                                Reject
+                              </Button>
+                            </div>
                             <Button
                               size="sm"
                               variant="outline"
-                              className="text-[11px] h-8"
+                              className="text-xs h-10 w-full font-semibold"
                               onClick={() => setShowCounterBox((prev) => ({ ...prev, [msg.parsed.quotation_id]: !prev[msg.parsed.quotation_id] }))}
                             >
-                              Counter Back
+                              Propose Counter Offer
                             </Button>
                           </div>
-                        </div>
-                      )}
+                        )}
+
+                        {/* Business Actions for counter offer */}
+                        {role === "business" && (currentStatus === "sent" || currentStatus === "counter_offer" || currentStatus === "negotiating") && (
+                          <div className="space-y-2">
+                            {currentStatus === "counter_offer" && (
+                              <p className="text-[10px] text-amber-700 font-semibold flex items-center gap-1 bg-amber-50 p-2 rounded">
+                                <TrendingUp className="h-3.5 w-3.5" /> Counter-offer received.
+                              </p>
+                            )}
+                            <div className="flex flex-col gap-2">
+                              <div className="flex gap-2">
+                                {/* Finalize offer if the last offer came from customer */}
+                                {(() => {
+                                  const list = offersByQuotation[msg.parsed.quotation_id] || [];
+                                  const latest = list[list.length - 1];
+                                  if (latest && latest.sender_role === "customer") {
+                                    return (
+                                      <Button
+                                        size="sm"
+                                        className="flex-1 text-xs h-10 bg-emerald-600 hover:bg-emerald-700 text-white border-none font-semibold"
+                                        onClick={() => onFinalizeOffer(msg.parsed.quotation_id, latest.id)}
+                                      >
+                                        Accept & Finalize
+                                      </Button>
+                                    );
+                                  }
+                                  return null;
+                                })()}
+                                
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="flex-1 text-xs h-10 font-semibold"
+                                  onClick={() => setShowCounterBox((prev) => ({ ...prev, [msg.parsed.quotation_id]: !prev[msg.parsed.quotation_id] }))}
+                                >
+                                  Counter Back / Update Offer
+                                </Button>
+                              </div>
+                              <Button
+                                size="sm"
+                                className="flex-1 text-xs h-10 bg-indigo-600 hover:bg-indigo-700 text-white border-none font-semibold w-full"
+                                onClick={() => setShowAddrBox((prev) => ({ ...prev, [msg.parsed.quotation_id]: !prev[msg.parsed.quotation_id] }))}
+                              >
+                                Confirm & Convert Order
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
 
                       {/* Inline Input Boxes for Counter Offers */}
                       {showCounterBox[msg.parsed.quotation_id] && (
@@ -766,37 +875,85 @@ export default function ChatHub({
                             type="number"
                             value={counterAmount[msg.parsed.quotation_id] || ""}
                             onChange={(e) => setCounterAmount((prev) => ({ ...prev, [msg.parsed.quotation_id]: e.target.value }))}
-                            className="h-8 text-xs"
+                            className="h-10 text-xs"
                           />
                           <Input
                             placeholder="Brief comment (optional)"
                             value={counterComment[msg.parsed.quotation_id] || ""}
                             onChange={(e) => setCounterComment((prev) => ({ ...prev, [msg.parsed.quotation_id]: e.target.value }))}
-                            className="h-8 text-xs"
+                            className="h-10 text-xs"
                           />
-                          <Button size="sm" className="h-8 text-xs w-full" onClick={() => submitCounterOffer(msg.parsed.quotation_id)}>
+                          <Button size="sm" className="h-10 text-xs w-full font-semibold" onClick={() => submitCounterOffer(msg.parsed.quotation_id)}>
                             Submit Offer
                           </Button>
                         </div>
                       )}
 
                       {/* Inline Input Boxes for Shipping Address */}
-                      {showAddrBox[msg.parsed.quotation_id] && (
-                        <div className="space-y-1.5 p-2 bg-slate-50 border rounded-lg animate-slide-down">
-                          <Input
-                            placeholder="Enter delivery shipping address"
-                            value={deliveryAddr[msg.parsed.quotation_id] || ""}
-                            onChange={(e) => setDeliveryAddr((prev) => ({ ...prev, [msg.parsed.quotation_id]: e.target.value }))}
-                            className="h-8 text-xs"
-                          />
-                          <Button size="sm" className="h-8 text-xs w-full" onClick={() => submitConfirmOrder(msg.parsed.quotation_id)}>
-                            Confirm & Convert to Order
-                          </Button>
-                        </div>
-                      )}
+                      {showAddrBox[msg.parsed.quotation_id] && (() => {
+                        const customerAddressString = role === "customer"
+                          ? (currentUser?.address || "")
+                          : (qObj?.customer_details?.address || "");
+                        const savedAddresses = customerAddressString
+                          .split("\n")
+                          .map((a: any) => a.trim())
+                          .filter((a: any) => a.length > 0);
+
+                        return (
+                          <div className="space-y-1.5 p-2 bg-slate-50 border rounded-lg animate-slide-down">
+                            {savedAddresses.length > 0 && (
+                              <div className="space-y-1">
+                                <label className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">Select Saved Address</label>
+                                <select
+                                  className="soft-input-sm w-full text-xs h-10"
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    if (val !== "new") {
+                                      setDeliveryAddr((prev) => ({ ...prev, [msg.parsed.quotation_id]: val }));
+                                    } else {
+                                      setDeliveryAddr((prev) => ({ ...prev, [msg.parsed.quotation_id]: "" }));
+                                    }
+                                  }}
+                                  value={deliveryAddr[msg.parsed.quotation_id] || ""}
+                                >
+                                  <option value="">-- Select Saved Address --</option>
+                                  {savedAddresses.map((addr: string, idx: number) => (
+                                    <option key={idx} value={addr}>{addr}</option>
+                                  ))}
+                                  <option value="new">+ Enter New Address</option>
+                                </select>
+                              </div>
+                            )}
+                            
+                            {(!savedAddresses.length || !savedAddresses.includes(deliveryAddr[msg.parsed.quotation_id])) && (
+                              <Input
+                                placeholder="Enter delivery shipping address"
+                                value={deliveryAddr[msg.parsed.quotation_id] || ""}
+                                onChange={(e) => setDeliveryAddr((prev) => ({ ...prev, [msg.parsed.quotation_id]: e.target.value }))}
+                                className="h-10 text-xs"
+                              />
+                            )}
+
+                            <Button
+                              size="sm"
+                              className="h-10 text-xs w-full bg-emerald-600 hover:bg-emerald-700 text-white border-none font-semibold"
+                              onClick={() => {
+                                const finalAddr = (deliveryAddr[msg.parsed.quotation_id] || "").trim();
+                                if (!finalAddr) {
+                                  alert("Delivery address is required");
+                                  return;
+                                }
+                                submitConfirmOrder(msg.parsed.quotation_id, finalAddr);
+                              }}
+                            >
+                              Confirm & Convert to Order
+                            </Button>
+                          </div>
+                        );
+                      })()}
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
 
                 {/* Message Reactions */}
                 {msg.parsed.reactions && Object.keys(msg.parsed.reactions).length > 0 && (
@@ -935,10 +1092,17 @@ export default function ChatHub({
       {/* 5. Chat Input Controls Area */}
       <form onSubmit={handleSendText} className="border-t border-slate-100 p-3 bg-white flex items-center gap-2 shrink-0">
         <div className="flex items-center gap-1">
-          <input type="file" id="chat-file-input" className="hidden" onChange={handleFileInput} />
-          <label htmlFor="chat-file-input" className="inline-flex items-center justify-center h-9 w-9 rounded-full hover:bg-slate-100 cursor-pointer text-muted-foreground transition-colors" title="Attach file">
+          <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileInput} />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center justify-center h-9 w-9 rounded-full hover:bg-slate-100 text-muted-foreground transition-colors"
+            title="Attach file"
+          >
             <Paperclip className="h-4.5 w-4.5" />
-          </label>
+          </Button>
           <button type="button" onClick={startCamera} className="inline-flex items-center justify-center h-9 w-9 rounded-full hover:bg-slate-100 text-muted-foreground transition-colors" title="Take photo">
             <Camera className="h-4.5 w-4.5" />
           </button>

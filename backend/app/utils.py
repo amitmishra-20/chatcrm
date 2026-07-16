@@ -69,3 +69,15 @@ def scan_file_for_virus(content: bytes, filename: str) -> bool:
     """
     logger.info(f"Virus scan executed for file {filename} ({len(content)} bytes) - result: CLEAN")
     return True
+
+
+def validate_file_security(filename: str, content: bytes, allowed_extensions: set[str]) -> None:
+    import os
+    _, ext = os.path.splitext(filename.lower())
+    if ext not in allowed_extensions:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"File extension {ext} not allowed. Supported formats: {', '.join(allowed_extensions)}"
+        )
+    validate_image_file(content, filename)
+    scan_file_for_virus(content, filename)

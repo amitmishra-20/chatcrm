@@ -68,6 +68,9 @@ def seed_admin_user():
             "business_address": "ALTER TABLE users ADD COLUMN business_address TEXT",
             "contact_details": "ALTER TABLE users ADD COLUMN contact_details TEXT",
             "bank_details": "ALTER TABLE users ADD COLUMN bank_details TEXT",
+            "whatsapp_number": "ALTER TABLE users ADD COLUMN whatsapp_number VARCHAR(50)",
+            "social_platform_info": "ALTER TABLE users ADD COLUMN social_platform_info TEXT",
+            "invoice_footer": "ALTER TABLE users ADD COLUMN invoice_footer TEXT",
         }
         for col, stmt in user_alters.items():
             if col not in existing_user_cols:

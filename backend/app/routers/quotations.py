@@ -9,7 +9,7 @@ from app.database import get_db
 from app.deps import get_current_user, require_roles
 from app.models import Conversation, Message, Order, Product, Quotation, QuotationItem, QuotationNegotiation, QuotationStatus, User, UserRole
 from app.schemas import OrderConfirmInput, QuotationCreate, QuotationFinalizeInput, QuotationNegotiateInput, QuotationRespond
-from app.services import generate_code, generate_tracking, push_notification
+from app.services import generate_code, generate_tracking, push_notification, render_quotation_pdf
 
 router = APIRouter(prefix="/quotations", tags=["quotations"])
 
@@ -83,6 +83,7 @@ def _serialize_quotation(db: Session, quotation: Quotation):
             "mobile_number": customer.mobile_number if customer else "",
             "gst_number": customer.gst_number if customer else None,
             "default_address": customer.default_address if customer else None,
+            "address": customer.address if customer else None,
         },
         "business_details": {
             "name": business.business_name or f"{business.first_name} {business.last_name}" if business else "",
@@ -163,9 +164,31 @@ def create_quotation(
     business: User = Depends(require_roles(UserRole.BUSINESS.value)),
     db: Session = Depends(get_db),
 ):
-    customer = db.query(User).filter(User.id == payload.customer_id, User.role == UserRole.CUSTOMER.value).first()
-    if not customer:
-        raise HTTPException(status_code=404, detail="Customer not found")
+    if not payload.customer_id:
+        if not payload.external_customer_name or not payload.external_customer_mobile:
+            raise HTTPException(status_code=400, detail="customer_id or external customer details required")
+        mobile = payload.external_customer_mobile.strip()
+        customer = db.query(User).filter(User.mobile_number == mobile).first()
+        if not customer:
+            from app.security import hash_password
+            import random
+            username = f"ext_{mobile}_{random.randint(1000, 9999)}"
+            customer = User(
+                user_id=username,
+                first_name=payload.external_customer_name.strip(),
+                last_name="(External)",
+                mobile_number=mobile,
+                email=f"{username}@chatcrm.local",
+                password_hash=hash_password("DummyExtPassword123!"),
+                role="customer",
+                address=""
+            )
+            db.add(customer)
+            db.flush()
+    else:
+        customer = db.query(User).filter(User.id == payload.customer_id, User.role == UserRole.CUSTOMER.value).first()
+        if not customer:
+            raise HTTPException(status_code=404, detail="Customer not found")
 
     quotation = Quotation(
         quotation_number="TEMP",
@@ -495,15 +518,19 @@ def respond_to_quotation(
 def confirm_order_from_quotation(
     quotation_id: int,
     payload: OrderConfirmInput,
-    user: User = Depends(require_roles(UserRole.CUSTOMER.value)),
+    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    quotation = db.query(Quotation).filter(Quotation.id == quotation_id, Quotation.customer_id == user.id).first()
-    if not quotation:
-        raise HTTPException(status_code=404, detail="Quotation not found")
+    quotation = _quotation_for_user_or_404(db, quotation_id, user)
+    customer = db.query(User).filter(User.id == quotation.customer_id).first()
+    if not customer:
+        raise HTTPException(status_code=404, detail="Customer not found")
+
+    if quotation.status not in {QuotationStatus.ACCEPTED.value, QuotationStatus.SENT.value, QuotationStatus.COUNTER_OFFER.value}:
+        raise HTTPException(status_code=400, detail="Quotation must be accepted or active before order confirmation")
 
     if quotation.status != QuotationStatus.ACCEPTED.value:
-        raise HTTPException(status_code=400, detail="Quotation must be accepted before order confirmation")
+        quotation.status = QuotationStatus.ACCEPTED.value
 
     existing_order = db.query(Order).filter(Order.quotation_id == quotation.id).first()
     if existing_order:
@@ -514,12 +541,19 @@ def confirm_order_from_quotation(
             "delivery_address": existing_order.delivery_address,
         }
 
-    delivery_address = (payload.delivery_address or "").strip() or (user.default_address or "").strip()
+    delivery_address = (payload.delivery_address or "").strip() or (customer.default_address or "").strip()
     if not delivery_address:
         raise HTTPException(status_code=400, detail="Delivery address required")
 
-    if not (user.default_address or "").strip():
-        user.default_address = delivery_address
+    # Sync and save new delivery address in the customer's profile address list
+    normalized_addr = delivery_address.strip()
+    saved_addresses = [addr.strip() for addr in (customer.address or "").split("\n") if addr.strip()]
+    if normalized_addr not in saved_addresses:
+        saved_addresses.append(normalized_addr)
+        customer.address = "\n".join(saved_addresses)
+
+    if not (customer.default_address or "").strip():
+        customer.default_address = normalized_addr
 
     order = Order(
         order_id="TEMP",
@@ -565,3 +599,37 @@ def confirm_order_from_quotation(
         "tracking_number": order.tracking_number,
         "delivery_address": delivery_address,
     }
+
+
+@router.get("/{quotation_id}/pdf")
+def download_quotation_pdf(
+    quotation_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    from fastapi.responses import FileResponse
+    quotation = _quotation_for_user_or_404(db, quotation_id, user)
+    customer = db.query(User).filter(User.id == quotation.customer_id).first()
+    business = db.query(User).filter(User.id == quotation.business_id).first()
+    if not customer or not business:
+        raise HTTPException(status_code=404, detail="Quotation customer/business not found")
+
+    items = (
+        db.query(QuotationItem, Product)
+        .join(Product, Product.id == QuotationItem.product_id)
+        .filter(QuotationItem.quotation_id == quotation.id)
+        .all()
+    )
+    enriched_items = []
+    for item, prod in items:
+        enriched_items.append({
+            "product_name": prod.name,
+            "sku": prod.sku_code,
+            "quantity": item.quantity,
+            "unit_price": item.unit_price,
+            "tax_percentage": item.tax_percentage,
+            "subtotal": item.subtotal
+        })
+
+    pdf_path = render_quotation_pdf(quotation, customer, business, enriched_items)
+    return FileResponse(path=pdf_path, media_type="application/pdf", filename=f"{quotation.quotation_number}.pdf")

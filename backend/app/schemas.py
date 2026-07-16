@@ -105,6 +105,9 @@ class UserOut(BaseModel):
     business_address: str | None = None
     contact_details: str | None = None
     bank_details: str | None = None
+    whatsapp_number: str | None = None
+    social_platform_info: str | None = None
+    invoice_footer: str | None = None
 
 class ProductIn(BaseModel):
     product_id: str = Field(..., min_length=1, max_length=64)
@@ -143,7 +146,9 @@ class QuotationItemIn(BaseModel):
     quantity: int = Field(..., ge=1)
 
 class QuotationCreate(BaseModel):
-    customer_id: int = Field(..., gt=0)
+    customer_id: int | None = Field(None, gt=0)
+    external_customer_name: str | None = Field(None, max_length=100)
+    external_customer_mobile: str | None = Field(None, max_length=30)
     items: list[QuotationItemIn]
     discount: float = Field(0.0, ge=0.0)
     shipping_charges: float = Field(0.0, ge=0.0)
@@ -177,6 +182,10 @@ class ProfileUpdateInput(BaseModel):
     business_address: str | None = Field(None, max_length=1000)
     contact_details: str | None = Field(None, max_length=1000)
     bank_details: str | None = Field(None, max_length=1000)
+    address: str | None = Field(None, max_length=5000)
+    whatsapp_number: str | None = Field(None, max_length=50)
+    social_platform_info: str | None = Field(None, max_length=1000)
+    invoice_footer: str | None = Field(None, max_length=2000)
 
     @field_validator("gst_number")
     @classmethod
