@@ -438,7 +438,7 @@ def reset_password(
 
 @router.post("/create-admin", response_model=UserOut)
 def create_admin_user(
-    payload: CustomerRegister, # re-use simple register fields
+    payload: UserRegister, # re-use simple register fields
     db: Session = Depends(get_db),
     _: User = Depends(require_roles(UserRole.ADMIN.value))
 ):
