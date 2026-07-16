@@ -1,7 +1,7 @@
 import re
 from datetime import datetime
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 # Reusable validators
 def check_password_strength(password: str) -> str:
@@ -37,13 +37,16 @@ def check_mobile_format(mobile: str) -> str:
         raise ValueError("Invalid mobile number format. Must be between 8 and 30 characters.")
     return cleaned
 
-class RegisterBase(BaseModel):
+class UserRegister(BaseModel):
     user_id: str = Field(..., min_length=3, max_length=64, pattern=r"^[a-zA-Z0-9_\-\.]+$")
     first_name: str = Field(..., min_length=1, max_length=100)
     last_name: str = Field(..., min_length=1, max_length=100)
     mobile_number: str = Field(..., min_length=8, max_length=30)
     email: EmailStr = Field(..., max_length=255)
     password: str = Field(..., min_length=8, max_length=64)
+    role: str = Field(..., pattern="^(customer|business)$")
+    business_name: str | None = Field(None, max_length=255)
+    gst_number: str | None = Field(None, max_length=64)
 
     @field_validator("password")
     @classmethod
@@ -63,18 +66,16 @@ class RegisterBase(BaseModel):
             raise ValueError("user_id cannot be blank")
         return cleaned
 
-class CustomerRegister(RegisterBase):
-    role: Literal["customer"] = "customer"
-
-class BusinessRegister(RegisterBase):
-    role: Literal["business"] = "business"
-    business_name: str = Field(..., min_length=1, max_length=255)
-    gst_number: str | None = Field(None, max_length=64)
-
     @field_validator("gst_number")
     @classmethod
     def validate_gst(cls, v: str | None) -> str | None:
         return check_gst_format(v)
+
+    @model_validator(mode="after")
+    def validate_business_fields(self) -> 'UserRegister':
+        if self.role == "business" and not self.business_name:
+            raise ValueError("business_name is required for business role")
+        return self
 
 class LoginInput(BaseModel):
     username: str = Field(..., max_length=255)

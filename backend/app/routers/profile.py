@@ -113,7 +113,7 @@ async def upload_profile_photo(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    content = await file.read(2048)
+    content = await file.read()
     await file.seek(0)
     validate_file_security(file.filename, content, allowed_extensions={".jpg", ".jpeg", ".png", ".webp"})
 
@@ -136,7 +136,7 @@ async def upload_company_logo(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    content = await file.read(2048)
+    content = await file.read()
     await file.seek(0)
     validate_file_security(file.filename, content, allowed_extensions={".jpg", ".jpeg", ".png", ".webp"})
 

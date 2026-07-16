@@ -12,7 +12,7 @@ from app.config import settings
 from app.database import get_db
 from app.deps import get_current_user, require_roles
 from app.models import User, UserRole, UserSession, UserOTP
-from app.schemas import BusinessRegister, CustomerRegister, ForgotPasswordInput, ResetPasswordInput, Token, UserOut
+from app.schemas import UserRegister, ForgotPasswordInput, ResetPasswordInput, Token, UserOut
 from app.security import (
     create_access_token,
     hash_password,
@@ -48,7 +48,7 @@ def me(user: User = Depends(get_current_user)):
 
 @router.post("/register", response_model=Token, dependencies=[Depends(rate_limiter(limit=3, window_seconds=60, key_prefix="register"))])
 def register(
-    payload: CustomerRegister | BusinessRegister,
+    payload: UserRegister,
     request: Request,
     response: Response,
     db: Session = Depends(get_db)

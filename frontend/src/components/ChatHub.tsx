@@ -578,7 +578,11 @@ export default function ChatHub({
       {/* 3. Messages Container Feed */}
       <div
         ref={scrollContainerRef}
-        className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/50 min-h-0"
+        className="flex-1 overflow-y-auto p-5 space-y-5 bg-[#F8FAFC] min-h-0 relative shadow-inner"
+        style={{
+          backgroundImage: "radial-gradient(rgba(99, 102, 241, 0.05) 1.2px, transparent 1.2px)",
+          backgroundSize: "24px 24px"
+        }}
         onDragOver={handleDrag}
         onDragLeave={handleDrag}
         onDrop={handleDrop}
@@ -588,7 +592,7 @@ export default function ChatHub({
             <Button
               variant="outline"
               size="sm"
-              className="text-xs"
+              className="text-xs font-semibold"
               onClick={() => setVisibleLimit((prev) => prev + 30)}
             >
               Load Older Messages
@@ -620,14 +624,14 @@ export default function ChatHub({
                   <div
                     className={`p-3.5 rounded-2xl shadow-sm text-sm leading-relaxed whitespace-pre-wrap ${
                       isMe
-                        ? "bg-primary text-white rounded-br-none"
-                        : "bg-white text-foreground rounded-bl-none border border-slate-100"
+                        ? "bg-linear-to-br from-[#6366F1] to-[#4F46E5] text-white rounded-br-none shadow-[0_4px_15px_rgba(99,102,241,0.15)]"
+                        : "bg-white text-foreground rounded-bl-none border border-slate-100 shadow-[0_4px_15px_rgba(0,0,0,0.02)]"
                     }`}
                   >
                     {/* Image Attachment Preview */}
                     {msg.parsed.type === "image" && msg.parsed.file_url && (
                       <div className="mb-2 max-w-[220px] rounded-lg overflow-hidden border border-white/20">
-                        <img src={getImgUrl(msg.parsed.file_url)} alt="Attachment" className="w-full h-auto object-cover" />
+                        <img src={getImgUrl(msg.parsed.file_url)} alt="Attachment" className="w-full h-auto object-cover animate-fade-in" />
                       </div>
                     )}
 
@@ -656,25 +660,25 @@ export default function ChatHub({
 
                 {/* 3.2 RENDERING: Custom Product Card */}
                 {isProduct && (
-                  <div className="border border-slate-200 bg-white rounded-xl shadow-md overflow-hidden max-w-[280px]">
-                    <div className="h-32 bg-slate-50 relative flex items-center justify-center border-b">
+                  <div className="border border-slate-100 bg-white rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.04)] overflow-hidden max-w-[280px] hover:shadow-[0_12px_45px_rgba(0,0,0,0.08)] transition-all duration-300 transform hover:-translate-y-0.5">
+                    <div className="h-36 bg-[#F8FAFC] relative flex items-center justify-center border-b overflow-hidden">
                       {msg.parsed.image_url ? (
-                        <img src={getImgUrl(msg.parsed.image_url)} alt={msg.parsed.name} className="h-full w-full object-cover" />
+                        <img src={getImgUrl(msg.parsed.image_url)} alt={msg.parsed.name} className="h-full w-full object-cover transition-transform duration-500 hover:scale-105" />
                       ) : (
                         <ShoppingBag className="h-10 w-10 text-slate-300" />
                       )}
                     </div>
-                    <div className="p-3.5 space-y-2">
+                    <div className="p-4 space-y-3">
                       <div>
-                        <h4 className="font-bold text-xs text-slate-900 truncate">{msg.parsed.name}</h4>
-                        <p className="text-[10px] text-muted-foreground">SKU: {msg.parsed.sku || "N/A"}</p>
+                        <h4 className="font-bold text-sm text-slate-800 truncate">{msg.parsed.name}</h4>
+                        <p className="text-[10px] mt-1 bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-md font-medium inline-block">SKU: {msg.parsed.sku || "N/A"}</p>
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-sm text-primary">{formatCurrency(msg.parsed.unit_price)}</span>
+                      <div className="flex items-center justify-between border-t pt-2.5">
+                        <span className="font-bold text-sm text-indigo-600">{formatCurrency(msg.parsed.unit_price)}</span>
                         {role === "customer" && (
                           <Button
                             size="sm"
-                            className="h-7 text-[10px] px-2"
+                            className="h-8 text-[11px] font-semibold bg-indigo-50 text-indigo-600 hover:bg-indigo-100 border-none px-3 rounded-lg shadow-none"
                             onClick={() => onRequestQuotation({
                               id: msg.parsed.product_id,
                               name: msg.parsed.name,
@@ -691,22 +695,22 @@ export default function ChatHub({
 
                 {/* 3.3 RENDERING: Custom Invoice Card */}
                 {isInvoice && (
-                  <div className="border border-slate-200 bg-white rounded-xl shadow-md overflow-hidden max-w-[280px]">
-                    <div className="p-3.5 space-y-3">
-                      <div className="flex items-center gap-2 text-emerald-600">
-                        <FileText className="h-5 w-5 shrink-0" />
-                        <div>
-                          <h4 className="font-bold text-xs text-slate-900 truncate">Invoice {msg.parsed.invoice_number}</h4>
-                          <p className="text-[10px] text-muted-foreground">Shared Invoice Document</p>
-                        </div>
+                  <div className="border border-slate-100 bg-white rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.04)] overflow-hidden max-w-[280px] hover:shadow-[0_12px_45px_rgba(0,0,0,0.08)] transition-all duration-300 transform hover:-translate-y-0.5">
+                    <div className="p-4 bg-emerald-50/40 border-b border-emerald-100/50 flex items-center gap-3 text-emerald-700">
+                      <FileText className="h-5 w-5 shrink-0" />
+                      <div>
+                        <h4 className="font-bold text-xs text-slate-900 truncate">Invoice {msg.parsed.invoice_number}</h4>
+                        <p className="text-[10px] text-emerald-600">Shared Invoice Document</p>
                       </div>
-                      <div className="flex gap-2 pt-1 border-t">
+                    </div>
+                    <div className="p-4 space-y-3">
+                      <div className="flex gap-2">
                         {invoiceDownloadUrl && (
                           <a
                             href={invoiceDownloadUrl(msg.parsed.invoice_number)}
                             target="_blank"
                             rel="noreferrer"
-                            className="flex-1 inline-flex items-center justify-center text-xs h-9 font-semibold bg-slate-50 border hover:bg-slate-100 rounded-lg text-slate-800"
+                            className="flex-1 inline-flex items-center justify-center text-xs h-9.5 font-bold bg-emerald-50 border border-emerald-100 hover:bg-emerald-100 rounded-xl text-emerald-700 transition-colors shadow-none"
                           >
                             <Download className="h-3.5 w-3.5 mr-1" /> PDF
                           </a>
@@ -715,7 +719,7 @@ export default function ChatHub({
                           <Button
                             size="sm"
                             variant="outline"
-                            className="flex-1 text-xs h-9 font-semibold"
+                            className="flex-1 text-xs h-9.5 font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-colors shadow-none"
                             onClick={() => onRedirectToRecord("invoice")}
                           >
                             View Record
@@ -733,48 +737,48 @@ export default function ChatHub({
                   const currentValue = qObj ? qObj.total_value : msg.parsed.total_value;
 
                   return (
-                    <div className="border-2 border-indigo-100 bg-white rounded-xl shadow-lg p-4 max-w-[320px] space-y-3.5">
-                      <div className="flex items-center justify-between border-b pb-2">
+                    <div className="border-2 border-indigo-100/80 bg-white rounded-2xl shadow-[0_12px_35px_rgba(0,0,0,0.06)] p-5 max-w-[320px] space-y-4 hover:shadow-[0_16px_45px_rgba(0,0,0,0.1)] transition-all duration-300 border-t-4 border-t-indigo-600">
+                      <div className="flex items-center justify-between border-b pb-3">
                         <div>
-                          <p className="font-bold text-xs text-slate-900 flex items-center gap-1">
-                            <FileText className="h-3.5 w-3.5 text-indigo-500" />
+                          <p className="font-bold text-xs text-slate-900 flex items-center gap-1.5">
+                            <FileText className="h-4 w-4 text-indigo-500" />
                             {msg.parsed.quotation_number}
                           </p>
-                          <p className="text-[10px] text-muted-foreground">Expires: {msg.parsed.validity_date}</p>
+                          <p className="text-[10px] text-muted-foreground mt-0.5">Expires: {msg.parsed.validity_date}</p>
                         </div>
-                        <Badge variant={statusTone(currentStatus)} className="text-[9px]">
+                        <Badge variant={statusTone(currentStatus)} className="text-[9px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full">
                           {currentStatus}
                         </Badge>
                       </div>
 
-                      <div className="space-y-1.5 text-xs">
-                        <div className="flex justify-between font-semibold">
-                          <span className="text-slate-600">Total Value:</span>
-                          <span className="text-primary font-bold">{formatCurrency(currentValue)}</span>
+                      <div className="bg-[#F8FAFC] p-3.5 rounded-xl border border-slate-100 space-y-2 text-xs">
+                        <div className="flex justify-between items-center">
+                          <span className="text-slate-500 font-medium">Total Value:</span>
+                          <span className="text-indigo-600 font-extrabold text-sm">{formatCurrency(currentValue)}</span>
                         </div>
-                        {msg.parsed.note && <p className="text-[10px] text-slate-500 bg-slate-50 p-1.5 rounded">{msg.parsed.note}</p>}
+                        {msg.parsed.note && <p className="text-[10px] text-slate-500 bg-white border border-slate-150 p-2 rounded-lg mt-1.5">{msg.parsed.note}</p>}
                       </div>
 
                       {/* Inline Counter Offers Details */}
                       {offersByQuotation[msg.parsed.quotation_id]?.length > 0 && (
-                        <div className="bg-slate-50 border border-slate-100 p-2.5 rounded-lg text-[10px] space-y-1.5">
-                          <p className="font-bold text-slate-700">Negotiation History</p>
+                        <div className="bg-slate-50 border border-slate-100 p-3 rounded-xl text-[10px] space-y-2">
+                          <p className="font-bold text-slate-700 uppercase tracking-wider text-[9px] border-b pb-1">Negotiation History</p>
                           {offersByQuotation[msg.parsed.quotation_id].map((off: any) => (
-                            <div key={off.id} className="flex justify-between border-b border-slate-200 pb-1">
-                              <span>{off.sender_name} ({off.sender_role}):</span>
+                            <div key={off.id} className="flex justify-between pb-1 border-b border-dashed border-slate-200 last:border-0 last:pb-0">
+                              <span className="text-slate-500">{off.sender_name} ({off.sender_role}):</span>
                               <span className="font-semibold text-slate-900">{formatCurrency(off.proposed_amount)}</span>
                             </div>
                           ))}
                         </div>
                       )}
 
-                      <div className="flex gap-2 pt-1 border-t">
+                      <div className="flex gap-2 pt-2 border-t border-slate-100">
                         {quotationDownloadUrl && (
                           <a
                             href={quotationDownloadUrl(msg.parsed.quotation_id)}
                             target="_blank"
                             rel="noreferrer"
-                            className="flex-1 inline-flex items-center justify-center text-xs h-9 font-semibold bg-slate-50 border hover:bg-slate-100 rounded-lg text-slate-800"
+                            className="flex-1 inline-flex items-center justify-center text-xs h-9.5 font-bold bg-indigo-50 border border-indigo-100 hover:bg-indigo-100 rounded-xl text-indigo-700 transition-colors shadow-none"
                           >
                             <FileText className="h-3.5 w-3.5 mr-1" /> PDF
                           </a>
@@ -783,7 +787,7 @@ export default function ChatHub({
                           <Button
                             size="sm"
                             variant="outline"
-                            className="flex-1 text-xs h-9 font-semibold"
+                            className="flex-1 text-xs h-9.5 font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-colors shadow-none"
                             onClick={() => onRedirectToRecord(currentStatus === "converted_to_order" ? "order" : "quotation")}
                           >
                             {currentStatus === "converted_to_order" ? "View Order" : "Go to Record"}
@@ -792,14 +796,14 @@ export default function ChatHub({
                       </div>
 
                       {/* Interactive workflow buttons */}
-                      <div className="space-y-2 pt-1 border-t">
+                      <div className="space-y-2 pt-2 border-t border-slate-100">
                         {/* Customer Actions */}
                         {role === "customer" && (currentStatus === "sent" || currentStatus === "counter_offer" || currentStatus === "negotiating") && (
                           <div className="flex flex-col gap-2">
                             <div className="flex gap-2">
                               <Button
                                 size="sm"
-                                className="flex-1 text-xs h-10 font-semibold"
+                                className="flex-1 text-xs h-9.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-[0_4px_12px_rgba(99,102,241,0.15)] transition-all"
                                 onClick={() => setShowAddrBox((prev) => ({ ...prev, [msg.parsed.quotation_id]: !prev[msg.parsed.quotation_id] }))}
                               >
                                 Accept & Confirm
@@ -813,7 +817,7 @@ export default function ChatHub({
                                   return (
                                     <Button
                                       size="sm"
-                                      className="flex-1 text-xs h-10 bg-emerald-600 hover:bg-emerald-700 text-white border-none font-semibold"
+                                      className="flex-1 text-xs h-9.5 bg-emerald-600 hover:bg-emerald-700 text-white border-none font-bold rounded-xl shadow-[0_4px_12px_rgba(16,185,129,0.15)] transition-all"
                                       onClick={() => onFinalizeOffer(msg.parsed.quotation_id, latest.id)}
                                     >
                                       Finalize Offer
@@ -825,8 +829,8 @@ export default function ChatHub({
 
                               <Button
                                 size="sm"
-                                variant="destructive"
-                                className="text-xs h-10 px-3 font-semibold"
+                                variant="outline"
+                                className="text-xs h-9.5 px-4 font-bold border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 rounded-xl shadow-none transition-all"
                                 onClick={() => onRespondQuotation(msg.parsed.quotation_id, "reject")}
                               >
                                 Reject
@@ -835,7 +839,7 @@ export default function ChatHub({
                             <Button
                               size="sm"
                               variant="outline"
-                              className="text-xs h-10 w-full font-semibold"
+                              className="text-xs h-9.5 w-full font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-all shadow-none"
                               onClick={() => setShowCounterBox((prev) => ({ ...prev, [msg.parsed.quotation_id]: !prev[msg.parsed.quotation_id] }))}
                             >
                               Propose Counter Offer
@@ -847,7 +851,7 @@ export default function ChatHub({
                         {role === "business" && (currentStatus === "sent" || currentStatus === "counter_offer" || currentStatus === "negotiating") && (
                           <div className="space-y-2">
                             {currentStatus === "counter_offer" && (
-                              <p className="text-[10px] text-amber-700 font-semibold flex items-center gap-1 bg-amber-50 p-2 rounded">
+                              <p className="text-[10px] text-amber-700 font-semibold flex items-center gap-1.5 bg-amber-50 p-2.5 rounded-xl border border-amber-100/50">
                                 <TrendingUp className="h-3.5 w-3.5" /> Counter-offer received.
                               </p>
                             )}
@@ -861,7 +865,7 @@ export default function ChatHub({
                                     return (
                                       <Button
                                         size="sm"
-                                        className="flex-1 text-xs h-10 bg-emerald-600 hover:bg-emerald-700 text-white border-none font-semibold"
+                                        className="flex-1 text-xs h-9.5 bg-emerald-600 hover:bg-emerald-700 text-white border-none font-bold rounded-xl shadow-[0_4px_12px_rgba(16,185,129,0.15)] transition-all"
                                         onClick={() => onFinalizeOffer(msg.parsed.quotation_id, latest.id)}
                                       >
                                         Accept & Finalize
@@ -874,7 +878,7 @@ export default function ChatHub({
                                 <Button
                                   size="sm"
                                   variant="outline"
-                                  className="flex-1 text-xs h-10 font-semibold"
+                                  className="flex-1 text-xs h-9.5 font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-all shadow-none"
                                   onClick={() => setShowCounterBox((prev) => ({ ...prev, [msg.parsed.quotation_id]: !prev[msg.parsed.quotation_id] }))}
                                 >
                                   Counter Back / Update Offer
@@ -882,7 +886,7 @@ export default function ChatHub({
                               </div>
                               <Button
                                 size="sm"
-                                className="flex-1 text-xs h-10 bg-indigo-600 hover:bg-indigo-700 text-white border-none font-semibold w-full"
+                                className="w-full bg-linear-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white font-bold text-xs h-9.5 rounded-xl shadow-[0_4px_12px_rgba(99,102,241,0.2)] transition-all"
                                 onClick={() => setShowAddrBox((prev) => ({ ...prev, [msg.parsed.quotation_id]: !prev[msg.parsed.quotation_id] }))}
                               >
                                 Confirm & Convert Order
