@@ -630,8 +630,8 @@ export default function Home() {
   }, [filteredProducts, productPage, productPageCount]);
 
   useEffect(() => {
-    const storedToken = localStorage.getItem("chatcrm_token");
-    const storedRole = localStorage.getItem("chatcrm_role") as Role | null;
+    const storedToken = localStorage.getItem("chatcrm_token") || (typeof window !== "undefined" ? sessionStorage.getItem("chatcrm_token") : null);
+    const storedRole = (localStorage.getItem("chatcrm_role") || (typeof window !== "undefined" ? sessionStorage.getItem("chatcrm_role") : null)) as Role | null;
     if (storedToken && storedRole) {
       setToken(storedToken);
       setRole(storedRole);
@@ -1045,6 +1045,11 @@ export default function Home() {
     localStorage.removeItem("chatcrm_token");
     localStorage.removeItem("chatcrm_refresh_token");
     localStorage.removeItem("chatcrm_role");
+    if (typeof window !== "undefined") {
+      sessionStorage.removeItem("chatcrm_token");
+      sessionStorage.removeItem("chatcrm_refresh_token");
+      sessionStorage.removeItem("chatcrm_role");
+    }
   };
 
   const handleLoginSuccess = (
@@ -1062,8 +1067,10 @@ export default function Home() {
         localStorage.setItem("chatcrm_refresh_token", refreshToken);
       }
     } else {
+      sessionStorage.setItem("chatcrm_token", loginToken);
+      sessionStorage.setItem("chatcrm_role", userRole);
       if (refreshToken) {
-        localStorage.setItem("chatcrm_refresh_token", refreshToken);
+        sessionStorage.setItem("chatcrm_refresh_token", refreshToken);
       }
     }
     notifySuccess("Login successful");

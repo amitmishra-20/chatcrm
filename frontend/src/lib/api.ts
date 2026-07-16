@@ -42,7 +42,7 @@ export async function apiRequest<T>(
   // Fallback to active localStorage token if no token parameter is passed
   let currentToken = token;
   if (typeof window !== "undefined" && !currentToken) {
-    currentToken = localStorage.getItem("chatcrm_token") || undefined;
+    currentToken = localStorage.getItem("chatcrm_token") || sessionStorage.getItem("chatcrm_token") || undefined;
   }
 
   const makeRequest = (authToken?: string) => {
@@ -63,7 +63,7 @@ export async function apiRequest<T>(
   // If unauthorized, attempt to silently refresh access token (except when trying to login/refresh)
   if (response.status === 401 && path !== "/auth/login" && path !== "/auth/refresh") {
     if (typeof window !== "undefined") {
-      const savedRefreshToken = localStorage.getItem("chatcrm_refresh_token");
+      const savedRefreshToken = localStorage.getItem("chatcrm_refresh_token") || sessionStorage.getItem("chatcrm_refresh_token");
       if (savedRefreshToken) {
         if (!isRefreshing) {
           isRefreshing = true;
@@ -78,8 +78,13 @@ export async function apiRequest<T>(
 
             if (refreshResponse.ok) {
               const data = await refreshResponse.json();
-              localStorage.setItem("chatcrm_token", data.access_token);
-              localStorage.setItem("chatcrm_refresh_token", data.refresh_token);
+              if (localStorage.getItem("chatcrm_token")) {
+                localStorage.setItem("chatcrm_token", data.access_token);
+                localStorage.setItem("chatcrm_refresh_token", data.refresh_token);
+              } else {
+                sessionStorage.setItem("chatcrm_token", data.access_token);
+                sessionStorage.setItem("chatcrm_refresh_token", data.refresh_token);
+              }
               
               // Broadcast token updates to page.tsx listeners
               window.dispatchEvent(new CustomEvent("token-refreshed", { detail: data.access_token }));
@@ -90,6 +95,8 @@ export async function apiRequest<T>(
               isRefreshing = false;
               localStorage.removeItem("chatcrm_token");
               localStorage.removeItem("chatcrm_refresh_token");
+              sessionStorage.removeItem("chatcrm_token");
+              sessionStorage.removeItem("chatcrm_refresh_token");
               window.dispatchEvent(new Event("session-expired"));
               throw new Error("Session expired");
             }
@@ -97,6 +104,8 @@ export async function apiRequest<T>(
             isRefreshing = false;
             localStorage.removeItem("chatcrm_token");
             localStorage.removeItem("chatcrm_refresh_token");
+            sessionStorage.removeItem("chatcrm_token");
+            sessionStorage.removeItem("chatcrm_refresh_token");
             window.dispatchEvent(new Event("session-expired"));
             throw err;
           }
