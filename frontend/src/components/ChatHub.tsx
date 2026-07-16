@@ -19,6 +19,7 @@ import {
   Download,
   Loader2,
   ChevronRight,
+  ChevronLeft,
   ShoppingBag,
   TrendingUp,
   Camera,
@@ -54,6 +55,8 @@ type ChatHubProps = {
   quotationDownloadUrl?: (qId: number) => string;
   invoiceDownloadUrl?: (invoiceNumber: string) => string;
   onRedirectToRecord?: (type: "quotation" | "order" | "invoice") => void;
+  onBackToList?: () => void;
+  onToggleRecords?: () => void;
 };
 
 export default function ChatHub({
@@ -80,6 +83,8 @@ export default function ChatHub({
   quotationDownloadUrl,
   invoiceDownloadUrl,
   onRedirectToRecord,
+  onBackToList,
+  onToggleRecords,
 }: ChatHubProps) {
   // Chat States
   const [messages, setMessages] = useState<any[]>([]);
@@ -488,7 +493,17 @@ export default function ChatHub({
 
       {/* 1. Chat Header */}
       <div className="bg-slate-50 border-b border-slate-100 p-4 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
+          {onBackToList && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="lg:hidden h-8 w-8 text-slate-600 p-0"
+              onClick={onBackToList}
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </Button>
+          )}
           <div className="relative">
             <div className="h-10 w-10 rounded-full bg-indigo-100 text-primary flex items-center justify-center font-bold text-sm">
               {role === "business" ? "C" : "B"}
@@ -524,6 +539,16 @@ export default function ChatHub({
         </div>
 
         <div className="flex items-center gap-1.5">
+          {onToggleRecords && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onToggleRecords}
+              className="lg:hidden text-[10px] h-8 font-semibold px-2.5 border-slate-200"
+            >
+              Records
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="icon"

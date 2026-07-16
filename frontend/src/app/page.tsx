@@ -29,6 +29,8 @@ import {
   UserCircle,
   Users,
   X,
+  Menu,
+  ChevronLeft,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -417,6 +419,8 @@ export default function Home() {
   const [quoteCreationMode, setQuoteCreationMode] = useState<"registered" | "external">("registered");
   const [quoteExtName, setQuoteExtName] = useState("");
   const [quoteExtMobile, setQuoteExtMobile] = useState("");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showMobileRecords, setShowMobileRecords] = useState(false);
   const [deliveryAddressByQuotation, setDeliveryAddressByQuotation] = useState<
     Record<number, string>
   >({});
@@ -1833,11 +1837,129 @@ export default function Home() {
   };
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-full flex-col gap-4 px-4 py-3 md:px-8 md:py-5">
+    <main className="mx-auto flex min-h-screen w-full max-w-full flex-col gap-3.5 px-3 py-3 md:px-8 md:py-5 overflow-x-hidden">
+      {/* Mobile Top Header Bar */}
+      <header className="lg:hidden flex items-center justify-between bg-white border border-[#E7E8EE] rounded-2xl p-3 shadow-xs">
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 text-slate-800"
+            onClick={() => setMobileMenuOpen(true)}
+          >
+            <Menu className="h-5 w-5" />
+          </Button>
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-linear-to-br from-[#6456F1] to-[#4A8DFF] text-white">
+            <MessageSquare className="h-4.5 w-4.5" />
+          </div>
+          <span className="font-bold text-sm text-[#191B2C]">ChatCRM</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="icon"
+            className="relative h-9 w-9 bg-white"
+            onClick={() => setActiveTab("notifications")}
+          >
+            <Bell className="h-4 w-4" />
+            {unreadNotificationCount > 0 && (
+              <span className="absolute -right-1 -top-1 inline-flex min-h-4.5 min-w-4.5 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white">
+                {unreadNotificationCount}
+              </span>
+            )}
+          </Button>
+          <Button variant="outline" size="sm" className="h-9 text-xs font-semibold" onClick={signOut}>
+            Sign Out
+          </Button>
+        </div>
+      </header>
+
+      {/* Mobile Sidebar Overlay Drawer */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden bg-slate-900/60 backdrop-blur-xs">
+          <div className="relative w-64 max-w-[80vw] h-full bg-white p-4 flex flex-col justify-between shadow-2xl animate-in slide-in-from-left duration-200">
+            <div>
+              <div className="flex items-center justify-between mb-5 pb-2 border-b">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-linear-to-br from-[#6456F1] to-[#4A8DFF] text-white">
+                    <MessageSquare className="h-4.5 w-4.5" />
+                  </div>
+                  <span className="font-bold text-[#191B2C]">ChatCRM</span>
+                </div>
+                <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => setMobileMenuOpen(false)}>
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+              
+              {/* User badge */}
+              <div className="mb-5 bg-[#F6F7FD] p-2.5 rounded-xl border border-slate-100 flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary font-bold text-xs uppercase">
+                  {currentUser?.first_name?.charAt(0)}{currentUser?.last_name?.charAt(0)}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-slate-800 truncate">
+                    {currentUser?.first_name} {currentUser?.last_name}
+                  </p>
+                  <p className="text-[10px] text-muted-foreground truncate">
+                    {currentUser?.email}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                {navConfig.map((group) => {
+                  const visible = group.items.filter((item) => tabs.includes(item));
+                  if (!visible.length) return null;
+                  return (
+                    <div key={group.section}>
+                      <p className="mb-1.5 px-2 text-[10px] font-medium uppercase tracking-[0.08em] text-[#8F94A9]">
+                        {group.section}
+                      </p>
+                      <div className="space-y-0.5">
+                        {visible.map((tab) => (
+                          <button
+                            key={tab}
+                            className={cn(
+                              "flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium capitalize transition-colors",
+                              activeTab === tab
+                                ? "bg-linear-to-r from-[#5A52F4] to-[#6D7BFF] text-white shadow-xs"
+                                : "text-[#2F344D] hover:bg-[#F3F5FF]",
+                            )}
+                            onClick={() => {
+                              setActiveTab(tab);
+                              setMobileMenuOpen(false);
+                            }}
+                          >
+                            <span className="flex items-center gap-2">
+                              {tabIcon[tab]}
+                              {tab}
+                            </span>
+                            {tab === "notifications" &&
+                              notifications.some((n) => !n.is_read) && (
+                                <UiBadge
+                                  variant="secondary"
+                                  className="bg-white/30 text-current"
+                                >
+                                  {notifications.filter((n) => !n.is_read).length}
+                                </UiBadge>
+                              )}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+          {/* Click outside backdrop to close */}
+          <div className="flex-1" onClick={() => setMobileMenuOpen(false)} />
+        </div>
+      )}
+
       <section className="grid min-h-[calc(100vh-2rem)] grid-cols-1 gap-4 lg:grid-cols-[250px_1fr]">
-        
         {/* Navigation Sidebar */}
-        <aside className="rounded-2xl border border-[#E7E8EE] bg-white p-4 shadow-[0_20px_40px_rgba(23,28,38,0.06)]">
+        <aside className="hidden lg:block rounded-2xl border border-[#E7E8EE] bg-white p-4 shadow-[0_20px_40px_rgba(23,28,38,0.06)]">
           <div className="mb-4 flex items-center gap-2">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-linear-to-br from-[#6456F1] to-[#4A8DFF] text-white">
               <MessageSquare className="h-5 w-5" />
@@ -1907,7 +2029,7 @@ export default function Home() {
         </aside>
 
         {/* Action Panel Content Section */}
-        <section className="rounded-2xl border border-[#E7E8EE] bg-[#F8F9FD] p-4 shadow-[0_20px_44px_rgba(23,28,38,0.07)] md:p-6">
+        <section className="rounded-2xl border border-[#E7E8EE] bg-[#F8F9FD] p-4 shadow-[0_20px_44px_rgba(23,28,38,0.07)] md:p-6 min-w-0 overflow-hidden">
           <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-sm font-medium text-[#646C89]">
@@ -1918,7 +2040,7 @@ export default function Home() {
               </h1>
             </div>
             
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="hidden sm:flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
                 className="relative h-10 bg-white"
@@ -1998,7 +2120,7 @@ export default function Home() {
             <div className="flex flex-col lg:flex-row gap-4 h-[calc(100vh-14rem)] min-h-[600px] w-full">
               
               {/* Left sidebar: active conversations selector */}
-              <Card className="w-full lg:w-72 border-[#E8EAF5] bg-white flex flex-col h-full shadow-sm">
+              <Card className={cn("w-full lg:w-72 border-[#E8EAF5] bg-white flex flex-col h-full shadow-sm shrink-0", selectedConversation ? "hidden lg:flex" : "flex")}>
                 <CardHeader className="pb-3 space-y-2">
                   <div className="flex items-center justify-between">
                     <CardTitle className="text-md">Conversations</CardTitle>
@@ -2049,7 +2171,10 @@ export default function Home() {
                   {visibleConversations.map((c) => (
                     <button
                       key={c.conversation_id}
-                      onClick={() => setSelectedConversation(c.conversation_id)}
+                      onClick={() => {
+                        setSelectedConversation(c.conversation_id);
+                        setShowMobileRecords(false);
+                      }}
                       className={cn(
                         "flex w-full flex-col p-3 rounded-xl border text-left transition-all",
                         selectedConversation === c.conversation_id
@@ -2073,8 +2198,8 @@ export default function Home() {
 
               {/* Middle & Right: Chat Area + Chat Drawer records side-by-side */}
               {selectedConversation ? (
-                <div className="flex-1 flex flex-col lg:flex-row h-full overflow-hidden border border-slate-100 rounded-2xl shadow-sm">
-                  <div className="flex-1 min-w-0">
+                <div className={cn("flex-1 flex flex-col lg:flex-row h-full overflow-hidden border border-slate-100 rounded-2xl shadow-sm bg-white", selectedConversation ? "flex" : "hidden lg:flex")}>
+                  <div className="flex-1 min-w-0 h-full">
                     <ChatHub
                       token={token}
                       currentUser={currentUser}
@@ -2099,42 +2224,63 @@ export default function Home() {
                       quotationDownloadUrl={quotationDownloadUrl}
                       invoiceDownloadUrl={invoiceDownloadUrl}
                       onRedirectToRecord={handleRedirectToRecord}
+                      onBackToList={() => {
+                        setSelectedConversation(null);
+                        setShowMobileRecords(false);
+                      }}
+                      onToggleRecords={() => setShowMobileRecords(!showMobileRecords)}
                     />
                   </div>
-                  {/* Chat Records sidebar panel */}
-                  <ChatDrawer
-                    peerUser={{ id: selectedConversationMeta?.peer_id }}
-                    role={role}
-                    quotations={quotations}
-                    orders={orders}
-                    invoices={invoices}
-                    products={products}
-                    chatQuoteValidity={chatQuoteValidity}
-                    setChatQuoteValidity={setChatQuoteValidity}
-                    chatQuoteDiscount={chatQuoteDiscount}
-                    setChatQuoteDiscount={setChatQuoteDiscount}
-                    chatQuoteShipping={chatQuoteShipping}
-                    setChatQuoteShipping={setChatQuoteShipping}
-                    chatQuoteLines={chatQuoteLines}
-                    setChatQuoteLines={setChatQuoteLines}
-                    onSendProductCard={handleSendProductCard}
-                    onSendChatQuotation={saveChatQuotation}
-                    onRequestQuotation={requestQuotationForProduct}
-                    onViewQuotation={(q) => {
-                      setSelectedConversation(null); // Deselect chat to view details
-                      setActiveTab("quotations");
-                    }}
-                    onViewOrder={(o) => {
-                      setSelectedConversation(null);
-                      setActiveTab("orders");
-                    }}
-                    onViewInvoice={(i) => {
-                      setSelectedConversation(null);
-                      setActiveTab("invoices");
-                    }}
-                    formatCurrency={formatCurrency}
-                    statusTone={statusTone}
-                  />
+                  
+                  {/* Responsive Chat Records sidebar panel wrapper */}
+                  <div className={cn("lg:w-80 lg:border-l lg:border-slate-100 bg-white flex flex-col h-full shrink-0", showMobileRecords ? "fixed inset-y-0 right-0 z-50 w-72 shadow-2xl border-l animate-in slide-in-from-right duration-200" : "hidden lg:flex")}>
+                    <div className="flex items-center justify-between p-3.5 border-b lg:hidden bg-slate-50 shrink-0">
+                      <span className="text-xs font-bold text-slate-800">Record Vault Drawer</span>
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-500" onClick={() => setShowMobileRecords(false)}>
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                    <div className="flex-1 overflow-y-auto">
+                      <ChatDrawer
+                        peerUser={{ id: selectedConversationMeta?.peer_id }}
+                        role={role}
+                        quotations={quotations}
+                        orders={orders}
+                        invoices={invoices}
+                        products={products}
+                        chatQuoteValidity={chatQuoteValidity}
+                        setChatQuoteValidity={setChatQuoteValidity}
+                        chatQuoteDiscount={chatQuoteDiscount}
+                        setChatQuoteDiscount={setChatQuoteDiscount}
+                        chatQuoteShipping={chatQuoteShipping}
+                        setChatQuoteShipping={setChatQuoteShipping}
+                        chatQuoteLines={chatQuoteLines}
+                        setChatQuoteLines={setChatQuoteLines}
+                        onSendProductCard={handleSendProductCard}
+                        onSendChatQuotation={saveChatQuotation}
+                        onRequestQuotation={requestQuotationForProduct}
+                        onViewQuotation={(q) => {
+                          setSelectedConversation(null); // Deselect chat to view details
+                          setActiveTab("quotations");
+                        }}
+                        onViewOrder={(o) => {
+                          setSelectedConversation(null);
+                          setActiveTab("orders");
+                        }}
+                        onViewInvoice={(i) => {
+                          setSelectedConversation(null);
+                          setActiveTab("invoices");
+                        }}
+                        formatCurrency={formatCurrency}
+                        statusTone={statusTone}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Backdrop for records drawer on mobile */}
+                  {showMobileRecords && (
+                    <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-40 lg:hidden" onClick={() => setShowMobileRecords(false)} />
+                  )}
                 </div>
               ) : (
                 <div className="flex-1 border border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center p-6 text-center bg-white/50">
@@ -2143,7 +2289,6 @@ export default function Home() {
                   <p className="text-xs text-muted-foreground max-w-xs mt-1">Select from recent chats on the left or add a username to start negotiating.</p>
                 </div>
               )}
-
             </div>
           )}
 

@@ -132,7 +132,7 @@ export default function QuotationsTab({
           <CardContent>
             <form onSubmit={saveQuotation} className="space-y-3">
               {/* Creation Mode Options */}
-              <div className="flex gap-4 pb-2 border-b">
+              <div className="flex flex-col sm:flex-row gap-2.5 pb-2 border-b">
                 <label className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer text-[#4C5678]">
                   <input
                     type="radio"
@@ -214,21 +214,27 @@ export default function QuotationsTab({
                 </div>
               )}
 
-              <div className="grid grid-cols-3 gap-2">
-                <label className="text-xs font-semibold">Discount (INR)</label>
-                <label className="text-xs font-semibold">Shipping (INR)</label>
-                <label className="text-xs font-semibold">Validity Date</label>
-                <Input type="number" value={quoteDiscount} onChange={(e) => setQuoteDiscount(Number(e.target.value))} />
-                <Input type="number" value={quoteShipping} onChange={(e) => setQuoteShipping(Number(e.target.value))} />
-                <Input type="date" value={quoteValidity} onChange={(e) => setQuoteValidity(e.target.value)} />
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs font-semibold text-slate-600">Discount (INR)</label>
+                  <Input type="number" value={quoteDiscount} onChange={(e) => setQuoteDiscount(Number(e.target.value))} />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs font-semibold text-slate-600">Shipping (INR)</label>
+                  <Input type="number" value={quoteShipping} onChange={(e) => setQuoteShipping(Number(e.target.value))} />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className="text-xs font-semibold text-slate-600">Validity Date</label>
+                  <Input type="date" value={quoteValidity} onChange={(e) => setQuoteValidity(e.target.value)} />
+                </div>
               </div>
 
               <div className="space-y-2">
                 <p className="text-xs font-bold">Lines</p>
                 {quoteLines.map((line, idx) => (
-                  <div key={idx} className="flex gap-2 items-center">
+                  <div key={idx} className="flex flex-col sm:flex-row gap-2 border-b sm:border-b-0 pb-3 sm:pb-0">
                     <select
-                      className="soft-input flex-1"
+                      className="soft-input flex-1 w-full text-xs"
                       value={line.productId}
                       onChange={(e) => updateLine(idx, { productId: e.target.value }, setQuoteLines)}
                     >
@@ -239,15 +245,17 @@ export default function QuotationsTab({
                         </option>
                       ))}
                     </select>
-                    <Input
-                      type="number"
-                      className="w-20"
-                      value={line.quantity}
-                      onChange={(e) => updateLine(idx, { quantity: Number(e.target.value) }, setQuoteLines)}
-                    />
-                    <Button type="button" variant="destructive" size="icon" onClick={() => removeLine(idx, setQuoteLines)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    <div className="flex gap-2 items-center justify-end shrink-0">
+                      <Input
+                        type="number"
+                        className="w-20"
+                        value={line.quantity}
+                        onChange={(e) => updateLine(idx, { quantity: Number(e.target.value) }, setQuoteLines)}
+                      />
+                      <Button type="button" variant="destructive" size="icon" className="h-9 w-9 shrink-0" onClick={() => removeLine(idx, setQuoteLines)}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
                 ))}
                 <div className="flex gap-2">
