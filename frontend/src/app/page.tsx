@@ -2176,7 +2176,7 @@ export default function Home() {
         <section className={cn(
           "min-w-0 flex-1 overflow-hidden transition-all duration-300 ease-in-out",
           activeTab === "chat" && selectedConversation
-            ? "h-full w-full p-0 border-none rounded-none bg-white shadow-none md:rounded-2xl md:border md:border-[#E7E8EE] md:bg-[#F8F9FD] md:p-6 md:shadow-[0_20px_44px_rgba(23,28,38,0.07)]"
+            ? "flex-1 h-full w-full p-0 border-none rounded-none bg-white shadow-none"
             : "rounded-2xl border border-[#E7E8EE] bg-[#F8F9FD] p-4 shadow-[0_20px_44px_rgba(23,28,38,0.07)] md:p-6"
         )}>
           <header className={cn(
@@ -2388,7 +2388,7 @@ export default function Home() {
 
               {/* Middle & Right: Chat Area + Chat Drawer records side-by-side */}
               {selectedConversation ? (
-                <div className={cn("flex-1 flex flex-col h-full overflow-hidden bg-white md:border md:border-slate-100 md:rounded-2xl md:shadow-sm")}>
+                <div className={cn("flex-1 flex flex-col h-full overflow-hidden bg-white")}>
                   <div className="flex-1 min-w-0 h-full">
                     <ChatHub
                       token={token}
