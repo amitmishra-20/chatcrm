@@ -2229,8 +2229,8 @@ export default function Home() {
             <div className={cn(
               "flex flex-col lg:flex-row w-full",
               selectedConversation
-                ? "flex-1 min-h-0 lg:h-[calc(100vh-14rem)] lg:min-h-[600px] gap-0 lg:gap-4"
-                : "h-[calc(100vh-14rem)] min-h-[600px] gap-4"
+                ? "flex-1 min-h-0 lg:h-[calc(100vh-5.5rem)] lg:min-h-[650px] gap-0 lg:gap-4"
+                : "h-[calc(100vh-5.5rem)] min-h-[650px] gap-4"
             )}>
               
               {/* Left sidebar: active conversations selector */}
