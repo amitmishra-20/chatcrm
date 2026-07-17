@@ -89,9 +89,35 @@ def render_invoice_pdf(
     
     c.setFont("Helvetica", 9)
     c.setFillColorRGB(0.2, 0.2, 0.2)
-    c.drawString(text_x, 770, f"Email: {business.email or '-'}")
-    c.drawString(text_x, 758, f"Contact: {business.mobile_number or '-'}")
-    c.drawString(text_x, 746, f"GSTIN: {business.gst_number or '-'}")
+    
+    curr_y = 772
+    # 1. Owner Name
+    if business.owner_name:
+        c.drawString(text_x, curr_y, f"Representative: {business.owner_name}")
+        curr_y -= 12
+
+    # 2. Address
+    biz_addr = business.business_address or business.address
+    if biz_addr:
+        curr_y = draw_wrapped_string(c, f"Address: {biz_addr}", text_x, curr_y, 230, line_height=11)
+        
+    # 3. Email & Contact Details
+    contact_parts = []
+    if business.email:
+        contact_parts.append(f"Email: {business.email}")
+    if business.mobile_number:
+        contact_parts.append(f"Phone: {business.mobile_number}")
+    if business.whatsapp_number:
+        contact_parts.append(f"WA: {business.whatsapp_number}")
+        
+    if contact_parts:
+        contact_str = " | ".join(contact_parts)
+        curr_y = draw_wrapped_string(c, contact_str, text_x, curr_y, 230, line_height=11)
+
+    # 4. GSTIN
+    if business.gst_number:
+        c.drawString(text_x, curr_y, f"GSTIN: {business.gst_number}")
+        curr_y -= 12
     
     # Right Column: Document Details
     c.setFont("Helvetica-Bold", 20)
@@ -120,7 +146,7 @@ def render_invoice_pdf(
     c.drawString(40, y - 14, f"Customer: {customer.first_name} {customer.last_name}")
     c.drawString(40, y - 26, f"Email: {customer.email}")
     c.drawString(40, y - 38, f"Contact: {customer.mobile_number or '-'}")
-    billing_y = draw_wrapped_string(c, f"Address: {customer.default_address or '-'}", 40, y - 50, 240, line_height=12)
+    billing_y = draw_wrapped_string(c, f"Address: {customer.default_address or customer.address or '-'}", 40, y - 50, 240, line_height=12)
     
     # Right: Delivery details
     c.setFont("Helvetica-Bold", 10)
@@ -131,15 +157,19 @@ def render_invoice_pdf(
     
     y = min(billing_y, delivery_y) - 20
 
-    # Table Header
-    c.setFont("Helvetica-Bold", 10)
+    # Table Header Background
+    c.setFillColorRGB(0.95, 0.96, 0.98)
+    c.rect(40, y - 4, 515, 16, fill=True, stroke=False)
     c.setFillColorRGB(0.1, 0.1, 0.1)
-    c.drawString(40, y, "Item Description")
+
+    # Table Header Text
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(45, y, "Item Description")
     c.drawString(260, y, "Qty")
     c.drawString(310, y, "Unit Price (INR)")
     c.drawString(400, y, "GST %")
-    c.drawRightString(555, y, "Total (INR)")
-    y -= 6
+    c.drawRightString(550, y, "Total (INR)")
+    y -= 4
     c.line(40, y, 555, y)
     y -= 16
 
@@ -152,13 +182,13 @@ def render_invoice_pdf(
         total_tax += tax
         subtotal_amount += item["subtotal"]
 
-        c.drawString(40, y, f"{item['product_name']} ({item.get('sku') or '-'})")
+        c.drawString(45, y, f"{item['product_name']} ({item.get('sku') or '-'})")
         c.drawString(260, y, str(item["quantity"]))
         c.drawString(310, y, f"{item['unit_price']:.2f}")
         c.drawString(400, y, f"{item['tax_percentage']:.2f}%")
-        c.drawRightString(555, y, f"{item['subtotal']:.2f}")
+        c.drawRightString(550, y, f"{item['subtotal']:.2f}")
         y -= 16
-        if y < 80:
+        if y < 140:
             c.showPage()
             y = 800
 
@@ -200,11 +230,20 @@ def render_invoice_pdf(
     c.setFont("Helvetica", 7)
     c.drawString(40, y - 10, "Scan to Pay / Verify")
     
+    # Draw Bank Details if present (left side, next to QR code)
+    if business.bank_details:
+        c.setFont("Helvetica-Bold", 8)
+        c.drawString(105, y + 42, "BANK DETAILS / PAYMENT:")
+        c.setFont("Helvetica", 7)
+        c.setFillColorRGB(0.3, 0.3, 0.3)
+        draw_wrapped_string(c, business.bank_details, 105, y + 32, 210, line_height=9)
+        c.setFillColorRGB(0.1, 0.1, 0.1)
+        
     # Draw Digital Signature area
     c.setFont("Helvetica-Bold", 8)
-    c.drawString(110, y + 25, "DIGITALLY SIGNED SECURE DOCUMENT")
+    c.drawString(330, y + 25, "DIGITALLY SIGNED SECURE DOCUMENT")
     c.setFont("Helvetica-Oblique", 8)
-    c.drawString(110, y + 12, "Verified by ChatCRM Secure Signing Network")
+    c.drawString(330, y + 12, "Verified by ChatCRM Secure Signing Network")
 
     # Add Invoice Footer from profile
     if business.invoice_footer:
@@ -260,9 +299,35 @@ def render_quotation_pdf(
     
     c.setFont("Helvetica", 9)
     c.setFillColorRGB(0.2, 0.2, 0.2)
-    c.drawString(text_x, 770, f"Email: {business.email or '-'}")
-    c.drawString(text_x, 758, f"Contact: {business.mobile_number or '-'}")
-    c.drawString(text_x, 746, f"GSTIN: {business.gst_number or '-'}")
+    
+    curr_y = 772
+    # 1. Owner Name
+    if business.owner_name:
+        c.drawString(text_x, curr_y, f"Representative: {business.owner_name}")
+        curr_y -= 12
+
+    # 2. Address
+    biz_addr = business.business_address or business.address
+    if biz_addr:
+        curr_y = draw_wrapped_string(c, f"Address: {biz_addr}", text_x, curr_y, 230, line_height=11)
+        
+    # 3. Email & Contact Details
+    contact_parts = []
+    if business.email:
+        contact_parts.append(f"Email: {business.email}")
+    if business.mobile_number:
+        contact_parts.append(f"Phone: {business.mobile_number}")
+    if business.whatsapp_number:
+        contact_parts.append(f"WA: {business.whatsapp_number}")
+        
+    if contact_parts:
+        contact_str = " | ".join(contact_parts)
+        curr_y = draw_wrapped_string(c, contact_str, text_x, curr_y, 230, line_height=11)
+
+    # 4. GSTIN
+    if business.gst_number:
+        c.drawString(text_x, curr_y, f"GSTIN: {business.gst_number}")
+        curr_y -= 12
     
     # Right Column: Document Details
     c.setFont("Helvetica-Bold", 20)
@@ -289,17 +354,23 @@ def render_quotation_pdf(
     c.drawString(40, y - 14, f"Customer: {customer.first_name} {customer.last_name}")
     c.drawString(40, y - 26, f"Email: {customer.email}")
     c.drawString(40, y - 38, f"Contact: {customer.mobile_number or '-'}")
-    y = draw_wrapped_string(c, f"Address: {customer.default_address or '-'}", 40, y - 50, 500, line_height=12) - 20
+    billing_y = draw_wrapped_string(c, f"Address: {customer.default_address or customer.address or '-'}", 40, y - 50, 500, line_height=12)
+    
+    y = billing_y - 20
 
-    # Table Header
-    c.setFont("Helvetica-Bold", 10)
+    # Table Header Background
+    c.setFillColorRGB(0.95, 0.96, 0.98)
+    c.rect(40, y - 4, 515, 16, fill=True, stroke=False)
     c.setFillColorRGB(0.1, 0.1, 0.1)
-    c.drawString(40, y, "Item Description")
+
+    # Table Header Text
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(45, y, "Item Description")
     c.drawString(260, y, "Qty")
     c.drawString(310, y, "Unit Price (INR)")
     c.drawString(400, y, "GST %")
-    c.drawRightString(555, y, "Total (INR)")
-    y -= 6
+    c.drawRightString(550, y, "Total (INR)")
+    y -= 4
     c.line(40, y, 555, y)
     y -= 16
 
@@ -312,13 +383,13 @@ def render_quotation_pdf(
         total_tax += tax
         subtotal_amount += item["subtotal"]
 
-        c.drawString(40, y, f"{item['product_name']} ({item.get('sku') or '-'})")
+        c.drawString(45, y, f"{item['product_name']} ({item.get('sku') or '-'})")
         c.drawString(260, y, str(item["quantity"]))
         c.drawString(310, y, f"{item['unit_price']:.2f}")
         c.drawString(400, y, f"{item['tax_percentage']:.2f}%")
-        c.drawRightString(555, y, f"{item['subtotal']:.2f}")
+        c.drawRightString(550, y, f"{item['subtotal']:.2f}")
         y -= 16
-        if y < 80:
+        if y < 140:
             c.showPage()
             y = 800
 
@@ -353,11 +424,20 @@ def render_quotation_pdf(
     c.setFont("Helvetica", 7)
     c.drawString(40, y - 10, "Scan to Verify")
     
+    # Draw Bank Details if present (left side, next to QR code)
+    if business.bank_details:
+        c.setFont("Helvetica-Bold", 8)
+        c.drawString(105, y + 42, "BANK DETAILS / PAYMENT:")
+        c.setFont("Helvetica", 7)
+        c.setFillColorRGB(0.3, 0.3, 0.3)
+        draw_wrapped_string(c, business.bank_details, 105, y + 32, 210, line_height=9)
+        c.setFillColorRGB(0.1, 0.1, 0.1)
+        
     # Draw Digital Signature area
     c.setFont("Helvetica-Bold", 8)
-    c.drawString(110, y + 25, "DIGITALLY SIGNED SECURE DOCUMENT")
+    c.drawString(330, y + 25, "DIGITALLY SIGNED SECURE DOCUMENT")
     c.setFont("Helvetica-Oblique", 8)
-    c.drawString(110, y + 12, "Verified by ChatCRM Secure Signing Network")
+    c.drawString(330, y + 12, "Verified by ChatCRM Secure Signing Network")
 
     # Add Invoice Footer from profile
     if business.invoice_footer:

@@ -256,13 +256,17 @@ chmod +x deployment/redeploy.sh
 sudo ./deployment/redeploy.sh
 
 
-### Step 2: On your VPS Server (Pull and Make Live)
-Log into your VPS via SSH, go to the project directory, and run the redeployment script:
-```bash
-# 1. Navigate to the project directory
-cd /var/www/chatcrm
+# 1. Run git pull to get the newly added redeploy.sh file
+git pull origin main
 
-# 2. Make the script executable (first time only)
+# 2. Make the script executable
+chmod +x deployment/redeploy.sh
+
+# 3. Run the redeployment script
+sudo ./deployment/redeploy.sh
+
+
+### Step 2: On your VPS Server (Pull a
 chmod +x deployment/redeploy.sh
 
 # 3. Run the update script with sudo
