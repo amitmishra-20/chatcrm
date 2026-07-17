@@ -235,10 +235,35 @@ def download_invoice(invoice_number: str, request: Request, token: str | None = 
     if user.role != UserRole.ADMIN.value and user.id not in [order.customer_id, order.business_id]:
         raise HTTPException(status_code=403, detail="Access denied")
 
-    if not invoice.pdf_path:
-        raise HTTPException(status_code=404, detail="PDF not found")
+    # Regenerate the PDF on download to ensure updates (logo, company name, address, layout) are applied.
+    quotation = db.query(Quotation).filter(Quotation.id == order.quotation_id).first()
+    items = db.query(QuotationItem).filter(QuotationItem.quotation_id == quotation.id).all()
+    products = {
+        product.id: product
+        for product in db.query(Product).filter(Product.id.in_([item.product_id for item in items])).all()
+    }
+    customer = db.query(User).filter(User.id == order.customer_id).first()
+    business = db.query(User).filter(User.id == order.business_id).first()
 
-    return FileResponse(path=invoice.pdf_path, media_type="application/pdf", filename=f"{invoice.invoice_number}.pdf")
+    enriched_items = []
+    for item in items:
+        product = products.get(item.product_id)
+        enriched_items.append(
+            {
+                "product_name": product.name if product else f"Product #{item.product_id}",
+                "sku": product.sku_code if product else "",
+                "quantity": item.quantity,
+                "unit_price": item.unit_price,
+                "tax_percentage": item.tax_percentage,
+                "subtotal": item.subtotal,
+            }
+        )
+
+    pdf_path = render_invoice_pdf(invoice, order, quotation, customer, business, enriched_items)
+    invoice.pdf_path = pdf_path
+    db.commit()
+
+    return FileResponse(path=pdf_path, media_type="application/pdf", filename=f"{invoice.invoice_number}.pdf")
 
 @router.post("/{invoice_number}/share")
 def share_invoice_to_customer(
