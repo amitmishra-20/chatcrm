@@ -73,8 +73,11 @@
   background: rgba(148, 163, 184, 0.55);
 }
 
+html,
 body {
   margin: 0;
+  max-width: 100%;
+  overflow-x: hidden;
   min-height: 100vh;
   color: hsl(var(--foreground));
   font-family: var(--font-dm-sans), sans-serif;
