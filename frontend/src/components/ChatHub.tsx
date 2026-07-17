@@ -507,9 +507,15 @@ export default function ChatHub({
             </Button>
           )}
           <div className="relative">
-            <div className="h-10 w-10 rounded-full bg-indigo-100 text-primary flex items-center justify-center font-bold text-sm">
-              {role === "business" ? "C" : "B"}
-            </div>
+            {(() => {
+              const conv = conversations.find((c) => c.conversation_id === selectedConversation);
+              const peerName = conv ? (conv.peer_business_name || conv.peer_name || conv.peer_email || "U") : "U";
+              return (
+                <div className="h-10 w-10 rounded-full bg-gradient-to-br from-indigo-500 to-indigo-600 text-white flex items-center justify-center font-bold text-sm shadow-md shadow-indigo-500/10">
+                  {peerName.charAt(0).toUpperCase()}
+                </div>
+              );
+            })()}
             {(() => {
               const conv = conversations.find((c) => c.conversation_id === selectedConversation);
               const isPeerOnline = conv ? onlineUsers.includes(conv.peer_id) : false;
@@ -521,7 +527,7 @@ export default function ChatHub({
             })()}
           </div>
           <div>
-            <p className="font-bold text-sm text-foreground">
+            <p className="font-bold text-sm text-slate-800">
               {(() => {
                 const conv = conversations.find((c) => c.conversation_id === selectedConversation);
                 if (!conv) return "Active Chat";
@@ -532,7 +538,8 @@ export default function ChatHub({
               const conv = conversations.find((c) => c.conversation_id === selectedConversation);
               const isPeerOnline = conv ? onlineUsers.includes(conv.peer_id) : false;
               return (
-                <p className={`text-xs font-semibold ${isPeerOnline ? "text-emerald-600" : "text-slate-400"}`}>
+                <p className={`text-[10px] font-semibold flex items-center gap-1.5 mt-0.5 ${isPeerOnline ? "text-emerald-600" : "text-slate-400"}`}>
+                  <span className={cn("h-1.5 w-1.5 rounded-full inline-block", isPeerOnline ? "bg-emerald-500 animate-pulse" : "bg-slate-300")} />
                   {isPeerOnline ? "Online" : "Offline"}
                 </p>
               );
@@ -1143,7 +1150,7 @@ export default function ChatHub({
           placeholder="Type your message..."
           value={chatInput}
           onChange={handleInputChange}
-          className="flex-1 bg-slate-50 border-none focus-visible:ring-1 focus-visible:ring-primary h-9.5 md:h-10 text-sm px-3"
+          className="flex-1 bg-slate-50 border-none focus-visible:ring-1 focus-visible:ring-indigo-500/20 h-9.5 md:h-10 text-sm px-4 rounded-full"
         />
 
         <div className="relative">
@@ -1180,9 +1187,9 @@ export default function ChatHub({
           <Mic className="h-4 w-4 md:h-4.5 md:w-4.5" />
         </Button>
 
-        <Button type="submit" size="icon" className="h-8 w-8 md:h-9 md:w-9 rounded-full shrink-0">
+        <button type="submit" className="h-8.5 w-8.5 md:h-9.5 md:w-9.5 rounded-full shrink-0 bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white hover:shadow-md transition-all flex items-center justify-center cursor-pointer border-none">
           <Send className="h-3.5 w-3.5 md:h-4 md:w-4" />
-        </Button>
+        </button>
       </form>
 
       {/* 6. Forward Message Modal */}

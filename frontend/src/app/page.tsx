@@ -298,9 +298,9 @@ export default function Home() {
   const [token, setToken] = useState("");
   const [role, setRole] = useState<Role>("customer");
   const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [activeTab, setActiveTab] = useState<MainTab>("overview");
+  const [activeTab, setActiveTab] = useState<MainTab>("chat");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
-  const activeTabRef = useRef<MainTab>("overview");
+  const activeTabRef = useRef<MainTab>("chat");
   useEffect(() => {
     activeTabRef.current = activeTab;
   }, [activeTab]);
@@ -2310,81 +2310,111 @@ export default function Home() {
             )}>
               
               {/* Left sidebar: active conversations selector */}
-              <Card className={cn("w-full lg:w-72 border-[#E8EAF5] bg-white flex flex-col h-full shadow-sm shrink-0", selectedConversation ? "hidden lg:flex" : "flex")}>
-                <CardHeader className="pb-3 space-y-2">
+              {/* Left sidebar: active conversations selector */}
+              <div className={cn("w-full lg:w-80 bg-white flex flex-col h-full border-r border-slate-100 shrink-0", selectedConversation ? "hidden lg:flex" : "flex")}>
+                <div className="p-4 space-y-3.5 shrink-0 border-b border-slate-100 bg-slate-50/30">
                   <div className="flex items-center justify-between">
-                    <CardTitle className="text-md">Conversations</CardTitle>
-                    <Button variant="outline" size="icon" className="h-7 w-7" onClick={searchChatUsers}>
+                    <h2 className="text-md font-bold text-slate-800 tracking-tight">Conversations</h2>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer" onClick={searchChatUsers}>
                       <Search className="h-4 w-4" />
                     </Button>
                   </div>
-                  <Input
-                    placeholder="Search chats..."
-                    value={chatListQuery}
-                    onChange={(e) => setChatListQuery(e.target.value)}
-                    className="text-xs h-8"
-                  />
-                  <div className="flex items-center gap-1.5 text-xs">
+                  
+                  {/* Search input with inner icon */}
+                  <div className="relative w-full">
+                    <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                    <Input
+                      placeholder="Search chats..."
+                      value={chatListQuery}
+                      onChange={(e) => setChatListQuery(e.target.value)}
+                      className="text-xs h-9 pl-9 bg-white border-slate-200 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30"
+                    />
+                  </div>
+
+                  {/* Add partner username */}
+                  <div className="flex items-center gap-1.5">
                     <Input
                       placeholder="Add partner username"
                       value={chatQuery}
                       onChange={(e) => setChatQuery(e.target.value)}
-                      className="h-8"
+                      className="h-8.5 text-xs bg-white border-slate-200 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30"
                     />
-                    <Button size="sm" className="h-8" onClick={searchChatUsers}>Add</Button>
+                    <Button size="sm" className="h-8.5 px-3 rounded-xl bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white font-semibold cursor-pointer shadow-xs hover:shadow-md transition-all border-none" onClick={searchChatUsers}>Add</Button>
                   </div>
-                </CardHeader>
-                <CardContent className="flex-1 overflow-y-auto space-y-2 pb-4">
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-3 space-y-2.5 bg-slate-50/10">
                   {chatResults.map((user) => {
                     const isAlreadyContacted = conversations.some((c) => c.peer_id === user.id);
                     return (
                       <button
                         key={`search-${user.id}`}
-                        className="flex w-full items-center justify-between rounded-lg border border-[#E8EAF5] bg-[#FBFBFF] p-2 text-left text-xs"
+                        className="flex w-full items-center justify-between rounded-xl border border-slate-150 bg-[#FBFBFF] p-3 text-left text-xs hover:bg-slate-50/80 transition-all cursor-pointer"
                         onClick={() => {
                           connectUser(user);
                           setChatResults([]);
                           setChatQuery("");
                         }}
                       >
-                        <div>
-                          <p className="font-semibold">{user.full_name}</p>
-                          <p className="text-[10px] text-muted-foreground">{user.user_id}</p>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-bold text-slate-800">{user.full_name}</p>
+                          <p className="text-[10px] text-muted-foreground truncate">{user.user_id}</p>
                         </div>
                         {!isAlreadyContacted && (
-                          <UiBadge variant="success" className="text-[9px]">New</UiBadge>
+                          <UiBadge variant="success" className="text-[9px] shrink-0 font-bold">New</UiBadge>
                         )}
                       </button>
                     );
                   })}
 
-                  {visibleConversations.map((c) => (
-                    <button
-                      key={c.conversation_id}
-                      onClick={() => {
-                        setSelectedConversation(c.conversation_id);
-                        setShowMobileRecords(false);
-                      }}
-                      className={cn(
-                        "flex w-full flex-col p-3 rounded-xl border text-left transition-all",
-                        selectedConversation === c.conversation_id
-                          ? "border-primary bg-primary/5 shadow-xs font-semibold"
-                          : "border-slate-100 bg-white hover:bg-slate-50"
-                      )}
-                    >
-                      <div className="flex items-center justify-between w-full">
-                        <span className="text-xs truncate max-w-[140px] text-foreground font-bold">
-                          {c.peer_business_name || c.peer_name}
-                        </span>
-                        {selectedConversation === c.conversation_id && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                  {visibleConversations.map((c) => {
+                    const isSelected = selectedConversation === c.conversation_id;
+                    const peerName = c.peer_business_name || c.peer_name || "User";
+                    const isOnline = onlineUsers.includes(c.peer_id);
+                    
+                    return (
+                      <button
+                        key={c.conversation_id}
+                        onClick={() => {
+                          setSelectedConversation(c.conversation_id);
+                          setShowMobileRecords(false);
+                        }}
+                        className={cn(
+                          "flex w-full items-center gap-3 p-3 rounded-xl border text-left transition-all cursor-pointer relative",
+                          isSelected
+                            ? "border-indigo-100 bg-indigo-50/30 font-semibold border-l-3 border-l-indigo-600"
+                            : "border-transparent bg-transparent hover:bg-slate-50/60"
                         )}
-                      </div>
-                      <span className="text-[10px] text-muted-foreground mt-0.5">{c.peer_email}</span>
-                    </button>
-                  ))}
-                </CardContent>
-              </Card>
+                      >
+                        {/* Initial Avatar */}
+                        <div className="relative shrink-0">
+                          <div className={cn(
+                            "h-9 w-9 rounded-full flex items-center justify-center font-bold text-xs shadow-xs",
+                            isSelected
+                              ? "bg-indigo-600 text-white"
+                              : "bg-gradient-to-br from-indigo-500/10 to-blue-500/10 border border-indigo-100 text-indigo-600"
+                          )}>
+                            {peerName.charAt(0).toUpperCase()}
+                          </div>
+                          {isOnline && (
+                            <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
+                          )}
+                        </div>
+
+                        {/* Content info */}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between">
+                            <span className={cn("text-xs truncate max-w-[140px]", isSelected ? "text-indigo-900 font-bold" : "text-slate-800 font-semibold")}>
+                              {peerName}
+                            </span>
+                          </div>
+                          <p className="text-[10px] text-slate-400 truncate mt-0.5">{c.peer_email}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
               {/* Middle & Right: Chat Area + Chat Drawer records side-by-side */}
               {selectedConversation ? (
