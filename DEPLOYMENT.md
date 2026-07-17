@@ -246,6 +246,16 @@ git commit -m "Describe what changes you made"
 git push origin main
 ```
 
+# 1. Run git pull to get the newly added redeploy.sh file
+git pull origin main
+
+# 2. Make the script executable
+chmod +x deployment/redeploy.sh
+
+# 3. Run the redeployment script
+sudo ./deployment/redeploy.sh
+
+
 ### Step 2: On your VPS Server (Pull and Make Live)
 Log into your VPS via SSH, go to the project directory, and run the redeployment script:
 ```bash
