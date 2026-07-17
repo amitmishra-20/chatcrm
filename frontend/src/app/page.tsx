@@ -374,6 +374,8 @@ export default function Home() {
   const [payAmount, setPayAmount] = useState<string>("");
   const [onlineUsers, setOnlineUsers] = useState<number[]>([]);
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
+  const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const [mobileProfileDropdownOpen, setMobileProfileDropdownOpen] = useState(false);
 
   const [chatQuery, setChatQuery] = useState("");
   const [chatResults, setChatResults] = useState<ChatSearchUser[]>([]);
@@ -1845,9 +1847,19 @@ export default function Home() {
   };
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-full flex-col gap-3.5 px-3 py-3 md:px-8 md:py-5 overflow-x-hidden">
+    <main className={cn(
+      "mx-auto flex min-h-screen w-full max-w-full flex-col overflow-x-hidden",
+      activeTab === "chat" && selectedConversation
+        ? "gap-0 p-0 md:gap-3.5 md:px-8 md:py-5"
+        : "gap-3.5 px-3 py-3 md:px-8 md:py-5"
+    )}>
       {/* Mobile Top Header Bar */}
-      <header className="lg:hidden flex items-center justify-between bg-white border border-[#E7E8EE] rounded-2xl p-3 shadow-xs">
+      <header className={cn(
+        "lg:hidden flex items-center justify-between bg-white border border-[#E7E8EE] p-3 shadow-xs",
+        activeTab === "chat" && selectedConversation
+          ? "rounded-none border-x-0 border-t-0"
+          : "rounded-2xl"
+      )}>
         <div className="flex items-center gap-2">
           <Button
             variant="ghost"
@@ -1876,9 +1888,57 @@ export default function Home() {
               </span>
             )}
           </Button>
-          <Button variant="outline" size="sm" className="h-9 text-xs font-semibold" onClick={signOut}>
-            Sign Out
-          </Button>
+          <div className="relative">
+            <button
+              onClick={() => setMobileProfileDropdownOpen(!mobileProfileDropdownOpen)}
+              className="flex h-9 w-9 items-center justify-center rounded-full overflow-hidden border border-slate-200 focus:outline-none hover:ring-2 hover:ring-primary/20 transition-all cursor-pointer"
+            >
+              {currentUser?.profile_photo_url ? (
+                <img
+                  src={currentUser.profile_photo_url.startsWith("http") ? currentUser.profile_photo_url : apiUrl(currentUser.profile_photo_url)}
+                  alt="Profile"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center bg-linear-to-br from-indigo-500 to-indigo-600 text-white font-bold text-xs">
+                  {((currentUser?.first_name?.charAt(0) || "") + (currentUser?.last_name?.charAt(0) || "")).toUpperCase() || "U"}
+                </div>
+              )}
+            </button>
+
+            {mobileProfileDropdownOpen && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setMobileProfileDropdownOpen(false)} />
+                <div className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-100 bg-white p-2.5 shadow-lg z-40 animate-in fade-in slide-in-from-top-2 duration-150">
+                  <div className="mb-2 px-2 py-1 border-b border-slate-50">
+                    <p className="text-xs font-bold text-slate-800 truncate">
+                      {currentUser?.first_name} {currentUser?.last_name}
+                    </p>
+                  </div>
+                  <div className="space-y-0.5">
+                    <button
+                      onClick={() => {
+                        setActiveTab("profile");
+                        setMobileProfileDropdownOpen(false);
+                      }}
+                      className="flex w-full items-center rounded-lg px-2 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                    >
+                      Settings
+                    </button>
+                    <button
+                      onClick={() => {
+                        signOut();
+                        setMobileProfileDropdownOpen(false);
+                      }}
+                      className="flex w-full items-center rounded-lg px-2 py-1.5 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
+                    >
+                      Sign Out
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
@@ -2037,8 +2097,16 @@ export default function Home() {
         </aside>
 
         {/* Action Panel Content Section */}
-        <section className="rounded-2xl border border-[#E7E8EE] bg-[#F8F9FD] p-4 shadow-[0_20px_44px_rgba(23,28,38,0.07)] md:p-6 min-w-0 overflow-hidden">
-          <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <section className={cn(
+          "min-w-0 overflow-hidden",
+          activeTab === "chat" && selectedConversation
+            ? "flex-1 h-full w-full p-0 border-none rounded-none bg-white shadow-none md:rounded-2xl md:border md:border-[#E7E8EE] md:bg-[#F8F9FD] md:p-6 md:shadow-[0_20px_44px_rgba(23,28,38,0.07)]"
+            : "rounded-2xl border border-[#E7E8EE] bg-[#F8F9FD] p-4 shadow-[0_20px_44px_rgba(23,28,38,0.07)] md:p-6"
+        )}>
+          <header className={cn(
+            "mb-5 flex flex-wrap items-center justify-between gap-3",
+            activeTab === "chat" && selectedConversation ? "hidden lg:flex" : "flex"
+          )}>
             <div>
               <p className="text-sm font-medium text-[#646C89]">
                 {shellTitle(activeTab)}
@@ -2081,9 +2149,60 @@ export default function Home() {
               >
                 Command (Ctrl+K)
               </Button>
-              <Button variant="default" className="h-10" onClick={signOut}>
-                Sign Out
-              </Button>
+              <div className="relative">
+                <button
+                  onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
+                  className="flex h-10 w-10 items-center justify-center rounded-full overflow-hidden border border-slate-200 focus:outline-none hover:ring-2 hover:ring-primary/20 transition-all cursor-pointer bg-white"
+                >
+                  {currentUser?.profile_photo_url ? (
+                    <img
+                      src={currentUser.profile_photo_url.startsWith("http") ? currentUser.profile_photo_url : apiUrl(currentUser.profile_photo_url)}
+                      alt="Profile"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-linear-to-br from-indigo-500 to-indigo-600 text-white font-bold text-sm">
+                      {((currentUser?.first_name?.charAt(0) || "") + (currentUser?.last_name?.charAt(0) || "")).toUpperCase() || "U"}
+                    </div>
+                  )}
+                </button>
+
+                {profileDropdownOpen && (
+                  <>
+                    <div className="fixed inset-0 z-30" onClick={() => setProfileDropdownOpen(false)} />
+                    <div className="absolute right-0 mt-2 w-56 rounded-2xl border border-slate-100 bg-white p-3 shadow-xl z-40 animate-in fade-in slide-in-from-top-2 duration-150">
+                      <div className="mb-2 px-2 py-1.5 border-b border-slate-50">
+                        <p className="text-xs font-bold text-slate-800 truncate">
+                          {currentUser?.first_name} {currentUser?.last_name}
+                        </p>
+                        <p className="text-[10px] text-muted-foreground truncate">
+                          {currentUser?.email}
+                        </p>
+                      </div>
+                      <div className="space-y-0.5">
+                        <button
+                          onClick={() => {
+                            setActiveTab("profile");
+                            setProfileDropdownOpen(false);
+                          }}
+                          className="flex w-full items-center rounded-xl px-2.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                        >
+                          Settings
+                        </button>
+                        <button
+                          onClick={() => {
+                            signOut();
+                            setProfileDropdownOpen(false);
+                          }}
+                          className="flex w-full items-center rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
+                        >
+                          Sign Out
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           </header>
 
@@ -2125,7 +2244,12 @@ export default function Home() {
           )}
 
           {activeTab === "chat" && (
-            <div className="flex flex-col lg:flex-row gap-4 h-[calc(100vh-14rem)] min-h-[600px] w-full">
+            <div className={cn(
+              "flex flex-col lg:flex-row w-full",
+              selectedConversation
+                ? "flex-1 min-h-0 lg:h-[calc(100vh-14rem)] lg:min-h-[600px] gap-0 lg:gap-4"
+                : "h-[calc(100vh-14rem)] min-h-[600px] gap-4"
+            )}>
               
               {/* Left sidebar: active conversations selector */}
               <Card className={cn("w-full lg:w-72 border-[#E8EAF5] bg-white flex flex-col h-full shadow-sm shrink-0", selectedConversation ? "hidden lg:flex" : "flex")}>
@@ -2206,7 +2330,7 @@ export default function Home() {
 
               {/* Middle & Right: Chat Area + Chat Drawer records side-by-side */}
               {selectedConversation ? (
-                <div className={cn("flex-1 flex flex-col lg:flex-row h-full overflow-hidden border border-slate-100 rounded-2xl shadow-sm bg-white", selectedConversation ? "flex" : "hidden lg:flex")}>
+                <div className={cn("flex-1 flex flex-col lg:flex-row h-full overflow-hidden bg-white", selectedConversation ? "flex" : "hidden lg:flex", "md:border md:border-slate-100 md:rounded-2xl md:shadow-sm")}>
                   <div className="flex-1 min-w-0 h-full">
                     <ChatHub
                       token={token}

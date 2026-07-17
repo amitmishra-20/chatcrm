@@ -175,6 +175,7 @@ export default function ChatHub({
     });
 
     const isNewConv = prevConvIdRef.current !== selectedConversation;
+    const isInitialLoad = messagesRef.current.length === 0 && processed.length > 0;
     prevConvIdRef.current = selectedConversation;
 
     const lastMsg = processed[processed.length - 1];
@@ -198,14 +199,14 @@ export default function ChatHub({
       }
 
       if (isNewConv || lastMsgByMe || isNearBottom) {
-        scrollToBottom();
+        scrollToBottom(isNewConv || isInitialLoad ? "auto" : "smooth");
       }
     }
   }, [propMessages, currentUser, selectedConversation]);
 
-  const scrollToBottom = () => {
+  const scrollToBottom = (behavior: ScrollBehavior = "smooth") => {
     setTimeout(() => {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+      messagesEndRef.current?.scrollIntoView({ behavior });
     }, 100);
   };
 
@@ -476,7 +477,7 @@ export default function ChatHub({
   return (
     <div
       onDragEnter={handleDrag}
-      className="flex flex-col h-full border border-border/40 bg-white/75 backdrop-blur-md rounded-2xl overflow-hidden shadow-lg relative w-full"
+      className="flex flex-col h-full bg-white relative w-full overflow-hidden md:border md:border-border/40 md:bg-white/75 md:backdrop-blur-md md:rounded-2xl md:shadow-lg"
     >
       {/* Pinned Messages Bar */}
       {pinnedMessages.length > 0 && (
@@ -492,7 +493,7 @@ export default function ChatHub({
       )}
 
       {/* 1. Chat Header */}
-      <div className="bg-slate-50 border-b border-slate-100 p-4 flex items-center justify-between shrink-0">
+      <div className="bg-slate-50 border-b border-slate-100 p-3 md:p-4 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2">
           {onBackToList && (
             <Button
@@ -562,7 +563,7 @@ export default function ChatHub({
 
       {/* 2. Message Search Drawer */}
       {searchOpen && (
-        <div className="bg-slate-50 border-b border-slate-100 p-3 flex gap-2 items-center shrink-0">
+        <div className="bg-slate-50 border-b border-slate-100 p-2.5 md:p-3 flex gap-2 items-center shrink-0">
           <Input
             placeholder="Search chat history..."
             value={searchQuery}
@@ -578,7 +579,7 @@ export default function ChatHub({
       {/* 3. Messages Container Feed */}
       <div
         ref={scrollContainerRef}
-        className="flex-1 overflow-y-auto p-5 space-y-5 bg-[#F8FAFC] min-h-0 relative shadow-inner"
+        className="flex-1 overflow-y-auto p-3.5 md:p-5 space-y-3.5 md:space-y-5 bg-[#F8FAFC] min-h-0 relative shadow-inner"
         style={{
           backgroundImage: "radial-gradient(rgba(99, 102, 241, 0.05) 1.2px, transparent 1.2px)",
           backgroundSize: "24px 24px"
@@ -622,7 +623,7 @@ export default function ChatHub({
                 {/* 3.1 RENDERING: Standard Text or Custom structural types */}
                 {!isQuotation && !isProduct && !isInvoice && (
                   <div
-                    className={`p-3.5 rounded-2xl shadow-sm text-sm leading-relaxed whitespace-pre-wrap ${
+                    className={`p-2.5 md:p-3.5 rounded-xl md:rounded-2xl shadow-xs text-sm leading-relaxed whitespace-pre-wrap ${
                       isMe
                         ? "bg-linear-to-br from-[#6366F1] to-[#4F46E5] text-white rounded-br-none shadow-[0_4px_15px_rgba(99,102,241,0.15)]"
                         : "bg-white text-foreground rounded-bl-none border border-slate-100 shadow-[0_4px_15px_rgba(0,0,0,0.02)]"
@@ -1119,21 +1120,21 @@ export default function ChatHub({
       )}
 
       {/* 5. Chat Input Controls Area */}
-      <form onSubmit={handleSendText} className="border-t border-slate-100 p-3 bg-white flex items-center gap-2 shrink-0">
-        <div className="flex items-center gap-1">
+      <form onSubmit={handleSendText} className="border-t border-slate-100 p-2 md:p-3 bg-white flex items-center gap-1.5 md:gap-2 shrink-0">
+        <div className="flex items-center gap-0.5 md:gap-1">
           <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileInput} />
           <Button
             type="button"
             variant="ghost"
             size="icon"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center justify-center h-9 w-9 rounded-full hover:bg-slate-100 text-muted-foreground transition-colors"
+            className="inline-flex items-center justify-center h-8 w-8 md:h-9 md:w-9 rounded-full hover:bg-slate-100 text-muted-foreground transition-colors"
             title="Attach file"
           >
-            <Paperclip className="h-4.5 w-4.5" />
+            <Paperclip className="h-4 w-4 md:h-4.5 md:w-4.5" />
           </Button>
-          <button type="button" onClick={startCamera} className="inline-flex items-center justify-center h-9 w-9 rounded-full hover:bg-slate-100 text-muted-foreground transition-colors" title="Take photo">
-            <Camera className="h-4.5 w-4.5" />
+          <button type="button" onClick={startCamera} className="inline-flex items-center justify-center h-8 w-8 md:h-9 md:w-9 rounded-full hover:bg-slate-100 text-muted-foreground transition-colors" title="Take photo">
+            <Camera className="h-4 w-4 md:h-4.5 md:w-4.5" />
           </button>
         </div>
 
@@ -1141,16 +1142,16 @@ export default function ChatHub({
           placeholder="Type your message..."
           value={chatInput}
           onChange={handleInputChange}
-          className="flex-1 bg-slate-50 border-none focus-visible:ring-1 focus-visible:ring-primary h-10 text-sm"
+          className="flex-1 bg-slate-50 border-none focus-visible:ring-1 focus-visible:ring-primary h-9.5 md:h-10 text-sm px-3"
         />
 
         <div className="relative">
-          <Button type="button" variant="ghost" size="icon" onClick={() => setShowEmojiPicker(!showEmojiPicker)} className="h-9 w-9 text-muted-foreground rounded-full">
-            <Smile className="h-4.5 w-4.5" />
+          <Button type="button" variant="ghost" size="icon" onClick={() => setShowEmojiPicker(!showEmojiPicker)} className="h-8 w-8 md:h-9 md:w-9 text-muted-foreground rounded-full">
+            <Smile className="h-4 w-4 md:h-4.5 md:w-4.5" />
           </Button>
 
           {showEmojiPicker && (
-            <div className="absolute bottom-12 right-0 bg-white border border-slate-200 rounded-xl p-2.5 shadow-2xl flex flex-wrap gap-2 w-48 z-20">
+            <div className="absolute bottom-11 right-0 bg-white border border-slate-200 rounded-xl p-2 flex flex-wrap gap-1.5 w-40 md:w-48 z-20">
               {emojiList.map((emoji) => (
                 <button
                   key={emoji}
@@ -1159,7 +1160,7 @@ export default function ChatHub({
                     setChatInput((prev) => prev + emoji);
                     setShowEmojiPicker(false);
                   }}
-                  className="text-lg hover:scale-125 transition-transform"
+                  className="text-base md:text-lg hover:scale-125 transition-transform"
                 >
                   {emoji}
                 </button>
@@ -1173,13 +1174,13 @@ export default function ChatHub({
           variant={isRecording ? "destructive" : "ghost"}
           size="icon"
           onClick={isRecording ? stopRecording : startRecording}
-          className={`h-9 w-9 rounded-full ${isRecording ? "animate-pulse" : "text-muted-foreground"}`}
+          className={`h-8 w-8 md:h-9 md:w-9 rounded-full ${isRecording ? "animate-pulse" : "text-muted-foreground"}`}
         >
-          <Mic className="h-4.5 w-4.5" />
+          <Mic className="h-4 w-4 md:h-4.5 md:w-4.5" />
         </Button>
 
-        <Button type="submit" size="icon" className="h-9 w-9 rounded-full shrink-0">
-          <Send className="h-4 w-4" />
+        <Button type="submit" size="icon" className="h-8 w-8 md:h-9 md:w-9 rounded-full shrink-0">
+          <Send className="h-3.5 w-3.5 md:h-4 md:w-4" />
         </Button>
       </form>
 
