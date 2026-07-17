@@ -1870,10 +1870,10 @@ export default function Home() {
 
   return (
     <main className={cn(
-      "mx-auto flex min-h-screen w-full max-w-full flex-col overflow-x-hidden",
+      "mx-auto flex w-full max-w-full flex-col overflow-x-hidden",
       activeTab === "chat" && selectedConversation
-        ? "gap-0 p-0 md:gap-3.5 md:px-8 md:py-5"
-        : "gap-3.5 px-3 py-3 md:px-8 md:py-5"
+        ? "h-screen overflow-hidden gap-0 p-0 md:gap-3.5 md:p-4 lg:p-5"
+        : "min-h-screen gap-3.5 px-3 py-3 md:px-8 md:py-5"
     )}>
       {/* Mobile Top Header Bar */}
       <header className={cn(
@@ -2047,7 +2047,12 @@ export default function Home() {
         </div>
       )}
 
-      <div className="flex flex-col lg:flex-row min-h-[calc(100vh-2rem)] gap-4 w-full">
+      <div className={cn(
+        "flex flex-col lg:flex-row gap-4 w-full",
+        activeTab === "chat" && selectedConversation
+          ? "flex-1 min-h-0 h-full overflow-hidden"
+          : "min-h-[calc(100vh-2rem)]"
+      )}>
         {/* Navigation Sidebar */}
         <aside className={cn(
           "hidden lg:flex flex-col rounded-2xl border border-[#E7E8EE] bg-white shadow-[0_20px_40px_rgba(23,28,38,0.06)] transition-all duration-300 ease-in-out shrink-0 relative",
@@ -2303,10 +2308,10 @@ export default function Home() {
 
           {activeTab === "chat" && (
             <div className={cn(
-              "flex flex-col lg:flex-row w-full",
+              "flex flex-col lg:flex-row w-full h-full min-h-0 overflow-hidden",
               selectedConversation
-                ? "h-[calc(100vh-3.75rem)] lg:h-[calc(100vh-2.5rem)] lg:min-h-[650px] gap-0 lg:gap-4"
-                : "h-[calc(100vh-5.25rem)] lg:h-[calc(100vh-2.5rem)] lg:min-h-[650px] gap-4"
+                ? "gap-0 lg:gap-4"
+                : "gap-4"
             )}>
               
               {/* Left sidebar: active conversations selector */}
