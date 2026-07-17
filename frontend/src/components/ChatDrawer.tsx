@@ -132,76 +132,75 @@ export default function ChatDrawer({
       </div>
 
       {/* 1. Products Catalog Accordion */}
-      <div className="space-y-1">
-        <button
-          onClick={() => toggleSection("products")}
-          className="w-full flex items-center justify-between p-2.5 rounded-lg hover:bg-slate-200/50 text-xs font-bold text-slate-700 transition"
-        >
-          <div className="flex items-center gap-2">
-            <Boxes className="h-4 w-4 text-slate-500" />
-            <span>Product Catalog ({products.length})</span>
-          </div>
-          {openSection === "products" ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-        </button>
-        {openSection === "products" && (
-          <div className="pl-2 pr-1 py-1 space-y-1.5 max-h-52 overflow-y-auto animate-slide-down">
-            {products.map((p) => (
-              <div
-                key={p.id}
-                className="p-2.5 bg-white border border-slate-100 rounded-lg text-[11px] space-y-2 hover:shadow-xs transition"
-              >
-                <div className="flex justify-between items-start gap-2">
-                  <div>
-                    <p className="font-bold text-slate-800 truncate max-w-[140px]">{p.name}</p>
-                    <p className="text-[9px] text-muted-foreground font-mono">SKU: {p.sku_code || p.product_id}</p>
+      {products && products.length > 0 && (
+        <div className="space-y-1">
+          <button
+            onClick={() => toggleSection("products")}
+            className="w-full flex items-center justify-between p-2.5 rounded-lg hover:bg-slate-200/50 text-xs font-bold text-slate-700 transition"
+          >
+            <div className="flex items-center gap-2">
+              <Boxes className="h-4 w-4 text-slate-500" />
+              <span>Product Catalog ({products.length})</span>
+            </div>
+            {openSection === "products" ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </button>
+          {openSection === "products" && (
+            <div className="pl-2 pr-1 py-1 space-y-1.5 max-h-52 overflow-y-auto animate-slide-down">
+              {products.map((p) => (
+                <div
+                  key={p.id}
+                  className="p-2.5 bg-white border border-slate-100 rounded-lg text-[11px] space-y-2 hover:shadow-xs transition"
+                >
+                  <div className="flex justify-between items-start gap-2">
+                    <div>
+                      <p className="font-bold text-slate-800 truncate max-w-[140px]">{p.name}</p>
+                      <p className="text-[9px] text-muted-foreground font-mono">SKU: {p.sku_code || p.product_id}</p>
+                    </div>
+                    <span className="font-bold text-primary shrink-0">{formatCurrency(p.unit_price)}</span>
                   </div>
-                  <span className="font-bold text-primary shrink-0">{formatCurrency(p.unit_price)}</span>
-                </div>
 
-                <div className="flex gap-1.5">
-                  {role === "business" ? (
-                    <>
+                  <div className="flex gap-1.5">
+                    {role === "business" ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-6 text-[9px] flex-1 px-1 text-slate-700 font-semibold"
+                          onClick={() => onSendProductCard({
+                            product_id: p.id,
+                            name: p.name,
+                            unit_price: p.unit_price,
+                            sku: p.sku_code || p.product_id,
+                            image_url: p.image_url
+                          })}
+                        >
+                          Send Card
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-6 text-[9px] flex-1 px-1 border-indigo-200 text-indigo-700 bg-indigo-50/50 font-semibold"
+                          onClick={() => addProductToDraft(p)}
+                        >
+                          + Add to Quote
+                        </Button>
+                      </>
+                    ) : (
                       <Button
                         size="sm"
-                        variant="outline"
-                        className="h-6 text-[9px] flex-1 px-1"
-                        onClick={() => onSendProductCard({
-                          product_id: p.id,
-                          name: p.name,
-                          unit_price: p.unit_price,
-                          sku: p.sku_code || p.product_id,
-                          image_url: p.image_url
-                        })}
+                        className="h-6 text-[9px] w-full font-semibold"
+                        onClick={() => onRequestQuotation(p)}
                       >
-                        Send Card
+                        Request Quotation
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-6 text-[9px] flex-1 px-1 border-indigo-200 text-indigo-700 bg-indigo-50/50"
-                        onClick={() => addProductToDraft(p)}
-                      >
-                        + Add to Quote
-                      </Button>
-                    </>
-                  ) : (
-                    <Button
-                      size="sm"
-                      className="h-6 text-[9px] w-full"
-                      onClick={() => onRequestQuotation(p)}
-                    >
-                      Request Quotation
-                    </Button>
-                  )}
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
-            {!products.length && (
-              <p className="text-[10px] text-muted-foreground text-center py-4">No active products found.</p>
-            )}
-          </div>
-        )}
-      </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 2. Create Quotation Accordion (Business only) */}
       {role === "business" && (

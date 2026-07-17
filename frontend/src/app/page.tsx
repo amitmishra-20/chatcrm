@@ -849,6 +849,18 @@ export default function Home() {
   }, [role, businessConversations, selectedBusinessCatalogId]);
 
   useEffect(() => {
+    if (role === "customer") {
+      if (selectedConversationMeta) {
+        setSelectedBusinessCatalogId(selectedConversationMeta.peer_id);
+      } else if (businessConversations.length > 0) {
+        setSelectedBusinessCatalogId(businessConversations[0].peer_id);
+      } else {
+        setSelectedBusinessCatalogId(null);
+      }
+    }
+  }, [role, selectedConversationMeta, businessConversations]);
+
+  useEffect(() => {
     if (!token || role !== "customer" || !selectedBusinessCatalogId) return;
     apiRequest<Product[]>(
       `/products?business_id=${selectedBusinessCatalogId}`,
@@ -859,6 +871,14 @@ export default function Home() {
       .then((data) => setProducts(data))
       .catch(() => setProducts([]));
   }, [token, role, selectedBusinessCatalogId]);
+
+  useEffect(() => {
+    // Reset quotation drafts when switching conversation
+    setChatQuoteLines([]);
+    setChatQuoteValidity("");
+    setChatQuoteDiscount(0);
+    setChatQuoteShipping(0);
+  }, [selectedConversation]);
 
   // WebSocket creation and seen indicator hook
   useEffect(() => {
