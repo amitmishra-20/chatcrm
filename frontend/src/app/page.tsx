@@ -2130,25 +2130,7 @@ export default function Home() {
                 )}
               </Button>
               
-              {/* Only show Revenue Overview to non-customers */}
-              {role !== "customer" && (
-                <div className="hidden h-10 items-center rounded-xl border border-[#E7EAF8] bg-white px-3 py-2 lg:flex">
-                  <p className="text-[11px] uppercase tracking-wide text-[#7A83A3]">
-                    Revenue Overview
-                  </p>
-                  <p className="ml-2 text-sm font-semibold text-[#1D2033]">
-                    {formatCurrency(totalRevenue)}
-                  </p>
-                </div>
-              )}
-              
-              <Button
-                variant="outline"
-                className="h-10 bg-white"
-                onClick={() => setCommandOpen(true)}
-              >
-                Command (Ctrl+K)
-              </Button>
+
               <div className="relative">
                 <button
                   onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
