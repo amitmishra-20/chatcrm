@@ -29,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { apiUrl } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
 type ChatHubProps = {
   token: string;
