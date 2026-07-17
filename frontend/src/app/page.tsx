@@ -2105,7 +2105,7 @@ export default function Home() {
         )}>
           <header className={cn(
             "mb-5 flex flex-wrap items-center justify-between gap-3",
-            activeTab === "chat" && selectedConversation ? "hidden lg:flex" : "flex"
+            activeTab === "chat" ? "hidden" : "flex"
           )}>
             <div>
               <p className="text-sm font-medium text-[#646C89]">
@@ -2312,7 +2312,7 @@ export default function Home() {
 
               {/* Middle & Right: Chat Area + Chat Drawer records side-by-side */}
               {selectedConversation ? (
-                <div className={cn("flex-1 flex flex-col lg:flex-row h-full overflow-hidden bg-white", selectedConversation ? "flex" : "hidden lg:flex", "md:border md:border-slate-100 md:rounded-2xl md:shadow-sm")}>
+                <div className={cn("flex-1 flex flex-col h-full overflow-hidden bg-white md:border md:border-slate-100 md:rounded-2xl md:shadow-sm")}>
                   <div className="flex-1 min-w-0 h-full">
                     <ChatHub
                       token={token}
@@ -2347,10 +2347,10 @@ export default function Home() {
                   </div>
                   
                   {/* Responsive Chat Records sidebar panel wrapper */}
-                  <div className={cn("lg:w-80 lg:border-l lg:border-slate-100 bg-white flex flex-col h-full shrink-0", showMobileRecords ? "fixed inset-y-0 right-0 z-50 w-72 shadow-2xl border-l animate-in slide-in-from-right duration-200" : "hidden lg:flex")}>
-                    <div className="flex items-center justify-between p-3.5 border-b lg:hidden bg-slate-50 shrink-0">
+                  <div className={cn("fixed inset-y-0 right-0 z-50 w-80 bg-white flex flex-col h-full shadow-2xl border-l border-slate-100 transition-transform duration-300 ease-in-out transform", showMobileRecords ? "translate-x-0" : "translate-x-full")}>
+                    <div className="flex items-center justify-between p-3.5 border-b bg-slate-50 shrink-0">
                       <span className="text-xs font-bold text-slate-800">Record Vault Drawer</span>
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-500" onClick={() => setShowMobileRecords(false)}>
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-500 cursor-pointer" onClick={() => setShowMobileRecords(false)}>
                         <X className="h-4 w-4" />
                       </Button>
                     </div>
@@ -2391,9 +2391,9 @@ export default function Home() {
                     </div>
                   </div>
 
-                  {/* Backdrop for records drawer on mobile */}
+                  {/* Backdrop for records drawer */}
                   {showMobileRecords && (
-                    <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-40 lg:hidden" onClick={() => setShowMobileRecords(false)} />
+                    <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-40" onClick={() => setShowMobileRecords(false)} />
                   )}
                 </div>
               ) : (

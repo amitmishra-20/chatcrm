@@ -23,6 +23,7 @@ import {
   ShoppingBag,
   TrendingUp,
   Camera,
+  MoreVertical,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -540,16 +541,6 @@ export default function ChatHub({
         </div>
 
         <div className="flex items-center gap-1.5">
-          {onToggleRecords && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onToggleRecords}
-              className="lg:hidden text-[10px] h-8 font-semibold px-2.5 border-slate-200"
-            >
-              Records
-            </Button>
-          )}
           <Button
             variant="ghost"
             size="icon"
@@ -558,6 +549,16 @@ export default function ChatHub({
           >
             <Search className="h-4 w-4" />
           </Button>
+          {onToggleRecords && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onToggleRecords}
+              className="text-slate-700 hover:bg-slate-100 cursor-pointer"
+            >
+              <MoreVertical className="h-4.5 w-4.5" />
+            </Button>
+          )}
         </div>
       </div>
 
