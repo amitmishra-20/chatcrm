@@ -31,6 +31,7 @@ import {
   X,
   Menu,
   ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -298,6 +299,7 @@ export default function Home() {
   const [role, setRole] = useState<Role>("customer");
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [activeTab, setActiveTab] = useState<MainTab>("overview");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const activeTabRef = useRef<MainTab>("overview");
   useEffect(() => {
     activeTabRef.current = activeTab;
@@ -2045,70 +2047,125 @@ export default function Home() {
         </div>
       )}
 
-      <section className="grid min-h-[calc(100vh-2rem)] grid-cols-1 gap-4 lg:grid-cols-[250px_1fr]">
+      <div className="flex flex-col lg:flex-row min-h-[calc(100vh-2rem)] gap-4 w-full">
         {/* Navigation Sidebar */}
-        <aside className="hidden lg:block rounded-2xl border border-[#E7E8EE] bg-white p-4 shadow-[0_20px_40px_rgba(23,28,38,0.06)]">
-          <div className="mb-4 flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-linear-to-br from-[#6456F1] to-[#4A8DFF] text-white">
-              <MessageSquare className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="font-semibold text-[#191B2C]">ChatCRM</p>
-              <p className="text-xs text-[#7C819B]">Operations</p>
-              <UiBadge
-                variant={
-                  role === "business"
-                    ? "success"
-                    : role === "customer"
-                      ? "warning"
-                      : "secondary"
-                }
-                className="mt-1"
+        <aside className={cn(
+          "hidden lg:flex flex-col rounded-2xl border border-[#E7E8EE] bg-white p-4 shadow-[0_20px_40px_rgba(23,28,38,0.06)] transition-all duration-300 ease-in-out shrink-0 overflow-x-hidden",
+          sidebarCollapsed ? "w-[72px]" : "w-[250px]"
+        )}>
+          {/* Sidebar Header */}
+          <div className={cn("mb-6 flex flex-col gap-4 w-full", sidebarCollapsed ? "items-center" : "")}>
+            <div className="flex w-full items-center justify-between">
+              {/* Logo */}
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-[#6456F1] to-[#4A8DFF] text-white">
+                <MessageSquare className="h-5 w-5" />
+              </div>
+              
+              {/* Title & subtitle (expanded only) */}
+              {!sidebarCollapsed && (
+                <div className="ml-2.5 flex-1 min-w-0 animate-in fade-in duration-200">
+                  <p className="font-bold text-sm text-[#191B2C] truncate">ChatCRM</p>
+                  <p className="text-[10px] text-[#7C819B] truncate">Operations</p>
+                </div>
+              )}
+
+              {/* Collapse/Expand chevron trigger */}
+              <Button
+                variant="ghost"
+                size="icon"
+                className={cn("h-7 w-7 text-slate-500 hover:bg-slate-100 cursor-pointer rounded-lg shrink-0", sidebarCollapsed ? "mt-2" : "")}
+                onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
               >
-                {role === "business"
-                  ? "Business Account"
-                  : role === "customer"
-                    ? "Customer Account"
-                    : "Admin Account"}
-              </UiBadge>
+                {sidebarCollapsed ? (
+                  <ChevronRight className="h-4 w-4" />
+                ) : (
+                  <ChevronLeft className="h-4 w-4" />
+                )}
+              </Button>
             </div>
+
+            {/* Account badge (expanded only) */}
+            {!sidebarCollapsed && (
+              <div className="w-full animate-in fade-in duration-200">
+                <UiBadge
+                  variant={
+                    role === "business"
+                      ? "success"
+                      : role === "customer"
+                        ? "warning"
+                        : "secondary"
+                  }
+                  className="text-[10px] font-semibold"
+                >
+                  {role === "business"
+                    ? "Business Account"
+                    : role === "customer"
+                      ? "Customer Account"
+                      : "Admin Account"}
+                </UiBadge>
+              </div>
+            )}
           </div>
-          <div className="space-y-4">
+
+          {/* Navigation links */}
+          <div className="space-y-4 w-full">
             {navConfig.map((group) => {
               const visible = group.items.filter((item) => tabs.includes(item));
               if (!visible.length) return null;
               return (
-                <div key={group.section}>
-                  <p className="mb-2 px-2 text-[11px] font-medium uppercase tracking-[0.08em] text-[#8F94A9]">
-                    {group.section}
-                  </p>
-                  <div className="space-y-1">
-                    {visible.map((tab) => (
-                      <button
-                        key={tab}
-                        className={cn(
-                          "flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-medium capitalize transition-colors",
-                          activeTab === tab
-                            ? "bg-linear-to-r from-[#5A52F4] to-[#6D7BFF] text-white shadow-lg"
-                            : "text-[#2F344D] hover:bg-[#F3F5FF]",
-                        )}
-                        onClick={() => setActiveTab(tab)}
-                      >
-                        <span className="flex items-center gap-2">
-                          {tabIcon[tab]}
-                          {tab}
-                        </span>
-                        {tab === "notifications" &&
-                          notifications.some((n) => !n.is_read) && (
-                            <UiBadge
-                              variant="secondary"
-                              className="bg-white/30 text-current"
-                            >
-                              {notifications.filter((n) => !n.is_read).length}
-                            </UiBadge>
+                <div key={group.section} className="space-y-1.5 w-full">
+                  {!sidebarCollapsed && (
+                    <p className="mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#8F94A9] truncate animate-in fade-in duration-200">
+                      {group.section}
+                    </p>
+                  )}
+                  <div className="space-y-1 w-full">
+                    {visible.map((tab) => {
+                      const isActive = activeTab === tab;
+                      const icon = tabIcon[tab];
+                      const unreadNotifications = tab === "notifications" && notifications.some((n) => !n.is_read);
+                      const unreadCount = unreadNotifications ? notifications.filter((n) => !n.is_read).length : 0;
+                      
+                      return (
+                        <button
+                          key={tab}
+                          className={cn(
+                            "flex w-full items-center rounded-xl transition-all duration-150 cursor-pointer relative",
+                            sidebarCollapsed 
+                              ? "justify-center h-10 w-10 p-0" 
+                              : "justify-between px-3 py-2.5 text-sm font-medium",
+                            isActive
+                              ? "bg-linear-to-r from-[#5A52F4] to-[#6D7BFF] text-white shadow-md"
+                              : "text-[#2F344D] hover:bg-[#F3F5FF]"
                           )}
-                      </button>
-                    ))}
+                          onClick={() => setActiveTab(tab)}
+                          title={sidebarCollapsed ? tab.charAt(0).toUpperCase() + tab.slice(1) : undefined}
+                        >
+                          <span className="flex items-center gap-2">
+                            {icon}
+                            {!sidebarCollapsed && (
+                              <span className="capitalize animate-in fade-in duration-200">{tab}</span>
+                            )}
+                          </span>
+                          
+                          {/* Badge */}
+                          {unreadCount > 0 && (
+                            sidebarCollapsed ? (
+                              <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[8px] font-bold text-white ring-2 ring-white">
+                                {unreadCount}
+                              </span>
+                            ) : (
+                              <UiBadge
+                                variant="secondary"
+                                className="bg-white/30 text-current"
+                              >
+                                {unreadCount}
+                              </UiBadge>
+                            )
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               );
@@ -2118,9 +2175,9 @@ export default function Home() {
 
         {/* Action Panel Content Section */}
         <section className={cn(
-          "min-w-0 overflow-hidden",
+          "min-w-0 flex-1 overflow-hidden transition-all duration-300 ease-in-out",
           activeTab === "chat" && selectedConversation
-            ? "flex-1 h-full w-full p-0 border-none rounded-none bg-white shadow-none md:rounded-2xl md:border md:border-[#E7E8EE] md:bg-[#F8F9FD] md:p-6 md:shadow-[0_20px_44px_rgba(23,28,38,0.07)]"
+            ? "h-full w-full p-0 border-none rounded-none bg-white shadow-none md:rounded-2xl md:border md:border-[#E7E8EE] md:bg-[#F8F9FD] md:p-6 md:shadow-[0_20px_44px_rgba(23,28,38,0.07)]"
             : "rounded-2xl border border-[#E7E8EE] bg-[#F8F9FD] p-4 shadow-[0_20px_44px_rgba(23,28,38,0.07)] md:p-6"
         )}>
           <header className={cn(
@@ -3106,7 +3163,7 @@ export default function Home() {
             </div>
           )}
         </section>
-      </section>
+      </div>
 
       {/* Command Palette navigation modal */}
       {commandOpen && (
