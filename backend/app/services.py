@@ -4,6 +4,9 @@ import os
 
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
+from reportlab.graphics.shapes import Drawing
+from reportlab.graphics.barcode.qr import QrCodeWidget
+from reportlab.graphics import renderPDF
 from sqlalchemy.orm import Session
 
 from app.models import Invoice, Notification, Order, Quotation, QuotationItem, User
@@ -146,16 +149,21 @@ def render_invoice_pdf(
     c.drawString(40, y - 14, f"Customer: {customer.first_name} {customer.last_name}")
     c.drawString(40, y - 26, f"Email: {customer.email}")
     c.drawString(40, y - 38, f"Contact: {customer.mobile_number or '-'}")
-    billing_y = draw_wrapped_string(c, f"Address: {customer.default_address or customer.address or '-'}", 40, y - 50, 240, line_height=12)
+    billing_y = draw_wrapped_string(c, f"Address: {customer.default_address or customer.address or '-'}", 40, y - 50, 500, line_height=12)
     
-    # Right: Delivery details
-    c.setFont("Helvetica-Bold", 10)
-    c.drawString(300, y, "SHIP TO:")
-    c.setFont("Helvetica", 9)
-    c.drawString(300, y - 14, f"Recipient: {customer.first_name} {customer.last_name}")
-    delivery_y = draw_wrapped_string(c, f"Address: {order.delivery_address or '-'}", 300, y - 26, 255, line_height=12)
-    
-    y = min(billing_y, delivery_y) - 20
+    # Check if delivery address is provided and is different from billing address
+    billing_addr_str = (customer.default_address or customer.address or "").strip()
+    delivery_addr_str = (order.delivery_address or "").strip()
+    if delivery_addr_str and delivery_addr_str != billing_addr_str:
+        y = billing_y - 12
+        c.setFont("Helvetica-Bold", 10)
+        c.setFillColorRGB(0.1, 0.1, 0.1)
+        c.drawString(40, y, "SHIP TO:")
+        c.setFont("Helvetica", 9)
+        c.drawString(40, y - 14, f"Recipient: {customer.first_name} {customer.last_name}")
+        y = draw_wrapped_string(c, f"Address: {order.delivery_address}", 40, y - 26, 500, line_height=12) - 20
+    else:
+        y = billing_y - 20
 
     # Table Header Background
     c.setFillColorRGB(0.95, 0.96, 0.98)
@@ -225,8 +233,25 @@ def render_invoice_pdf(
 
     # Draw QR code box (vector verification block)
     y -= 45
-    c.setLineWidth(0.5)
-    c.rect(40, y, 50, 50)
+    try:
+        # Generate actual vector QR code inside drawing
+        qr_data = f"Invoice:{invoice.invoice_number};Amount:{invoice.grand_total};PayTo:{business.business_name or business.email}"
+        qrw = QrCodeWidget(qr_data)
+        bounds = qrw.getBounds()
+        w = bounds[2] - bounds[0]
+        h = bounds[3] - bounds[1]
+        
+        # Scale to 50x50
+        target_size = 50
+        d = Drawing(target_size, target_size, 
+                    transform=[target_size/w, 0, 0, target_size/h, 0, 0])
+        d.add(qrw)
+        renderPDF.draw(d, c, 40, y)
+    except Exception:
+        # Fallback to standard rectangle if QR rendering fails
+        c.setLineWidth(0.5)
+        c.rect(40, y, 50, 50)
+        
     c.setFont("Helvetica", 7)
     c.drawString(40, y - 10, "Scan to Pay / Verify")
     
@@ -419,8 +444,25 @@ def render_quotation_pdf(
 
     # Draw QR code box (vector verification block)
     y -= 45
-    c.setLineWidth(0.5)
-    c.rect(40, y, 50, 50)
+    try:
+        # Generate actual vector QR code inside drawing
+        qr_data = f"Quotation:{quotation.quotation_number};Amount:{grand_total:.2f};PayTo:{business.business_name or business.email}"
+        qrw = QrCodeWidget(qr_data)
+        bounds = qrw.getBounds()
+        w = bounds[2] - bounds[0]
+        h = bounds[3] - bounds[1]
+        
+        # Scale to 50x50
+        target_size = 50
+        d = Drawing(target_size, target_size, 
+                    transform=[target_size/w, 0, 0, target_size/h, 0, 0])
+        d.add(qrw)
+        renderPDF.draw(d, c, 40, y)
+    except Exception:
+        # Fallback to standard rectangle if QR rendering fails
+        c.setLineWidth(0.5)
+        c.rect(40, y, 50, 50)
+        
     c.setFont("Helvetica", 7)
     c.drawString(40, y - 10, "Scan to Verify")
     
