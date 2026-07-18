@@ -600,6 +600,111 @@ export default function Home() {
   const [productStockFilter, setProductStockFilter] = useState("all");
   const [productPage, setProductPage] = useState(1);
 
+  interface AppHistoryState {
+    tab: string;
+    selectedConversation: number | null;
+    mobileMenuOpen: boolean;
+    showMobileRecords: boolean;
+    zoomedDp: { url: string; name: string } | null;
+    commandOpen: boolean;
+    payingInvoice: any | null;
+    showAddProductForm: boolean;
+    editingProduct: any | null;
+  }
+
+  const isHandlingPopState = useRef(false);
+
+  const getCurrentState = (): AppHistoryState => ({
+    tab: activeTab,
+    selectedConversation,
+    mobileMenuOpen,
+    showMobileRecords,
+    zoomedDp,
+    commandOpen,
+    payingInvoice,
+    showAddProductForm,
+    editingProduct,
+  });
+
+  const closeOverlay = (stateKey: keyof AppHistoryState, setter: (val: any) => void, closeValue: any = false) => {
+    const currentState = window.history.state as AppHistoryState | null;
+    if (currentState && currentState[stateKey]) {
+      window.history.back();
+    } else {
+      setter(closeValue);
+    }
+  };
+
+  // On mount: replace state with initial
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const initialState = getCurrentState();
+    window.history.replaceState(initialState, "");
+  }, []);
+
+  // Listen to popstate
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const handlePopState = (event: PopStateEvent) => {
+      const state = event.state as AppHistoryState | null;
+      if (!state) return;
+
+      isHandlingPopState.current = true;
+
+      setActiveTab(state.tab as any);
+      setSelectedConversation(state.selectedConversation);
+      setMobileMenuOpen(state.mobileMenuOpen);
+      setShowMobileRecords(state.showMobileRecords);
+      setZoomedDp(state.zoomedDp);
+      setCommandOpen(state.commandOpen);
+      setPayingInvoice(state.payingInvoice);
+      setShowAddProductForm(state.showAddProductForm);
+      setEditingProduct(state.editingProduct);
+
+      setTimeout(() => {
+        isHandlingPopState.current = false;
+      }, 50);
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  // Push state on state changes
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (isHandlingPopState.current) return;
+
+    const newState = getCurrentState();
+    const currentState = window.history.state as AppHistoryState | null;
+
+    const isIdentical = currentState &&
+      currentState.tab === newState.tab &&
+      currentState.selectedConversation === newState.selectedConversation &&
+      currentState.mobileMenuOpen === newState.mobileMenuOpen &&
+      currentState.showMobileRecords === newState.showMobileRecords &&
+      JSON.stringify(currentState.zoomedDp) === JSON.stringify(newState.zoomedDp) &&
+      currentState.commandOpen === newState.commandOpen &&
+      JSON.stringify(currentState.payingInvoice) === JSON.stringify(newState.payingInvoice) &&
+      currentState.showAddProductForm === newState.showAddProductForm &&
+      JSON.stringify(currentState.editingProduct) === JSON.stringify(newState.editingProduct);
+
+    if (!isIdentical) {
+      window.history.pushState(newState, "");
+    }
+  }, [
+    activeTab,
+    selectedConversation,
+    mobileMenuOpen,
+    showMobileRecords,
+    zoomedDp,
+    commandOpen,
+    payingInvoice,
+    showAddProductForm,
+    editingProduct,
+  ]);
+
   // Native Browser Notification helper
   const notifyBrowser = (title: string, body: string) => {
     if (typeof window !== "undefined" && "Notification" in window) {
@@ -1969,7 +2074,7 @@ export default function Home() {
         token,
       );
       notifySuccess(`Payment of ${formatCurrency(amt)} via ${paymentMethod} successful!`);
-      setPayingInvoice(null);
+      closeOverlay("payingInvoice", setPayingInvoice, null);
       await authedLoad();
     } catch (e) {
       notifyError(parseError(e));
@@ -2296,7 +2401,7 @@ export default function Home() {
                   </div>
                   <span className="font-bold text-[#191B2C]">ChatCRM</span>
                 </div>
-                <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => setMobileMenuOpen(false)}>
+                <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => closeOverlay("mobileMenuOpen", setMobileMenuOpen)}>
                   <X className="h-4 w-4" />
                 </Button>
               </div>
@@ -2363,7 +2468,7 @@ export default function Home() {
             </div>
           </div>
           {/* Click outside backdrop to close */}
-          <div className="flex-1" onClick={() => setMobileMenuOpen(false)} />
+          <div className="flex-1" onClick={() => closeOverlay("mobileMenuOpen", setMobileMenuOpen)} />
         </div>
       )}
 
@@ -2997,7 +3102,7 @@ export default function Home() {
                       invoiceDownloadUrl={invoiceDownloadUrl}
                       onRedirectToRecord={handleRedirectToRecord}
                       onBackToList={() => {
-                        setSelectedConversation(null);
+                        closeOverlay("selectedConversation", setSelectedConversation, null);
                         setShowMobileRecords(false);
                       }}
                       onToggleRecords={() => setShowMobileRecords(!showMobileRecords)}
@@ -3023,7 +3128,7 @@ export default function Home() {
                   <div className={cn("fixed inset-y-0 right-0 z-50 w-80 bg-white flex flex-col h-full shadow-2xl border-l border-slate-100 transition-transform duration-300 ease-in-out transform", showMobileRecords ? "translate-x-0" : "translate-x-full")}>
                     <div className="flex items-center justify-between p-3.5 border-b bg-slate-50 shrink-0">
                       <span className="text-xs font-bold text-slate-800">Record Vault Drawer</span>
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-500 cursor-pointer" onClick={() => setShowMobileRecords(false)}>
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-500 cursor-pointer" onClick={() => closeOverlay("showMobileRecords", setShowMobileRecords)}>
                         <X className="h-4 w-4" />
                       </Button>
                     </div>
@@ -3066,7 +3171,7 @@ export default function Home() {
 
                   {/* Backdrop for records drawer */}
                   {showMobileRecords && (
-                    <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-40" onClick={() => setShowMobileRecords(false)} />
+                    <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs z-40" onClick={() => closeOverlay("showMobileRecords", setShowMobileRecords)} />
                   )}
                 </div>
               ) : (
@@ -3233,7 +3338,13 @@ export default function Home() {
                 shareInvoiceToCustomer={shareInvoiceToCustomer}
                 updateInvoicePaymentStatus={updateInvoicePaymentStatus}
                 payingInvoice={payingInvoice}
-                setPayingInvoice={setPayingInvoice}
+                setPayingInvoice={(val) => {
+                  if (val === null) {
+                    closeOverlay("payingInvoice", setPayingInvoice, null);
+                  } else {
+                    setPayingInvoice(val);
+                  }
+                }}
                 payAmount={payAmount}
                 setPayAmount={setPayAmount}
                 paymentMethod={paymentMethod}
@@ -3284,7 +3395,7 @@ export default function Home() {
       {zoomedDp && (
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 backdrop-blur-md p-4 animate-in fade-in duration-200"
-          onClick={() => setZoomedDp(null)}
+          onClick={() => closeOverlay("zoomedDp", setZoomedDp, null)}
         >
           <div
             className="relative bg-white/5 border border-white/10 rounded-3xl p-3 shadow-2xl max-w-sm md:max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col items-center"
@@ -3295,7 +3406,7 @@ export default function Home() {
               variant="ghost"
               size="icon"
               className="absolute top-4 right-4 h-8 w-8 text-white/70 hover:text-white bg-black/20 hover:bg-black/40 rounded-full cursor-pointer p-0"
-              onClick={() => setZoomedDp(null)}
+              onClick={() => closeOverlay("zoomedDp", setZoomedDp, null)}
             >
               <X className="h-4 w-4" />
             </Button>
@@ -3320,7 +3431,7 @@ export default function Home() {
 
       {/* Command Palette navigation modal */}
       {commandOpen && (
-        <div className="command-overlay" onClick={() => setCommandOpen(false)}>
+        <div className="command-overlay" onClick={() => closeOverlay("commandOpen", setCommandOpen)}>
           <div className="command-box" onClick={(e) => e.stopPropagation()}>
             <input
               className="soft-input"
