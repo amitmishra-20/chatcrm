@@ -1934,12 +1934,15 @@ export default function Home() {
     <main className={cn(
       "mx-auto flex w-full max-w-full flex-col overflow-x-hidden",
       activeTab === "chat"
-        ? "h-screen overflow-hidden gap-3 lg:gap-0 p-3 lg:p-4"
+        ? "h-screen overflow-hidden gap-0 p-0"
         : "min-h-screen gap-3.5 p-3 lg:p-4"
     )}>
       {/* Mobile Top Header Bar */}
       <header className={cn(
-        "lg:hidden flex items-center justify-between bg-white border border-[#E7E8EE] p-3 shadow-xs rounded-2xl",
+        "lg:hidden flex items-center justify-between bg-white border-[#E7E8EE] p-3 shadow-xs",
+        activeTab === "chat"
+          ? "rounded-none border-b border-x-0 border-t-0"
+          : "rounded-2xl border",
         activeTab === "chat" && selectedConversation ? "hidden" : "flex"
       )}>
         <div className="flex items-center gap-2">
@@ -2113,13 +2116,15 @@ export default function Home() {
       <div className={cn(
         "flex flex-col lg:flex-row w-full",
         activeTab === "chat"
-          ? "flex-1 min-h-0 h-full overflow-hidden gap-0 lg:gap-4"
+          ? "flex-1 min-h-0 h-full overflow-hidden gap-0"
           : "min-h-[calc(100vh-2rem)] gap-4"
       )}>
         {/* Navigation Sidebar */}
         <aside className={cn(
           "hidden lg:flex flex-col bg-white transition-[width] duration-300 ease-in-out shrink-0 relative",
-          "rounded-2xl border border-[#E7E8EE] shadow-[0_20px_40px_rgba(23,28,38,0.06)]",
+          activeTab === "chat"
+            ? "rounded-none border-r border-slate-100 shadow-none"
+            : "rounded-2xl border border-[#E7E8EE] shadow-[0_20px_40px_rgba(23,28,38,0.06)]",
           sidebarCollapsed ? "w-[72px]" : "w-[250px]"
         )}>
           {/* Floating toggle button */}
@@ -2467,11 +2472,11 @@ export default function Home() {
                 "bg-white flex flex-col h-full shrink-0 transition-all duration-300 ease-in-out",
                 // If no conversation is selected, show it as the main panel
                 !selectedConversation
-                  ? "w-full lg:w-80 rounded-2xl border border-[#E7E8EE] shadow-[0_20px_40px_rgba(23,28,38,0.06)] flex"
+                  ? "w-full lg:w-80 rounded-none border-x-0 border-y-0 shadow-none border-r border-slate-100 flex"
                   : cn(
                       // If conversation is selected, render as a slide-over panel on desktop when open
                       conversationsSidebarOpen
-                        ? "absolute inset-y-0 left-0 z-30 w-80 border-r border-[#E7E8EE] shadow-[0_20px_40px_rgba(23,28,38,0.06)] flex animate-in slide-in-from-left duration-200 lg:rounded-l-2xl"
+                        ? "absolute inset-y-0 left-0 z-30 w-80 border-r border-slate-100 shadow-xl flex animate-in slide-in-from-left duration-200 rounded-none"
                         : "hidden"
                     )
               )}>
@@ -2701,8 +2706,7 @@ export default function Home() {
               {/* Middle & Right: Chat Area + Chat Drawer records side-by-side */}
               {selectedConversation ? (
                 <div className={cn(
-                  "flex-1 flex flex-col h-full overflow-hidden bg-white",
-                  "rounded-2xl border border-[#E7E8EE] shadow-[0_20px_40px_rgba(23,28,38,0.06)]"
+                  "flex-1 flex flex-col h-full overflow-hidden bg-white rounded-none border-0 shadow-none"
                 )}>
                   <div className="flex-1 min-w-0 h-full">
                     <ChatHub
@@ -2794,8 +2798,8 @@ export default function Home() {
                   )}
                 </div>
               ) : (
-                <div className="hidden lg:flex flex-1 border border-[#E7E8EE] rounded-2xl flex flex-col items-center justify-center p-8 text-center bg-white shadow-[0_20px_40px_rgba(23,28,38,0.06)]">
-                  <div className="h-20 w-20 rounded-full bg-slate-50 flex items-center justify-center mb-5 border border-[#E7E8EE] shadow-xs">
+                <div className="hidden lg:flex flex-1 rounded-none border-0 flex flex-col items-center justify-center p-8 text-center bg-white shadow-none">
+                  <div className="h-20 w-20 rounded-full bg-slate-50 flex items-center justify-center mb-5 border border-slate-100 shadow-xs">
                     <MessageSquare className="h-8 w-8 text-indigo-500/80" />
                   </div>
                   <h3 className="text-lg font-bold text-slate-800 tracking-tight">Open a conversation to begin</h3>
