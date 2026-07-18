@@ -1942,9 +1942,8 @@ export default function Home() {
       <header className={cn(
         "lg:hidden flex items-center justify-between bg-white border-[#E7E8EE] p-3 shadow-xs",
         activeTab === "chat"
-          ? "rounded-none border-b border-x-0 border-t-0"
-          : "rounded-2xl border",
-        activeTab === "chat" && selectedConversation ? "hidden" : "flex"
+          ? "rounded-none border-b border-x-0 border-t-0 shadow-none"
+          : "rounded-2xl border"
       )}>
         <div className="flex items-center gap-2">
           <Button
