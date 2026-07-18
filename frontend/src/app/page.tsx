@@ -330,40 +330,6 @@ export default function Home() {
     activeTabRef.current = activeTab;
   }, [activeTab]);
 
-  // Dynamic height recalculation helper to completely anchor inputs and clear system offsets
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const recalculateHeight = () => {
-      const vh = window.innerHeight * 0.01;
-      document.documentElement.style.setProperty("--vh", `${vh}px`);
-    };
-
-    recalculateHeight();
-
-    window.addEventListener("resize", recalculateHeight);
-    window.addEventListener("orientationchange", recalculateHeight);
-    
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener("resize", recalculateHeight);
-      window.visualViewport.addEventListener("scroll", recalculateHeight);
-    }
-
-    // Force recalculation after a short delay to account for keyboard or routing transitions
-    const timer = setTimeout(recalculateHeight, 150);
-
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("resize", recalculateHeight);
-      window.removeEventListener("orientationchange", recalculateHeight);
-      
-      if (window.visualViewport) {
-        window.visualViewport.removeEventListener("resize", recalculateHeight);
-        window.visualViewport.removeEventListener("scroll", recalculateHeight);
-      }
-    };
-  }, [activeTab, selectedConversation]);
-
   const [error, setError] = useState("");
 
   const notifiedIdsRef = useRef<Set<number>>(new Set());
@@ -514,6 +480,39 @@ export default function Home() {
   const [selectedBusinessCatalogId, setSelectedBusinessCatalogId] = useState<
     number | null
   >(null);
+
+  // Dynamic height recalculation helper to completely anchor inputs and clear system offsets
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const recalculateHeight = () => {
+      const vh = window.innerHeight * 0.01;
+      document.documentElement.style.setProperty("--vh", `${vh}px`);
+    };
+
+    recalculateHeight();
+
+    window.addEventListener("resize", recalculateHeight);
+    window.addEventListener("orientationchange", recalculateHeight);
+    
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", recalculateHeight);
+      window.visualViewport.addEventListener("scroll", recalculateHeight);
+    }
+
+    const timer = setTimeout(recalculateHeight, 150);
+
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("resize", recalculateHeight);
+      window.removeEventListener("orientationchange", recalculateHeight);
+      
+      if (window.visualViewport) {
+        window.visualViewport.removeEventListener("resize", recalculateHeight);
+        window.visualViewport.removeEventListener("scroll", recalculateHeight);
+      }
+    };
+  }, [activeTab, selectedConversation]);
 
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
