@@ -720,7 +720,14 @@ export default function ChatHub({
                   >
                     {/* Image Attachment Preview */}
                     {msg.parsed.type === "image" && msg.parsed.file_url && (
-                      <div className="mb-2 max-w-[220px] rounded-lg overflow-hidden border border-white/20">
+                      <div 
+                        className="mb-2 max-w-[220px] rounded-lg overflow-hidden border border-white/20 cursor-pointer hover:opacity-90 transition-opacity"
+                        onClick={() => {
+                          if (onZoomDp) {
+                            onZoomDp(getImgUrl(msg.parsed.file_url), "Image Attachment");
+                          }
+                        }}
+                      >
                         <img src={getImgUrl(msg.parsed.file_url)} alt="Attachment" className="w-full h-auto object-cover animate-fade-in" />
                       </div>
                     )}
