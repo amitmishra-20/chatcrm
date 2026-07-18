@@ -739,8 +739,7 @@ export default function Home() {
       if (me.role === "admin") setAdminOverview(dashOrAdmin);
       else setDashboard(dashOrAdmin);
 
-      if (!selectedConversation && conv.length)
-        setSelectedConversation(conv[0].conversation_id);
+
     } catch (err) {
       const message = parseError(err);
       setError(message);
@@ -2612,10 +2611,14 @@ export default function Home() {
                   )}
                 </div>
               ) : (
-                <div className="flex-1 border border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center p-6 text-center bg-white/50">
-                  <MessageSquare className="h-12 w-12 text-slate-300 animate-pulse mb-3" />
-                  <p className="font-bold text-foreground">Open a conversation to begin</p>
-                  <p className="text-xs text-muted-foreground max-w-xs mt-1">Select from recent chats on the left or add a username to start negotiating.</p>
+                <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-white">
+                  <div className="h-20 w-20 rounded-full bg-slate-50 flex items-center justify-center mb-5 border border-slate-100 shadow-xs">
+                    <MessageSquare className="h-8 w-8 text-indigo-500/80" />
+                  </div>
+                  <h3 className="text-lg font-bold text-slate-800 tracking-tight">Open a conversation to begin</h3>
+                  <p className="text-xs text-slate-400 max-w-sm mt-2 leading-relaxed">
+                    Select from recent chats on the left or add a partner username to start chatting.
+                  </p>
                 </div>
               )}
             </div>
