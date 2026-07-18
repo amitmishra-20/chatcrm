@@ -25,6 +25,7 @@ import {
   Camera,
   MoreVertical,
   MessageSquare,
+  WifiOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -65,6 +66,10 @@ type ChatHubProps = {
   onScrollPositionChange?: (conversationId: number, scrollTop: number) => void;
   onToggleConversationsSidebar?: () => void;
   onZoomDp?: (url: string, name: string) => void;
+  isOnline?: boolean;
+  isSyncing?: boolean;
+  initialDraft?: string;
+  onDraftChange?: (conversationId: number, text: string) => void;
 };
 
 export default function ChatHub({
@@ -98,10 +103,18 @@ export default function ChatHub({
   onScrollPositionChange,
   onToggleConversationsSidebar,
   onZoomDp,
+  isOnline = true,
+  isSyncing = false,
+  initialDraft = "",
+  onDraftChange,
 }: ChatHubProps) {
   // Chat States
   const [messages, setMessages] = useState<any[]>([]);
-  const [chatInput, setChatInput] = useState("");
+  const [chatInput, setChatInput] = useState(initialDraft);
+
+  useEffect(() => {
+    setChatInput(initialDraft);
+  }, [selectedConversation, initialDraft]);
   const [isTyping, setIsTyping] = useState(false);
   const [peerIsTyping, setPeerIsTyping] = useState(false);
   
@@ -243,7 +256,11 @@ export default function ChatHub({
 
   // Broadcast typing status
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setChatInput(e.target.value);
+    const val = e.target.value;
+    setChatInput(val);
+    if (onDraftChange) {
+      onDraftChange(selectedConversation, val);
+    }
     
     if (socket && socket.readyState === WebSocket.OPEN) {
       if (!isTyping) {
@@ -290,6 +307,7 @@ export default function ChatHub({
 
     onSendMessage(JSON.stringify(payload));
     setChatInput("");
+    if (onDraftChange) onDraftChange(selectedConversation, "");
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     setIsTyping(false);
     if (socket && socket.readyState === WebSocket.OPEN) {
@@ -628,6 +646,20 @@ export default function ChatHub({
           )}
         </div>
       </div>
+
+      {/* Offline / Syncing status bar */}
+      {!isOnline && (
+        <div className="bg-amber-500 text-white text-[11px] font-semibold py-1 px-3 text-center flex items-center justify-center gap-1.5 shrink-0 select-none animate-in fade-in slide-in-from-top duration-150">
+          <WifiOff className="h-3.5 w-3.5" />
+          <span>Offline. Showing cached chats.</span>
+        </div>
+      )}
+      {isOnline && isSyncing && (
+        <div className="bg-indigo-500 text-white text-[11px] font-semibold py-1 px-3 text-center flex items-center justify-center gap-1.5 shrink-0 select-none animate-in fade-in duration-150">
+          <Loader2 className="animate-spin h-3.5 w-3.5" />
+          <span>Syncing conversations and outbox...</span>
+        </div>
+      )}
 
       {/* 2. Message Search Drawer */}
       {searchOpen && (
@@ -1100,9 +1132,18 @@ export default function ChatHub({
                 <div className="flex items-center gap-1.5 mt-1 text-[10px] text-muted-foreground px-1">
                   <span>{new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                   {isMe && (
-                    <span className="text-indigo-500">
-                      <CheckCheck className="h-3 w-3" />
-                    </span>
+                    msg.isSending ? (
+                      <span className="text-slate-400 animate-pulse" title="Queued offline">
+                        <svg className="h-3 w-3 stroke-current fill-none inline-block" viewBox="0 0 24 24">
+                          <circle cx="12" cy="12" r="10" strokeWidth="2.5" />
+                          <path d="M12 6v6l4 2" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </span>
+                    ) : (
+                      <span className="text-indigo-500">
+                        <CheckCheck className="h-3 w-3" />
+                      </span>
+                    )
                   )}
                 </div>
 
@@ -1256,7 +1297,9 @@ export default function ChatHub({
                   key={emoji}
                   type="button"
                   onClick={() => {
-                    setChatInput((prev) => prev + emoji);
+                    const newVal = chatInput + emoji;
+                    setChatInput(newVal);
+                    if (onDraftChange) onDraftChange(selectedConversation, newVal);
                     setShowEmojiPicker(false);
                   }}
                   className="text-base md:text-lg hover:scale-125 transition-transform"

@@ -52,6 +52,7 @@ import QuotationsTab from "@/components/QuotationsTab";
 import OrdersTab from "@/components/OrdersTab";
 import InvoicesTab from "@/components/InvoicesTab";
 import ProductsTab from "@/components/ProductsTab";
+import * as db from "@/utils/db";
 
 type Role = "customer" | "business" | "admin";
 type MainTab =
@@ -306,6 +307,7 @@ export default function Home() {
 
   const messageCache = useRef<Record<number, any[]>>({});
   const scrollPositionCache = useRef<Record<number, number>>({});
+  const draftsCache = useRef<Record<number, string>>({});
   const activeRequestConvId = useRef<number | null>(null);
   const [chatLoading, setChatLoading] = useState(false);
   const [conversationsSidebarOpen, setConversationsSidebarOpen] = useState(false);
@@ -322,8 +324,9 @@ export default function Home() {
       )
         .then((data) => {
           messageCache.current[c.conversation_id] = data;
+          db.saveOfflineMessages(data, c.conversation_id, token).catch(() => {});
         })
-        .catch(() => {});
+        .catch(() => { });
     });
   };
   useEffect(() => {
@@ -333,7 +336,7 @@ export default function Home() {
   const [error, setError] = useState("");
 
   const notifiedIdsRef = useRef<Set<number>>(new Set());
-  
+
   useEffect(() => {
     if (typeof window !== "undefined" && "Notification" in window) {
       if (Notification.permission === "default") {
@@ -414,6 +417,10 @@ export default function Home() {
   const [zoomedDp, setZoomedDp] = useState<{ url: string; name: string } | null>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [socket, setSocket] = useState<WebSocket | null>(null);
+  const [isOnline, setIsOnline] = useState<boolean>(
+    typeof window !== "undefined" ? window.navigator.onLine : true
+  );
+  const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [conversationQuotations, setConversationQuotations] = useState<
     Quotation[]
   >([]);
@@ -494,7 +501,7 @@ export default function Home() {
 
     window.addEventListener("resize", recalculateHeight);
     window.addEventListener("orientationchange", recalculateHeight);
-    
+
     if (window.visualViewport) {
       window.visualViewport.addEventListener("resize", recalculateHeight);
       window.visualViewport.addEventListener("scroll", recalculateHeight);
@@ -506,13 +513,78 @@ export default function Home() {
       clearTimeout(timer);
       window.removeEventListener("resize", recalculateHeight);
       window.removeEventListener("orientationchange", recalculateHeight);
-      
+
       if (window.visualViewport) {
         window.visualViewport.removeEventListener("resize", recalculateHeight);
         window.visualViewport.removeEventListener("scroll", recalculateHeight);
       }
     };
   }, [activeTab, selectedConversation]);
+
+  const syncOutboxMessages = async () => {
+    if (!token) return;
+    try {
+      const outbox = await db.getOutbox();
+      if (outbox.length === 0) return;
+
+      setIsSyncing(true);
+      for (const item of outbox) {
+        try {
+          const response = await apiRequest<any>(
+            `/chat/messages/${item.conversation_id}`,
+            "POST",
+            { content: item.content },
+            token
+          );
+
+          await db.removeFromOutbox(item.temp_id);
+
+          setMessages((prev) => {
+            const index = prev.findIndex((m) => m.id === item.temp_id);
+            if (index !== -1) {
+              const next = [...prev];
+              next[index] = response;
+              db.saveOfflineMessages(next, item.conversation_id, token).catch(() => {});
+              return next;
+            }
+            return prev;
+          });
+        } catch (err) {
+          console.error(`Failed to sync outbox message ${item.temp_id}:`, err);
+        }
+      }
+    } catch (err) {
+      console.error("Outbox sync loop failed:", err);
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const handleOnline = () => {
+      setIsOnline(true);
+      syncOutboxMessages();
+    };
+
+    const handleOffline = () => {
+      setIsOnline(false);
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    setIsOnline(window.navigator.onLine);
+    if (window.navigator.onLine) {
+      syncOutboxMessages();
+    }
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [token]);
 
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
@@ -538,14 +610,14 @@ export default function Home() {
     [products],
   );
   const tabs = useMemo(() => tabsByRole[role], [role]);
-  
+
   const selectedConversationMeta = useMemo(
     () =>
       conversations.find((c) => c.conversation_id === selectedConversation) ||
       null,
     [conversations, selectedConversation],
   );
-  
+
   const businessConversations = useMemo(
     () =>
       conversations.filter(
@@ -740,6 +812,50 @@ export default function Home() {
 
   const authedLoad = async () => {
     if (!token) return;
+
+    // 1. Instantly render cache-first objects
+    try {
+      const cachedCurrentUser = await db.getOfflineMeta<User>("currentUser");
+      const cachedProfile = await db.getOfflineMeta<any>("profileForm");
+      const cachedConvs = await db.getOfflineConversations(token);
+      
+      if (cachedCurrentUser) {
+        setCurrentUser(cachedCurrentUser);
+      }
+      if (cachedProfile) {
+        setProfileForm((prev: any) => ({ ...prev, ...cachedProfile }));
+      }
+      if (cachedConvs && cachedConvs.length > 0) {
+        setConversations(cachedConvs);
+        // Load messages, scroll positions, and drafts into memory cache
+        for (const conv of cachedConvs) {
+          const cachedMsgs = await db.getOfflineMessages(conv.conversation_id, token);
+          if (cachedMsgs && cachedMsgs.length > 0) {
+            messageCache.current[conv.conversation_id] = cachedMsgs;
+          }
+          const cachedScroll = await db.getOfflineMeta<number>(`scroll_${conv.conversation_id}`);
+          if (cachedScroll !== null) {
+            scrollPositionCache.current[conv.conversation_id] = cachedScroll;
+          }
+          const cachedDraft = await db.getOfflineMeta<string>(`draft_${conv.conversation_id}`);
+          if (cachedDraft) {
+            draftsCache.current[conv.conversation_id] = cachedDraft;
+          }
+        }
+      }
+      
+      const lastConvId = await db.getOfflineMeta<number>("lastSelectedConversation");
+      if (lastConvId) {
+        setSelectedConversation(lastConvId);
+        if (messageCache.current[lastConvId]) {
+          setMessages(messageCache.current[lastConvId]);
+          setChatLoading(false);
+        }
+      }
+    } catch (e) {
+      console.warn("Failed loading IndexedDB cache:", e);
+    }
+
     try {
       setError("");
       const me = await apiRequest<User>("/auth/me", "GET", undefined, token);
@@ -769,11 +885,11 @@ export default function Home() {
             ? apiRequest<Product[]>("/products", "GET", undefined, token)
             : me.role === "customer" && selectedBusinessCatalogId
               ? apiRequest<Product[]>(
-                  `/products?business_id=${selectedBusinessCatalogId}`,
-                  "GET",
-                  undefined,
-                  token,
-                )
+                `/products?business_id=${selectedBusinessCatalogId}`,
+                "GET",
+                undefined,
+                token,
+              )
               : Promise.resolve([]),
           me.role === "business"
             ? apiRequest("/dashboard/business", "GET", undefined, token)
@@ -799,6 +915,11 @@ export default function Home() {
 
       if (me.role === "admin") setAdminOverview(dashOrAdmin);
       else setDashboard(dashOrAdmin);
+
+      // Background cache sync
+      db.saveOfflineMeta("currentUser", me).catch(() => {});
+      db.saveOfflineMeta("profileForm", profileData).catch(() => {});
+      db.saveOfflineConversations(conv, token).catch(() => {});
 
 
     } catch (err) {
@@ -860,7 +981,7 @@ export default function Home() {
           if (content && content.quotation_id) {
             quoteIds.add(Number(content.quotation_id));
           }
-        } catch {}
+        } catch { }
       }
     }
     quoteIds.forEach((qId) => {
@@ -877,7 +998,7 @@ export default function Home() {
           }
           return { ...prev, [qId]: offers };
         });
-      }).catch(() => {});
+      }).catch(() => { });
 
       apiRequest<any>(
         `/quotations/${qId}`,
@@ -895,7 +1016,7 @@ export default function Home() {
           }
           return [qData, ...prev];
         });
-      }).catch(() => {});
+      }).catch(() => { });
     });
   }, [messages, token]);
 
@@ -952,6 +1073,9 @@ export default function Home() {
     const currentConvId = selectedConversation;
     activeRequestConvId.current = currentConvId;
 
+    // Save last selected conversation key
+    db.saveOfflineMeta("lastSelectedConversation", currentConvId).catch(() => {});
+
     // 1. Immediately apply cached messages if present, otherwise clear state and show loading
     if (messageCache.current[currentConvId]) {
       setMessages(messageCache.current[currentConvId]);
@@ -971,11 +1095,12 @@ export default function Home() {
       .then((data) => {
         // Prevent race condition: check if user already switched
         if (activeRequestConvId.current !== currentConvId) return;
-        
+
         // Cache and update state
         messageCache.current[currentConvId] = data;
         setMessages(data);
         setChatLoading(false);
+        db.saveOfflineMessages(data, currentConvId, token).catch(() => {});
       })
       .catch((e) => {
         if (activeRequestConvId.current !== currentConvId) return;
@@ -989,10 +1114,10 @@ export default function Home() {
       .replace("http://", "ws://")
       .replace("https://", "wss://");
     const ws = new WebSocket(wsUrl);
-    
+
     ws.onmessage = (event) => {
       const msg = JSON.parse(event.data);
-      
+
       if (msg.type === "status_initial") {
         setOnlineUsers(msg.online_users || []);
         return;
@@ -1007,11 +1132,15 @@ export default function Home() {
       }
       if (msg.type === "delete") {
         setMessages((prev) => prev.filter((m) => m.id !== msg.message_id));
+        db.initDb().then((idb) => {
+          const tx = idb.transaction("messages", "readwrite");
+          tx.objectStore("messages").delete(msg.message_id);
+        }).catch(() => {});
         return;
       }
       if (msg.type === "reaction") {
-        setMessages((prev) =>
-          prev.map((m) => {
+        setMessages((prev) => {
+          const next = prev.map((m) => {
             if (m.id === msg.message_id) {
               let parsedPayload = { text: m.content, type: "text", reactions: {} };
               const trimmedContent = m.content ? m.content.trim() : "";
@@ -1019,7 +1148,7 @@ export default function Home() {
                 if (trimmedContent.startsWith("{") && trimmedContent.endsWith("}")) {
                   parsedPayload = JSON.parse(trimmedContent);
                 }
-              } catch {}
+              } catch { }
               parsedPayload.reactions = msg.reactions;
               return {
                 ...m,
@@ -1027,14 +1156,38 @@ export default function Home() {
               };
             }
             return m;
-          })
-        );
+          });
+          const updatedMsg = next.find((m) => m.id === msg.message_id);
+          if (updatedMsg) {
+            db.saveOfflineMessages([updatedMsg], currentConvId, token).catch(() => {});
+          }
+          return next;
+        });
         return;
       }
 
-      setMessages((prev) => [...prev, msg]);
-      
       const isSystemMsg = msg.content === "__typing__" || msg.content === "__stop_typing__" || msg.content?.startsWith("__seen__:") || msg.content?.startsWith("__delete__:");
+
+      setMessages((prev) => {
+        const isSelfMsg = msg.sender_id === currentUser?.id;
+        let matched = false;
+        
+        let next = prev.map((m) => {
+          if (isSelfMsg && m.isSending && m.content === msg.content && !matched) {
+            matched = true;
+            return msg;
+          }
+          return m;
+        });
+
+        if (!matched && !isSystemMsg) {
+          next = [...next, msg];
+        }
+
+        db.saveOfflineMessages(next, currentConvId, token).catch(() => {});
+        return next;
+      });
+
       if (!isSystemMsg && msg.sender_id !== currentUser?.id) {
         let textToShow = msg.content;
         const trimmedContent = msg.content ? msg.content.trim() : "";
@@ -1043,13 +1196,13 @@ export default function Home() {
             const parsed = JSON.parse(trimmedContent);
             textToShow = parsed.content || parsed.text || "Shared product/quotation";
           }
-        } catch {}
+        } catch { }
 
         if (document.hidden || activeTabRef.current !== "chat" || selectedConversation !== msg.conversation_id) {
           const conv = conversations.find((c) => c.conversation_id === msg.conversation_id);
           const senderName = conv ? (conv.peer_business_name || conv.peer_name || conv.peer_email) : "Partner";
           const alertText = `New message from ${senderName}: ${textToShow}`;
-          
+
           notifyBrowser("New Chat Message", alertText);
           notifyInfo(alertText);
         }
@@ -1097,11 +1250,11 @@ export default function Home() {
             ? apiRequest<Product[]>("/products", "GET", undefined, token)
             : role === "customer" && selectedBusinessCatalogId
               ? apiRequest<Product[]>(
-                  `/products?business_id=${selectedBusinessCatalogId}`,
-                  "GET",
-                  undefined,
-                  token,
-                )
+                `/products?business_id=${selectedBusinessCatalogId}`,
+                "GET",
+                undefined,
+                token,
+              )
               : Promise.resolve([]),
           role === "business"
             ? apiRequest("/dashboard/business", "GET", undefined, token)
@@ -1157,12 +1310,13 @@ export default function Home() {
 
   const signOut = () => {
     if (token) {
-      apiRequest("/auth/logout", "POST", undefined, token).catch(() => {});
+      apiRequest("/auth/logout", "POST", undefined, token).catch(() => { });
     }
     setToken("");
     setCurrentUser(null);
     setSelectedConversation(null);
     setMessages([]);
+    db.clearAllOfflineCache().catch(() => {});
     localStorage.removeItem("chatcrm_token");
     localStorage.removeItem("chatcrm_refresh_token");
     localStorage.removeItem("chatcrm_role");
@@ -1246,9 +1400,73 @@ export default function Home() {
     setConversationsSidebarOpen(false);
   };
 
-  const handleSendMessage = (content: string) => {
-    if (!socket) return;
-    socket.send(content);
+  const handleSendMessage = async (content: string) => {
+    if (!selectedConversation) return;
+
+    // Clear draft from database on send
+    db.saveOfflineMeta(`draft_${selectedConversation}`, "").catch(() => {});
+
+    const isSocketOpen = socket && socket.readyState === WebSocket.OPEN;
+    if (!isOnline || !isSocketOpen) {
+      const tempId = `temp_${Date.now()}`;
+      const pendingMsg = {
+        id: tempId,
+        conversation_id: selectedConversation,
+        sender_id: currentUser?.id,
+        receiver_id: null,
+        content: content,
+        message_type: "text",
+        created_at: new Date().toISOString(),
+        isSending: true
+      };
+
+      setMessages((prev) => {
+        const next = [...prev, pendingMsg];
+        db.saveOfflineMessages(next, selectedConversation, token).catch(() => {});
+        return next;
+      });
+
+      db.addToOutbox({
+        temp_id: tempId,
+        conversation_id: selectedConversation,
+        content: content,
+        timestamp: pendingMsg.created_at
+      }).catch(() => {});
+
+      notifyInfo("Message queued offline");
+      return;
+    }
+
+    try {
+      socket.send(content);
+    } catch (err) {
+      console.error("Failed to send message via socket, queuing...", err);
+      // Fallback: queue if socket write fails
+      const tempId = `temp_${Date.now()}`;
+      const pendingMsg = {
+        id: tempId,
+        conversation_id: selectedConversation,
+        sender_id: currentUser?.id,
+        receiver_id: null,
+        content: content,
+        message_type: "text",
+        created_at: new Date().toISOString(),
+        isSending: true
+      };
+
+      setMessages((prev) => {
+        const next = [...prev, pendingMsg];
+        db.saveOfflineMessages(next, selectedConversation, token).catch(() => {});
+        return next;
+      });
+
+      db.addToOutbox({
+        temp_id: tempId,
+        conversation_id: selectedConversation,
+        content: content,
+        timestamp: pendingMsg.created_at
+      }).catch(() => {});
+    }
   };
 
   const handleSendProductCard = (product: any) => {
@@ -1329,7 +1547,7 @@ export default function Home() {
         if (!uploaded) return;
         image_url = uploaded;
       }
-      
+
       if (editingProduct) {
         await apiRequest(`/products/${editingProduct.id}`, "PUT", { ...productForm, image_url }, token);
         notifySuccess("Product updated");
@@ -1337,7 +1555,7 @@ export default function Home() {
         await apiRequest("/products", "POST", { ...productForm, image_url }, token);
         notifySuccess("Product saved");
       }
-      
+
       setProductForm({
         product_id: "",
         name: "",
@@ -1395,7 +1613,7 @@ export default function Home() {
     }
     setShowAddProductForm(!showAddProductForm);
   };
- 
+
   const deleteProduct = async (id: number) => {
     await apiRequest(`/products/${id}`, "DELETE", undefined, token);
     notifySuccess("Product deleted");
@@ -1462,7 +1680,7 @@ export default function Home() {
         token,
       );
       notifySuccess("Quotation generated successfully");
-      
+
       // Reset inputs
       setQuoteLines([{ productId: "", quantity: 1 }]);
       setQuoteDiscount(0);
@@ -1888,7 +2106,7 @@ export default function Home() {
     role === "business"
       ? Number(dashboard?.total_sales || 0)
       : orders.reduce((sum, item) => sum + Number(item.total_amount || 0), 0);
-  
+
   const newQuotations = quotations.filter((quotation: any) => {
     if (!quotation.created_at) return false;
     const created = new Date(quotation.created_at);
@@ -1898,16 +2116,16 @@ export default function Home() {
       created.getFullYear() === now.getFullYear()
     );
   }).length;
-  
+
   const completedOrders = orders.filter((order) => {
     const s = String(order.status || "").toLowerCase();
     return s.includes("deliver") || s.includes("complete");
   }).length;
-  
+
   const unpaidInvoices = invoices.filter(
     (invoice) => String(invoice.payment_status || "").toLowerCase() !== "paid",
   );
-  
+
   const unpaidAmount = unpaidInvoices.reduce(
     (sum, invoice) => sum + Number(invoice.grand_total || 0),
     0,
@@ -1966,7 +2184,7 @@ export default function Home() {
   };
 
   return (
-    <main 
+    <main
       className={cn(
         "mx-auto flex w-full max-w-full flex-col",
         activeTab === "chat"
@@ -2083,7 +2301,7 @@ export default function Home() {
                   <X className="h-4 w-4" />
                 </Button>
               </div>
-              
+
               {/* User badge */}
               <div className="mb-5 bg-[#F6F7FD] p-2.5 rounded-xl border border-slate-100 flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary font-bold text-xs uppercase">
@@ -2184,7 +2402,7 @@ export default function Home() {
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-[#6456F1] to-[#4A8DFF] text-white">
                 <MessageSquare className="h-5 w-5" />
               </div>
-              
+
               {/* Title & subtitle (expanded only) */}
               {!sidebarCollapsed && (
                 <div className="flex-1 min-w-0 animate-in fade-in duration-200">
@@ -2234,14 +2452,14 @@ export default function Home() {
                         const icon = tabIcon[tab];
                         const unreadNotifications = tab === "notifications" && notifications.some((n) => !n.is_read);
                         const unreadCount = unreadNotifications ? notifications.filter((n) => !n.is_read).length : 0;
-                        
+
                         return (
                           <button
                             key={tab}
                             className={cn(
                               "flex w-full items-center rounded-xl transition-colors cursor-pointer relative",
-                              sidebarCollapsed 
-                                ? "justify-center h-10 w-10 p-0" 
+                              sidebarCollapsed
+                                ? "justify-center h-10 w-10 p-0"
                                 : "justify-between px-3 h-10 text-sm font-medium",
                               isActive
                                 ? "bg-[#5A52F4] text-white"
@@ -2256,7 +2474,7 @@ export default function Home() {
                                 <span className="capitalize animate-in fade-in duration-200">{tab}</span>
                               )}
                             </span>
-                            
+
                             {/* Badge */}
                             {unreadCount > 0 && (
                               sidebarCollapsed ? (
@@ -2383,7 +2601,7 @@ export default function Home() {
                 Welcome back, {currentUser?.first_name}
               </h1>
             </div>
-            
+
             <div className="hidden sm:flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
@@ -2397,7 +2615,7 @@ export default function Home() {
                   </span>
                 )}
               </Button>
-              
+
 
               <div className="relative">
                 <button
@@ -2502,7 +2720,7 @@ export default function Home() {
                 ? "gap-0 lg:gap-4"
                 : "gap-4"
             )}>
-              
+
               {/* Left sidebar: active conversations selector */}
               {/* Left sidebar: active conversations selector */}
               <div className={cn(
@@ -2511,11 +2729,11 @@ export default function Home() {
                 !selectedConversation
                   ? "w-full lg:w-80 rounded-none border-x-0 border-y-0 shadow-none border-r border-slate-100 flex"
                   : cn(
-                      // If conversation is selected, render as a slide-over panel on desktop when open
-                      conversationsSidebarOpen
-                        ? "absolute inset-y-0 left-0 z-30 w-80 border-r border-slate-100 shadow-xl flex animate-in slide-in-from-left duration-200 rounded-none"
-                        : "hidden"
-                    )
+                    // If conversation is selected, render as a slide-over panel on desktop when open
+                    conversationsSidebarOpen
+                      ? "absolute inset-y-0 left-0 z-30 w-80 border-r border-slate-100 shadow-xl flex animate-in slide-in-from-left duration-200 rounded-none"
+                      : "hidden"
+                  )
               )}>
                 <div className="p-3 lg:py-4 lg:pr-4 lg:pl-7 space-y-0 lg:space-y-3.5 shrink-0 border-b border-slate-100 bg-slate-50/30">
                   <div className="hidden lg:flex items-center justify-between">
@@ -2602,13 +2820,13 @@ export default function Home() {
                       </div>
                     </div>
                   </div>
-                  
+
                   {/* Search & Add partner integrated input */}
                   <div className="relative flex items-center gap-1.5 w-full">
                     <div className="relative flex-1">
                       <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
                       <Input
-                        placeholder="Search chats or enter username..."
+                        placeholder="Search context.."
                         value={chatListQuery}
                         onChange={(e) => {
                           setChatListQuery(e.target.value);
@@ -2623,9 +2841,9 @@ export default function Home() {
                       />
                     </div>
                     {chatListQuery.trim() && (
-                      <Button 
-                        size="sm" 
-                        className="h-9 px-3 rounded-xl bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white font-semibold cursor-pointer shadow-xs hover:shadow-md transition-all border-none shrink-0" 
+                      <Button
+                        size="sm"
+                        className="h-9 px-3 rounded-xl bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white font-semibold cursor-pointer shadow-xs hover:shadow-md transition-all border-none shrink-0"
                         onClick={searchChatUsers}
                       >
                         Add
@@ -2679,7 +2897,7 @@ export default function Home() {
                     const isSelected = selectedConversation === c.conversation_id;
                     const peerName = c.peer_business_name || c.peer_name || "User";
                     const isOnline = onlineUsers.includes(c.peer_id);
-                    
+
                     return (
                       <button
                         key={c.conversation_id}
@@ -2696,7 +2914,7 @@ export default function Home() {
                       >
                         {/* Initial Avatar / Profile Photo */}
                         <div className="relative shrink-0">
-                          <div 
+                          <div
                             className={cn(
                               "h-9 w-9 rounded-full overflow-hidden flex items-center justify-center font-bold text-xs shadow-xs transition-all",
                               c.peer_profile_photo_url ? "cursor-pointer hover:ring-2 hover:ring-indigo-500/20 animate-in duration-200" : "",
@@ -2746,9 +2964,9 @@ export default function Home() {
 
               {/* Desktop slide-over backdrop overlay */}
               {selectedConversation && conversationsSidebarOpen && (
-                <div 
-                  className="hidden lg:block absolute inset-0 bg-slate-950/20 backdrop-blur-xs z-20 cursor-pointer lg:rounded-2xl animate-fade-in" 
-                  onClick={() => setConversationsSidebarOpen(false)} 
+                <div
+                  className="hidden lg:block absolute inset-0 bg-slate-950/20 backdrop-blur-xs z-20 cursor-pointer lg:rounded-2xl animate-fade-in"
+                  onClick={() => setConversationsSidebarOpen(false)}
                 />
               )}
 
@@ -2790,13 +3008,21 @@ export default function Home() {
                       onToggleConversationsSidebar={() => setConversationsSidebarOpen(!conversationsSidebarOpen)}
                       onZoomDp={(url, name) => setZoomedDp({ url, name })}
                       chatLoading={chatLoading}
+                      isOnline={isOnline}
+                      isSyncing={isSyncing}
+                      initialDraft={draftsCache.current[selectedConversation] || ""}
+                      onDraftChange={(convId, text) => {
+                        draftsCache.current[convId] = text;
+                        db.saveOfflineMeta(`draft_${convId}`, text).catch(() => {});
+                      }}
                       initialScrollPosition={scrollPositionCache.current[selectedConversation] || 0}
                       onScrollPositionChange={(convId, scrollTop) => {
                         scrollPositionCache.current[convId] = scrollTop;
+                        db.saveOfflineMeta(`scroll_${convId}`, scrollTop).catch(() => {});
                       }}
                     />
                   </div>
-                  
+
                   {/* Responsive Chat Records sidebar panel wrapper */}
                   <div className={cn("fixed inset-y-0 right-0 z-50 w-80 bg-white flex flex-col h-full shadow-2xl border-l border-slate-100 transition-transform duration-300 ease-in-out transform", showMobileRecords ? "translate-x-0" : "translate-x-full")}>
                     <div className="flex items-center justify-between p-3.5 border-b bg-slate-50 shrink-0">
@@ -3332,7 +3558,7 @@ export default function Home() {
                 const products = searchResult.products || [];
                 const orders = searchResult.orders || [];
                 const invoices = searchResult.invoices || [];
-                
+
                 const totalCount = users.length + products.length + orders.length + invoices.length;
                 const hasResults = totalCount > 0;
 
@@ -3553,11 +3779,11 @@ export default function Home() {
 
       {/* Premium DP Lightbox/Zoom Modal */}
       {zoomedDp && (
-        <div 
+        <div
           className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 backdrop-blur-md p-4 animate-in fade-in duration-200"
           onClick={() => setZoomedDp(null)}
         >
-          <div 
+          <div
             className="relative bg-white/5 border border-white/10 rounded-3xl p-3 shadow-2xl max-w-sm md:max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col items-center"
             onClick={(e) => e.stopPropagation()}
           >
@@ -3570,16 +3796,16 @@ export default function Home() {
             >
               <X className="h-4 w-4" />
             </Button>
-            
+
             {/* Zoomed Image */}
             <div className="w-full aspect-square rounded-2xl overflow-hidden bg-black/40 border border-white/5 shadow-inner">
-              <img 
-                src={zoomedDp.url} 
-                alt={zoomedDp.name} 
+              <img
+                src={zoomedDp.url}
+                alt={zoomedDp.name}
                 className="w-full h-full object-cover select-none animate-in zoom-in-95 duration-300"
               />
             </div>
-            
+
             {/* User Title */}
             <div className="mt-3 text-center w-full px-2">
               <p className="font-bold text-sm text-white truncate">{zoomedDp.name}</p>
