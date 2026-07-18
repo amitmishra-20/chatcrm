@@ -329,6 +329,41 @@ export default function Home() {
   useEffect(() => {
     activeTabRef.current = activeTab;
   }, [activeTab]);
+
+  // Dynamic height recalculation helper to completely anchor inputs and clear system offsets
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const recalculateHeight = () => {
+      const vh = window.innerHeight * 0.01;
+      document.documentElement.style.setProperty("--vh", `${vh}px`);
+    };
+
+    recalculateHeight();
+
+    window.addEventListener("resize", recalculateHeight);
+    window.addEventListener("orientationchange", recalculateHeight);
+    
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", recalculateHeight);
+      window.visualViewport.addEventListener("scroll", recalculateHeight);
+    }
+
+    // Force recalculation after a short delay to account for keyboard or routing transitions
+    const timer = setTimeout(recalculateHeight, 150);
+
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("resize", recalculateHeight);
+      window.removeEventListener("orientationchange", recalculateHeight);
+      
+      if (window.visualViewport) {
+        window.visualViewport.removeEventListener("resize", recalculateHeight);
+        window.visualViewport.removeEventListener("scroll", recalculateHeight);
+      }
+    };
+  }, [activeTab, selectedConversation]);
+
   const [error, setError] = useState("");
 
   const notifiedIdsRef = useRef<Set<number>>(new Set());
@@ -1932,12 +1967,15 @@ export default function Home() {
   };
 
   return (
-    <main className={cn(
-      "mx-auto flex w-full max-w-full flex-col overflow-x-hidden",
-      activeTab === "chat"
-        ? "h-[100dvh] h-[100svh] min-h-[100dvh] overflow-hidden gap-0 p-0"
-        : "min-h-screen gap-3.5 p-3 lg:p-4"
-    )}>
+    <main 
+      className={cn(
+        "mx-auto flex w-full max-w-full flex-col overflow-x-hidden",
+        activeTab === "chat"
+          ? "overflow-hidden gap-0 p-0"
+          : "min-h-screen gap-3.5 p-3 lg:p-4"
+      )}
+      style={activeTab === "chat" ? { height: "calc(var(--vh, 1vh) * 100)" } : undefined}
+    >
       {/* Mobile Top Header Bar */}
       <header className={cn(
         "lg:hidden flex items-center justify-between bg-white border-[#E7E8EE] p-3 shadow-xs",
@@ -2116,7 +2154,7 @@ export default function Home() {
       <div className={cn(
         "flex flex-col lg:flex-row w-full",
         activeTab === "chat"
-          ? "flex-1 min-h-0 h-full overflow-hidden gap-0"
+          ? "flex-1 min-h-0 overflow-hidden gap-0"
           : "min-h-[calc(100vh-2rem)] gap-4"
       )}>
         {/* Navigation Sidebar */}
@@ -2331,7 +2369,7 @@ export default function Home() {
         <section className={cn(
           "min-w-0 flex-1 overflow-hidden",
           activeTab === "chat"
-            ? "flex-1 h-full w-full p-0 border-none rounded-none bg-transparent shadow-none"
+            ? "flex-1 min-h-0 w-full p-0 border-none rounded-none bg-white shadow-none"
             : "rounded-2xl border border-[#E7E8EE] bg-[#F8F9FD] p-4 shadow-[0_20px_44px_rgba(23,28,38,0.07)] md:p-6"
         )}>
           <header className={cn(
@@ -2460,7 +2498,7 @@ export default function Home() {
 
           {activeTab === "chat" && (
             <div className={cn(
-              "flex flex-col lg:flex-row w-full h-full min-h-0 overflow-hidden relative animate-in fade-in duration-150",
+              "flex flex-col lg:flex-row w-full flex-1 min-h-0 overflow-hidden relative animate-in fade-in duration-150 bg-white",
               selectedConversation
                 ? "gap-0 lg:gap-4"
                 : "gap-4"
@@ -2718,9 +2756,9 @@ export default function Home() {
               {/* Middle & Right: Chat Area + Chat Drawer records side-by-side */}
               {selectedConversation ? (
                 <div className={cn(
-                  "flex-1 flex flex-col h-full overflow-hidden bg-white rounded-none border-0 shadow-none"
+                  "flex-1 flex flex-col min-h-0 overflow-hidden bg-white rounded-none border-0 shadow-none"
                 )}>
-                  <div className="flex-1 min-w-0 h-full">
+                  <div className="flex-1 min-w-0 flex flex-col min-h-0">
                     <ChatHub
                       token={token}
                       currentUser={currentUser}

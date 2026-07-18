@@ -508,7 +508,7 @@ export default function ChatHub({
   return (
     <div
       onDragEnter={handleDrag}
-      className="flex flex-col h-full bg-white relative w-full overflow-hidden"
+      className="flex flex-col flex-1 min-h-0 bg-white relative w-full overflow-hidden"
     >
       {/* Pinned Messages Bar */}
       {pinnedMessages.length > 0 && (
