@@ -122,6 +122,7 @@ def list_conversations(db: Session = Depends(get_db), user: User = Depends(get_c
                 "peer_user_id": peer.user_id if peer else None,
                 "peer_email": peer.email if peer else None,
                 "peer_business_name": peer.business_name if peer else None,
+                "peer_profile_photo_url": peer.profile_photo_url if peer else None,
             }
         )
     return output
@@ -162,6 +163,7 @@ def search_chat_users(q: str, db: Session = Depends(get_db), user: User = Depend
             "email": item.email,
             "role": item.role,
             "business_name": item.business_name,
+            "profile_photo_url": item.profile_photo_url,
         }
         for item in users
     ]

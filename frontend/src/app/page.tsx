@@ -2435,13 +2435,28 @@ export default function Home() {
                     return (
                       <button
                         key={`search-${user.id}`}
-                        className="flex w-full items-center justify-between rounded-xl border border-slate-150 bg-[#FBFBFF] p-3 text-left text-xs hover:bg-slate-50/80 transition-all cursor-pointer"
+                        className="flex w-full items-center justify-between rounded-xl border border-slate-150 bg-[#FBFBFF] p-3 text-left text-xs hover:bg-slate-50/80 transition-all cursor-pointer gap-3"
                         onClick={() => {
                           connectUser(user);
                           setChatResults([]);
                           setChatQuery("");
                         }}
                       >
+                        {/* Search result avatar */}
+                        <div className="relative shrink-0">
+                          <div className="h-8 w-8 rounded-full overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center font-bold text-xs text-indigo-600">
+                            {user.profile_photo_url ? (
+                              <img
+                                src={user.profile_photo_url.startsWith("http") ? user.profile_photo_url : apiUrl(user.profile_photo_url)}
+                                alt={user.full_name}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <span>{(user.full_name || "U").charAt(0).toUpperCase()}</span>
+                            )}
+                          </div>
+                        </div>
+
                         <div className="min-w-0 flex-1">
                           <p className="font-bold text-slate-800">{user.full_name}</p>
                           <p className="text-[10px] text-muted-foreground truncate">{user.user_id}</p>
@@ -2472,15 +2487,23 @@ export default function Home() {
                             : "border-transparent bg-transparent hover:bg-slate-50/60"
                         )}
                       >
-                        {/* Initial Avatar */}
+                        {/* Initial Avatar / Profile Photo */}
                         <div className="relative shrink-0">
                           <div className={cn(
-                            "h-9 w-9 rounded-full flex items-center justify-center font-bold text-xs shadow-xs",
+                            "h-9 w-9 rounded-full overflow-hidden flex items-center justify-center font-bold text-xs shadow-xs",
                             isSelected
                               ? "bg-indigo-600 text-white"
                               : "bg-gradient-to-br from-indigo-500/10 to-blue-500/10 border border-indigo-100 text-indigo-600"
                           )}>
-                            {peerName.charAt(0).toUpperCase()}
+                            {c.peer_profile_photo_url ? (
+                              <img
+                                src={c.peer_profile_photo_url.startsWith("http") ? c.peer_profile_photo_url : apiUrl(c.peer_profile_photo_url)}
+                                alt={peerName}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <span>{peerName.charAt(0).toUpperCase()}</span>
+                            )}
                           </div>
                           {isOnline && (
                             <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />

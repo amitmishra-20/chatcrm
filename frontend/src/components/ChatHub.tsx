@@ -507,13 +507,22 @@ export default function ChatHub({
               <ChevronLeft className="h-5 w-5" />
             </Button>
           )}
-          <div className="relative">
+          <div className="relative shrink-0">
             {(() => {
               const conv = conversations.find((c) => c.conversation_id === selectedConversation);
               const peerName = conv ? (conv.peer_business_name || conv.peer_name || conv.peer_email || "U") : "U";
+              const peerPhoto = conv ? conv.peer_profile_photo_url : null;
               return (
-                <div className="h-10 w-10 rounded-full bg-gradient-to-br from-indigo-500 to-indigo-600 text-white flex items-center justify-center font-bold text-sm shadow-md shadow-indigo-500/10">
-                  {peerName.charAt(0).toUpperCase()}
+                <div className="h-10 w-10 rounded-full overflow-hidden bg-gradient-to-br from-indigo-500 to-indigo-600 text-white flex items-center justify-center font-bold text-sm shadow-md shadow-indigo-500/10 border border-slate-100">
+                  {peerPhoto ? (
+                    <img
+                      src={getImgUrl(peerPhoto)}
+                      alt={peerName}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span>{peerName.charAt(0).toUpperCase()}</span>
+                  )}
                 </div>
               );
             })()}
