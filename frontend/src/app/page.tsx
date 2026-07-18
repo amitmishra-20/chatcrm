@@ -52,6 +52,10 @@ import QuotationsTab from "@/components/QuotationsTab";
 import OrdersTab from "@/components/OrdersTab";
 import InvoicesTab from "@/components/InvoicesTab";
 import ProductsTab from "@/components/ProductsTab";
+import ProfileTab from "@/components/ProfileTab";
+import SearchTab from "@/components/SearchTab";
+import NotificationsTab from "@/components/NotificationsTab";
+import AdminTab from "@/components/AdminTab";
 import * as db from "@/utils/db";
 
 type Role = "customer" | "business" | "admin";
@@ -3088,259 +3092,21 @@ export default function Home() {
           )}
 
           {activeTab === "profile" && (
-            <Card className="border-[#E8EAF5] bg-white animate-in fade-in duration-150">
-              <CardHeader>
-                <CardTitle>Profile Vault</CardTitle>
-                <CardDescription>
-                  Modify personal information and corporate details.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {/* Photo & Logo Upload Headers */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-4 border-b">
-                  <div className="space-y-2">
-                    <p className="text-xs font-semibold text-slate-700">Profile Photo</p>
-                    {profileForm.profile_photo_url && (
-                      <img
-                        src={profileForm.profile_photo_url.startsWith("http") ? profileForm.profile_photo_url : apiUrl(profileForm.profile_photo_url)}
-                        alt="Avatar"
-                        className="h-16 w-16 rounded-full object-cover border border-indigo-100"
-                      />
-                    )}
-                    <div className="flex gap-2">
-                      <Input
-                        type="file"
-                        accept="image/*"
-                        className="text-xs max-w-[200px]"
-                        onChange={(e) => setProfilePhotoFile(e.target.files?.[0] || null)}
-                      />
-                      <Button
-                        size="sm"
-                        type="button"
-                        disabled={!profilePhotoFile || uploadingPhoto}
-                        onClick={uploadProfilePhoto}
-                      >
-                        {uploadingPhoto ? "..." : "Upload"}
-                      </Button>
-                    </div>
-                  </div>
-
-                  {role === "business" && (
-                    <div className="space-y-2">
-                      <p className="text-xs font-semibold text-slate-700">Company Logo</p>
-                      {profileForm.company_logo_url && (
-                        <img
-                          src={profileForm.company_logo_url.startsWith("http") ? profileForm.company_logo_url : apiUrl(profileForm.company_logo_url)}
-                          alt="Logo"
-                          className="h-16 w-24 object-contain border border-indigo-100 p-1 bg-white"
-                        />
-                      )}
-                      <div className="flex gap-2">
-                        <Input
-                          type="file"
-                          accept="image/*"
-                          className="text-xs max-w-[200px]"
-                          onChange={(e) => setCompanyLogoFile(e.target.files?.[0] || null)}
-                        />
-                        <Button
-                          size="sm"
-                          type="button"
-                          disabled={!companyLogoFile || uploadingLogo}
-                          onClick={uploadCompanyLogo}
-                        >
-                          {uploadingLogo ? "..." : "Upload"}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  <label className="space-y-1 text-sm font-medium text-[#4B5475]">
-                    First Name
-                    <Input
-                      value={profileForm.first_name || ""}
-                      onChange={(e) =>
-                        setProfileForm({
-                          ...profileForm,
-                          first_name: e.target.value,
-                        })
-                      }
-                    />
-                  </label>
-                  <label className="space-y-1 text-sm font-medium text-[#4B5475]">
-                    Last Name
-                    <Input
-                      value={profileForm.last_name || ""}
-                      onChange={(e) =>
-                        setProfileForm({
-                          ...profileForm,
-                          last_name: e.target.value,
-                        })
-                      }
-                    />
-                  </label>
-                  <label className="space-y-1 text-sm font-medium text-[#4B5475]">
-                    Mobile Contact
-                    <Input
-                      value={profileForm.mobile_number || ""}
-                      onChange={(e) =>
-                        setProfileForm({
-                          ...profileForm,
-                          mobile_number: e.target.value,
-                        })
-                      }
-                    />
-                  </label>
-                  <label className="space-y-1 text-sm font-medium text-[#4B5475]">
-                    Shipping/Default Address
-                    <Input
-                      value={profileForm.default_address || ""}
-                      onChange={(e) =>
-                        setProfileForm({
-                          ...profileForm,
-                          default_address: e.target.value,
-                        })
-                      }
-                    />
-                  </label>
-                  <label className="space-y-1 text-sm font-medium text-[#4B5475]">
-                    WhatsApp Number
-                    <Input
-                      placeholder="e.g. +919876543210"
-                      value={profileForm.whatsapp_number || ""}
-                      onChange={(e) =>
-                        setProfileForm({
-                          ...profileForm,
-                          whatsapp_number: e.target.value,
-                        })
-                      }
-                    />
-                  </label>
-                  <label className="space-y-1 text-sm font-medium text-[#4B5475]">
-                    Social Platform Info
-                    <Input
-                      placeholder="e.g. Instagram: @mybiz, Telegram: @biz_support"
-                      value={profileForm.social_platform_info || ""}
-                      onChange={(e) =>
-                        setProfileForm({
-                          ...profileForm,
-                          social_platform_info: e.target.value,
-                        })
-                      }
-                    />
-                  </label>
-                  <label className="space-y-1 text-sm font-medium text-[#4B5475] md:col-span-2">
-                    Saved Addresses List (one per line)
-                    <textarea
-                      className="flex min-h-[80px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 text-slate-800"
-                      placeholder="Add one address per line to save them for future checkouts"
-                      value={profileForm.address || ""}
-                      onChange={(e) =>
-                        setProfileForm({
-                          ...profileForm,
-                          address: e.target.value,
-                        })
-                      }
-                    />
-                  </label>
-
-                  {role === "business" && (
-                    <>
-                      <label className="space-y-1 text-sm font-medium text-[#4B5475]">
-                        Business Legal Name
-                        <Input
-                          value={profileForm.business_name || ""}
-                          onChange={(e) =>
-                            setProfileForm({
-                              ...profileForm,
-                              business_name: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                      <label className="space-y-1 text-sm font-medium text-[#4B5475]">
-                        GSTIN
-                        <Input
-                          value={profileForm.gst_number || ""}
-                          onChange={(e) =>
-                            setProfileForm({
-                              ...profileForm,
-                              gst_number: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                      <label className="space-y-1 text-sm font-medium text-[#4B5475]">
-                        Owner/Representative Name
-                        <Input
-                          value={profileForm.owner_name || ""}
-                          onChange={(e) =>
-                            setProfileForm({
-                              ...profileForm,
-                              owner_name: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                      <label className="space-y-1 text-sm font-medium text-[#4B5475]">
-                        Business Address
-                        <Input
-                          value={profileForm.business_address || ""}
-                          onChange={(e) =>
-                            setProfileForm({
-                              ...profileForm,
-                              business_address: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                      <label className="space-y-1 text-sm font-medium text-[#4B5475]">
-                        Contact Options
-                        <Input
-                          value={profileForm.contact_details || ""}
-                          onChange={(e) =>
-                            setProfileForm({
-                              ...profileForm,
-                              contact_details: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                      <label className="space-y-1 text-sm font-medium text-[#4B5475]">
-                        Bank Account Information
-                        <Input
-                          value={profileForm.bank_details || ""}
-                          onChange={(e) =>
-                            setProfileForm({
-                              ...profileForm,
-                              bank_details: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                      <label className="space-y-1 text-sm font-medium text-[#4B5475] md:col-span-2">
-                        Invoice/Quotation Footer Terms & Notes
-                        <textarea
-                          className="flex min-h-[60px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 text-slate-800"
-                          placeholder="E.g. 1. Terms of payment. 2. Warranty details. 3. Bank routing info."
-                          value={profileForm.invoice_footer || ""}
-                          onChange={(e) =>
-                            setProfileForm({
-                              ...profileForm,
-                              invoice_footer: e.target.value,
-                            })
-                          }
-                        />
-                      </label>
-                    </>
-                  )}
-                </div>
-                <Button className="w-full font-semibold py-4" onClick={saveProfile}>
-                  Save Profile Settings
-                </Button>
-              </CardContent>
-            </Card>
+            <ProfileTab
+              profileForm={profileForm}
+              setProfileForm={setProfileForm}
+              role={role}
+              uploadProfilePhoto={uploadProfilePhoto}
+              uploadCompanyLogo={uploadCompanyLogo}
+              uploadingPhoto={uploadingPhoto}
+              uploadingLogo={uploadingLogo}
+              profilePhotoFile={profilePhotoFile}
+              setProfilePhotoFile={setProfilePhotoFile}
+              companyLogoFile={companyLogoFile}
+              setCompanyLogoFile={setCompanyLogoFile}
+              saveProfile={saveProfile}
+              apiUrl={apiUrl}
+            />
           )}
 
           {activeTab === "products" && (
@@ -3487,292 +3253,37 @@ export default function Home() {
           )}
 
           {activeTab === "notifications" && (
-            <div className="space-y-3 animate-in fade-in duration-150 w-full h-full">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-                <div>
-                  <h2 className="text-2xl font-semibold text-[#1A1C29]">Notifications</h2>
-                  <p className="text-xs text-muted-foreground mt-0.5">Stay updated on sales activities and transactions.</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <UiBadge variant="secondary">
-                    {unreadNotificationCount} unread
-                  </UiBadge>
-                  {unreadNotificationCount > 0 && (
-                    <Button variant="outline" size="sm" className="h-8 text-xs" onClick={markAllNotificationsAsRead}>
-                      Mark all read
-                    </Button>
-                  )}
-                  {notifications.length > 0 && (
-                    <Button variant="destructive" size="sm" className="h-8 text-xs bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-700 border-none" onClick={clearAllNotifications}>
-                      Clear all
-                    </Button>
-                  )}
-                </div>
-              </div>
-              {notifications.map((n) => (
-                <div
-                  key={n.id}
-                  className="rounded-xl border border-[#E8EAF5] bg-white p-3"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-semibold">{n.title}</p>
-                    <Badge
-                      text={n.is_read ? "read" : "new"}
-                      tone={n.is_read ? "gray" : "teal"}
-                    />
-                  </div>
-                  <p className="text-xs text-[#74809F]">{n.message}</p>
-                  <p className="mt-1 text-[11px] text-[#98A0BC]">
-                    {n.created_at
-                      ? new Date(n.created_at).toLocaleString()
-                      : ""}
-                  </p>
-                </div>
-              ))}
-            </div>
+            <NotificationsTab
+              notifications={notifications}
+              unreadNotificationCount={unreadNotificationCount}
+              markAllNotificationsAsRead={markAllNotificationsAsRead}
+              clearAllNotifications={clearAllNotifications}
+            />
           )}
 
           {activeTab === "search" && (
-            <div className="space-y-6 animate-in fade-in duration-150 w-full h-full">
-              <div>
-                <h2 className="text-2xl font-semibold text-[#1A1C29]">Global Search</h2>
-                <p className="text-xs text-muted-foreground mt-0.5">Lookup client partners, active inventory products, order items, and billing invoices.</p>
-              </div>
-
-              {/* Search Bar Wrapper */}
-              <div className="flex gap-2 bg-white p-2 rounded-2xl border border-[#E8EAF5] shadow-xs">
-                <Input
-                  className="flex-1 bg-transparent border-none focus-visible:ring-0 focus-visible:ring-offset-0 text-sm h-10 px-2"
-                  placeholder="Type to search users, products, orders, invoices..."
-                  value={searchText}
-                  onChange={(e) => setSearchText(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && runSearch()}
-                />
-                <Button className="h-10 px-6 font-bold shadow-xs bg-primary hover:bg-primary/95 text-white" onClick={runSearch}>
-                  Search
-                </Button>
-              </div>
-
-              {searchResult && (() => {
-                const users = searchResult.users || [];
-                const products = searchResult.products || [];
-                const orders = searchResult.orders || [];
-                const invoices = searchResult.invoices || [];
-
-                const totalCount = users.length + products.length + orders.length + invoices.length;
-                const hasResults = totalCount > 0;
-
-                if (!hasResults) {
-                  return (
-                    <Card className="border-[#E8EAF5] bg-white rounded-2xl p-8 text-center max-w-md mx-auto shadow-xs">
-                      <Search className="h-10 w-10 text-slate-300 animate-pulse mx-auto mb-2" />
-                      <p className="font-bold text-slate-800 text-sm">No Matching Records</p>
-                      <p className="text-xs text-muted-foreground mt-1">We couldn't find any results matching your search terms. Double check spelling or try a different term.</p>
-                    </Card>
-                  );
-                }
-
-                return (
-                  <div className="space-y-4">
-                    {/* Category Filter Tabs */}
-                    <div className="flex flex-wrap gap-1.5 border-b pb-3">
-                      {[
-                        { id: "all", label: "All Results", count: totalCount },
-                        { id: "users", label: "Partners", count: users.length },
-                        { id: "products", label: "Catalog", count: products.length },
-                        { id: "orders", label: "Orders", count: orders.length },
-                        { id: "invoices", label: "Invoices", count: invoices.length }
-                      ].map((cat) => (
-                        <button
-                          key={cat.id}
-                          className={cn(
-                            "px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition-all",
-                            searchCategory === cat.id
-                              ? "bg-indigo-600 border-indigo-600 text-white shadow-xs"
-                              : "bg-white border-slate-100 hover:bg-slate-50 text-slate-600"
-                          )}
-                          onClick={() => setSearchCategory(cat.id as any)}
-                        >
-                          {cat.label}
-                          <span className={cn(
-                            "text-[10px] px-1.5 py-0.5 rounded-full font-bold",
-                            searchCategory === cat.id ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
-                          )}>
-                            {cat.count}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-
-                    {/* Results Container panels */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {/* 1. Users segment */}
-                      {(searchCategory === "all" || searchCategory === "users") && users.length > 0 && (
-                        <div className="space-y-3 md:col-span-2">
-                          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider px-1">Partners / Users</h3>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                            {users.map((u: any) => (
-                              <Card key={u.id} className="p-4 border-[#E8EAF5] bg-white rounded-2xl shadow-[0_4px_15px_rgba(0,0,0,0.02)] hover:shadow-[0_6px_20px_rgba(0,0,0,0.04)] transition-all flex items-center justify-between gap-3">
-                                <div className="flex items-center gap-3">
-                                  <div className="h-10 w-10 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xs uppercase border border-indigo-100">
-                                    {(u.first_name || "?").charAt(0)}{(u.last_name || "").charAt(0)}
-                                  </div>
-                                  <div className="min-w-0">
-                                    <p className="font-bold text-xs text-slate-800 truncate">{u.first_name} {u.last_name}</p>
-                                    <p className="text-[10px] text-muted-foreground truncate">{u.user_id} • {u.email}</p>
-                                    {u.business_name && (
-                                      <p className="text-[10px] text-indigo-600 font-extrabold uppercase tracking-wide mt-0.5">{u.business_name}</p>
-                                    )}
-                                  </div>
-                                </div>
-                                <div className="flex items-center gap-2 shrink-0">
-                                  <UiBadge variant={u.role === "business" ? "success" : "warning"} className="text-[9px] uppercase font-extrabold tracking-wider px-2 py-0.5 rounded-full">
-                                    {u.role}
-                                  </UiBadge>
-                                  {role !== "admin" && (
-                                    <Button
-                                      size="sm"
-                                      className="h-8 text-[11px] font-bold px-3 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100 border-none shadow-none"
-                                      onClick={() => connectUser(u)}
-                                    >
-                                      Chat
-                                    </Button>
-                                  )}
-                                </div>
-                              </Card>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* 2. Products segment */}
-                      {(searchCategory === "all" || searchCategory === "products") && products.length > 0 && (
-                        <div className="space-y-3 md:col-span-2">
-                          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider px-1">Inventory Products</h3>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                            {products.map((p: any) => (
-                              <Card key={p.id} className="p-4 border-[#E8EAF5] bg-white rounded-2xl shadow-[0_4px_15px_rgba(0,0,0,0.02)] hover:shadow-[0_6px_20px_rgba(0,0,0,0.04)] transition-all flex items-center justify-between gap-3">
-                                <div className="flex items-center gap-3">
-                                  <div className="h-10 w-10 rounded-xl bg-slate-50 flex items-center justify-center shrink-0 border border-slate-100">
-                                    <Boxes className="h-5 w-5 text-indigo-500" />
-                                  </div>
-                                  <div className="min-w-0">
-                                    <p className="font-bold text-xs text-slate-800 truncate">{p.name}</p>
-                                    <p className="text-[10px] text-muted-foreground truncate">SKU: {p.sku_code || p.product_id || "N/A"} • {p.category}</p>
-                                  </div>
-                                </div>
-                                <div className="text-right shrink-0">
-                                  <p className="font-bold text-xs text-indigo-600">{formatCurrency(p.unit_price)}</p>
-                                  <p className="text-[9px] mt-0.5 text-muted-foreground">Qty: {p.available_quantity}</p>
-                                </div>
-                              </Card>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* 3. Orders segment */}
-                      {(searchCategory === "all" || searchCategory === "orders") && orders.length > 0 && (
-                        <div className="space-y-3 md:col-span-2">
-                          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider px-1">Customer Orders</h3>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                            {orders.map((o: any) => (
-                              <Card key={o.id} className="p-4 border-[#E8EAF5] bg-white rounded-2xl shadow-[0_4px_15px_rgba(0,0,0,0.02)] hover:shadow-[0_6px_20px_rgba(0,0,0,0.04)] transition-all flex items-center justify-between gap-3">
-                                <div className="flex items-center gap-3">
-                                  <div className="h-10 w-10 rounded-xl bg-slate-50 flex items-center justify-center shrink-0 border border-slate-100">
-                                    <ShoppingCart className="h-5 w-5 text-indigo-500" />
-                                  </div>
-                                  <div className="min-w-0">
-                                    <p className="font-bold text-xs text-slate-800 truncate">Order {o.order_id}</p>
-                                    <p className="text-[10px] text-muted-foreground truncate">Ship: {o.delivery_address || "-"}</p>
-                                  </div>
-                                </div>
-                                <div className="text-right flex flex-col items-end gap-0.5 shrink-0">
-                                  <UiBadge variant={statusTone(o.status) as any} className="text-[9px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full">
-                                    {o.status}
-                                  </UiBadge>
-                                  <p className="font-extrabold text-xs text-slate-700 mt-0.5">{formatCurrency(o.total_amount)}</p>
-                                </div>
-                              </Card>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* 4. Invoices segment */}
-                      {(searchCategory === "all" || searchCategory === "invoices") && invoices.length > 0 && (
-                        <div className="space-y-3 md:col-span-2">
-                          <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider px-1">Billing Invoices</h3>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                            {invoices.map((i: any) => (
-                              <Card key={i.id} className="p-4 border-[#E8EAF5] bg-white rounded-2xl shadow-[0_4px_15px_rgba(0,0,0,0.02)] hover:shadow-[0_6px_20px_rgba(0,0,0,0.04)] transition-all flex items-center justify-between gap-3">
-                                <div className="flex items-center gap-3">
-                                  <div className="h-10 w-10 rounded-xl bg-slate-50 flex items-center justify-center shrink-0 border border-slate-100">
-                                    <FileText className="h-5 w-5 text-indigo-500" />
-                                  </div>
-                                  <div className="min-w-0">
-                                    <p className="font-bold text-xs text-slate-800 truncate">Invoice {i.invoice_number}</p>
-                                    <p className="text-[10px] text-muted-foreground truncate">Order: {i.order_id}</p>
-                                  </div>
-                                </div>
-                                <div className="text-right flex flex-col items-end gap-1 shrink-0">
-                                  <UiBadge variant={statusTone(i.payment_status) as any} className="text-[9px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full">
-                                    {i.payment_status}
-                                  </UiBadge>
-                                  <a
-                                    href={invoiceDownloadUrl(i.invoice_number)}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="text-[10px] font-bold text-indigo-600 hover:underline flex items-center gap-0.5 mt-0.5"
-                                  >
-                                    Download PDF
-                                  </a>
-                                </div>
-                              </Card>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
+            <SearchTab
+              searchText={searchText}
+              setSearchText={setSearchText}
+              runSearch={runSearch}
+              searchResult={searchResult}
+              searchCategory={searchCategory}
+              setSearchCategory={setSearchCategory}
+              connectUser={connectUser}
+              role={role}
+              formatCurrency={formatCurrency}
+              statusTone={statusTone}
+              invoiceDownloadUrl={invoiceDownloadUrl}
+            />
           )}
 
           {activeTab === "admin" && role === "admin" && (
-            <div className="space-y-4 animate-in fade-in duration-150 w-full h-full">
-              <h2 className="text-2xl">Admin Sphere</h2>
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-                <Kpi title="Customers" value={adminOverview?.customers ?? 0} />
-                <Kpi
-                  title="Businesses"
-                  value={adminOverview?.businesses ?? 0}
-                />
-                <Kpi title="Orders" value={adminOverview?.orders ?? 0} />
-                <Kpi title="Invoices" value={adminOverview?.invoices ?? 0} />
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <input
-                  className="soft-input max-w-60"
-                  placeholder="User numeric ID"
-                  value={manageUserId}
-                  onChange={(e) => setManageUserId(e.target.value)}
-                />
-                <button
-                  className="soft-button"
-                  onClick={() => manageUser("suspend")}
-                >
-                  Suspend
-                </button>
-                <button
-                  className="soft-button"
-                  onClick={() => manageUser("activate")}
-                >
-                  Activate
-                </button>
-              </div>
-            </div>
+            <AdminTab
+              adminOverview={adminOverview}
+              manageUserId={manageUserId}
+              setManageUserId={setManageUserId}
+              manageUser={manageUser}
+            />
           )}
         </section>
       </div>
@@ -3848,37 +3359,4 @@ export default function Home() {
   );
 }
 
-function Kpi({ title, value }: { title: string; value: number | string }) {
-  return (
-    <Card className="border-[#ECEEFA]">
-      <CardHeader className="pb-2">
-        <p className="text-xs uppercase tracking-wide text-[#7C819B]">
-          {title}
-        </p>
-      </CardHeader>
-      <CardContent>
-        <p className="text-3xl font-semibold text-[#191B2C]">
-          {value}
-        </p>
-      </CardContent>
-    </Card>
-  );
-}
 
-function Badge({
-  text,
-  tone = "teal",
-}: {
-  text: string;
-  tone?: "teal" | "orange" | "gray" | "red";
-}) {
-  const variant =
-    tone === "orange"
-      ? "warning"
-      : tone === "gray"
-        ? "secondary"
-        : tone === "red"
-          ? "danger"
-          : "default";
-  return <UiBadge variant={variant as any}>{text}</UiBadge>;
-}
