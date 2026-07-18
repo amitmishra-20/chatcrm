@@ -1,8 +1,13 @@
 # Deployment Guide
 
 ## Step 0: Push Local Changes to GitHub
-On your local computer, make sure your changes are merged to the `main` branch and pushed:
+On your local computer, push the changes to both `child-branch` and `main` branches:
 ```bash
+# Push the active child-branch
+git checkout child-branch
+git push origin child-branch
+
+# Merge changes to main and push
 git checkout main
 git merge child-branch
 git push origin main
