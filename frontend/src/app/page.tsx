@@ -2303,10 +2303,10 @@ export default function Home() {
       className={cn(
         "mx-auto flex w-full max-w-full flex-col bg-[#F8F9FD]",
         activeTab === "chat"
-          ? "h-screen max-h-screen overflow-hidden gap-3.5 p-3 lg:p-4"
+          ? "h-screen max-h-screen overflow-hidden gap-3.5 pt-3 px-3 pb-0 lg:p-4"
           : "min-h-screen gap-3.5 p-3 lg:p-4 overflow-x-hidden"
       )}
-      style={activeTab === "chat" ? { height: "calc(var(--vh, 1vh) * 100)" } : undefined}
+      style={activeTab === "chat" ? { height: "100dvh" } : undefined}
     >
       {/* Mobile Top Header Bar */}
       <header className="lg:hidden flex items-center justify-between bg-white border-[#E7E8EE] p-3 shadow-xs rounded-2xl border">
