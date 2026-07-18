@@ -1935,7 +1935,7 @@ export default function Home() {
     <main className={cn(
       "mx-auto flex w-full max-w-full flex-col overflow-x-hidden",
       activeTab === "chat"
-        ? "h-screen overflow-hidden gap-0 p-0"
+        ? "h-[100dvh] h-[100svh] min-h-[100dvh] overflow-hidden gap-0 p-0"
         : "min-h-screen gap-3.5 p-3 lg:p-4"
     )}>
       {/* Mobile Top Header Bar */}

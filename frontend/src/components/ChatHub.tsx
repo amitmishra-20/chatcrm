@@ -1218,7 +1218,7 @@ export default function ChatHub({
       )}
 
       {/* 5. Chat Input Controls Area */}
-      <form onSubmit={handleSendText} className="border-t border-slate-100 p-2 md:p-3 bg-white flex items-center gap-1.5 md:gap-2 shrink-0">
+      <form onSubmit={handleSendText} className="border-t border-slate-100 p-2 md:p-3 pb-[calc(8px+env(safe-area-inset-bottom,0px))] bg-white flex items-center gap-1.5 md:gap-2 shrink-0">
         <div className="flex items-center gap-0.5 md:gap-1">
           <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileInput} />
           <Button
@@ -1240,6 +1240,7 @@ export default function ChatHub({
           placeholder="Type your message..."
           value={chatInput}
           onChange={handleInputChange}
+          onFocus={() => scrollToBottom("smooth")}
           className="flex-1 bg-slate-50 border-none focus-visible:ring-1 focus-visible:ring-indigo-500/20 h-9.5 md:h-10 text-sm px-4 rounded-full"
         />
 
