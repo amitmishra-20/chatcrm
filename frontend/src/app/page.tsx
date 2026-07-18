@@ -2258,7 +2258,7 @@ export default function Home() {
             ChatCRM
           </h1>
           <p className="text-[10px] text-slate-400 font-bold mb-5 uppercase tracking-wider">
-            Premium CRM & Messaging
+            CRM & Messaging
           </p>
 
           {/* Micro-animated loading bar */}
