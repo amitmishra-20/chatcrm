@@ -1934,7 +1934,7 @@ export default function Home() {
     <main className={cn(
       "mx-auto flex w-full max-w-full flex-col overflow-x-hidden",
       activeTab === "chat"
-        ? "h-screen overflow-hidden gap-0 p-0 lg:p-4"
+        ? "h-screen overflow-hidden gap-3 lg:gap-0 p-3 lg:p-4"
         : "min-h-screen gap-3.5 p-3 lg:p-4"
     )}>
       {/* Mobile Top Header Bar */}
@@ -2467,7 +2467,7 @@ export default function Home() {
                 "bg-white flex flex-col h-full shrink-0 transition-all duration-300 ease-in-out",
                 // If no conversation is selected, show it as the main panel
                 !selectedConversation
-                  ? "w-full lg:w-80 rounded-none border-x-0 border-y-0 shadow-none lg:rounded-2xl lg:border lg:border-[#E7E8EE] lg:shadow-[0_20px_40px_rgba(23,28,38,0.06)] flex"
+                  ? "w-full lg:w-80 rounded-2xl border border-[#E7E8EE] shadow-[0_20px_40px_rgba(23,28,38,0.06)] flex"
                   : cn(
                       // If conversation is selected, render as a slide-over panel on desktop when open
                       conversationsSidebarOpen
@@ -2702,7 +2702,7 @@ export default function Home() {
               {selectedConversation ? (
                 <div className={cn(
                   "flex-1 flex flex-col h-full overflow-hidden bg-white",
-                  "rounded-none border-x-0 border-y-0 shadow-none lg:rounded-2xl lg:border lg:border-[#E7E8EE] lg:shadow-[0_20px_40px_rgba(23,28,38,0.06)]"
+                  "rounded-2xl border border-[#E7E8EE] shadow-[0_20px_40px_rgba(23,28,38,0.06)]"
                 )}>
                   <div className="flex-1 min-w-0 h-full">
                     <ChatHub
