@@ -1931,9 +1931,12 @@ export default function Home() {
               <>
                 <div className="fixed inset-0 z-30" onClick={() => setMobileProfileDropdownOpen(false)} />
                 <div className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-100 bg-white p-2.5 shadow-lg z-40 animate-in fade-in slide-in-from-top-2 duration-150">
-                  <div className="mb-2 px-2 py-1 border-b border-slate-50">
+                  <div className="mb-2 px-2 py-1.5 border-b border-slate-50">
                     <p className="text-xs font-bold text-slate-800 truncate">
                       {currentUser?.first_name} {currentUser?.last_name}
+                    </p>
+                    <p className="text-[9px] text-slate-400 truncate mt-0.5">
+                      {currentUser?.user_id || currentUser?.email}
                     </p>
                   </div>
                   <div className="space-y-0.5">
@@ -1990,7 +1993,7 @@ export default function Home() {
                     {currentUser?.first_name} {currentUser?.last_name}
                   </p>
                   <p className="text-[10px] text-muted-foreground truncate">
-                    {currentUser?.email}
+                    {currentUser?.user_id || currentUser?.email}
                   </p>
                 </div>
               </div>
