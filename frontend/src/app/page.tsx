@@ -1951,10 +1951,16 @@ export default function Home() {
           >
             <Menu className="h-5 w-5" />
           </Button>
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-linear-to-br from-[#6456F1] to-[#4A8DFF] text-white">
-            <MessageSquare className="h-4.5 w-4.5" />
-          </div>
-          <span className="font-bold text-sm text-[#191B2C]">ChatCRM</span>
+          {activeTab === "chat" ? (
+            <span className="font-bold text-[#191B2C] text-md">Conversations</span>
+          ) : (
+            <>
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-linear-to-br from-[#6456F1] to-[#4A8DFF] text-white">
+                <MessageSquare className="h-4.5 w-4.5" />
+              </div>
+              <span className="font-bold text-sm text-[#191B2C]">ChatCRM</span>
+            </>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -2475,8 +2481,8 @@ export default function Home() {
                         : "hidden"
                     )
               )}>
-                <div className="p-4 space-y-3.5 shrink-0 border-b border-slate-100 bg-slate-50/30">
-                  <div className="flex items-center justify-between">
+                <div className="p-3 lg:p-4 space-y-0 lg:space-y-3.5 shrink-0 border-b border-slate-100 bg-slate-50/30">
+                  <div className="hidden lg:flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Button
                         variant="ghost"
