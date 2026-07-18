@@ -2127,17 +2127,7 @@ export default function Home() {
             : "rounded-2xl border border-[#E7E8EE] shadow-[0_20px_40px_rgba(23,28,38,0.06)]",
           sidebarCollapsed ? "w-[72px]" : "w-[250px]"
         )}>
-          {/* Floating toggle button */}
-          <button
-            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-            className="absolute top-8 -right-3 h-6 w-6 rounded-full bg-white border border-slate-200 shadow-sm flex items-center justify-center cursor-pointer hover:bg-[#F3F5FF] hover:border-indigo-300 hover:text-indigo-600 transition-all text-slate-500 focus:outline-none z-30"
-          >
-            {sidebarCollapsed ? (
-              <ChevronRight className="h-3 w-3" />
-            ) : (
-              <ChevronLeft className="h-3 w-3" />
-            )}
-          </button>
+
 
           {/* Inner content wrapper with padding and overflow protection */}
           <div className="w-full h-full p-4 flex flex-col overflow-hidden">
@@ -2247,8 +2237,29 @@ export default function Home() {
             {/* Spacer to push profile to bottom */}
             <div className="flex-1" />
 
+            {/* Collapse Toggle Button */}
+            <div className="w-full shrink-0 border-t border-slate-100 pt-3 mb-1 animate-in fade-in duration-200">
+              <button
+                onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+                className={cn(
+                  "flex items-center gap-3 w-full rounded-xl hover:bg-slate-50 transition-colors cursor-pointer text-slate-500 hover:text-indigo-600",
+                  sidebarCollapsed ? "justify-center h-10 w-10 p-0" : "px-3 h-10 text-sm font-medium"
+                )}
+                title={sidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+              >
+                {sidebarCollapsed ? (
+                  <ChevronRight className="h-4 w-4 shrink-0" />
+                ) : (
+                  <>
+                    <ChevronLeft className="h-4 w-4 shrink-0" />
+                    <span className="text-xs font-semibold capitalize">Collapse Sidebar</span>
+                  </>
+                )}
+              </button>
+            </div>
+
             {/* Profile Section */}
-            <div className="relative mt-4 pt-4 border-t border-slate-100 w-full shrink-0">
+            <div className="relative mt-2 pt-2 border-t border-slate-100 w-full shrink-0">
               <button
                 onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
                 className={cn(
