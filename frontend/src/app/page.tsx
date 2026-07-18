@@ -1935,7 +1935,7 @@ export default function Home() {
       "mx-auto flex w-full max-w-full flex-col overflow-x-hidden",
       activeTab === "chat"
         ? "h-screen overflow-hidden gap-0 p-0 lg:p-4"
-        : "min-h-screen gap-3.5 px-3 py-3 md:px-8 md:py-5"
+        : "min-h-screen gap-3.5 p-3 lg:p-4"
     )}>
       {/* Mobile Top Header Bar */}
       <header className={cn(
