@@ -2073,9 +2073,9 @@ export default function Home() {
                           <button
                             key={tab}
                             className={cn(
-                              "flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium capitalize transition-colors",
+                              "flex w-full items-center justify-between rounded-xl px-3 h-10 text-left text-xs font-medium capitalize transition-colors",
                               activeTab === tab
-                                ? "bg-linear-to-r from-[#5A52F4] to-[#6D7BFF] text-white shadow-xs"
+                                ? "bg-[#5A52F4] text-white"
                                 : "text-[#2F344D] hover:bg-[#F3F5FF]",
                             )}
                             onClick={() => {
@@ -2199,12 +2199,12 @@ export default function Home() {
                           <button
                             key={tab}
                             className={cn(
-                              "flex w-full items-center rounded-xl transition-all duration-150 cursor-pointer relative",
+                              "flex w-full items-center rounded-xl transition-colors cursor-pointer relative",
                               sidebarCollapsed 
                                 ? "justify-center h-10 w-10 p-0" 
-                                : "justify-between px-3 py-2.5 text-sm font-medium",
+                                : "justify-between px-3 h-10 text-sm font-medium",
                               isActive
-                                ? "bg-linear-to-r from-[#5A52F4] to-[#6D7BFF] text-white shadow-md"
+                                ? "bg-[#5A52F4] text-white"
                                 : "text-[#2F344D] hover:bg-[#F3F5FF]"
                             )}
                             onClick={() => setActiveTab(tab)}
