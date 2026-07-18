@@ -2480,7 +2480,7 @@ export default function Home() {
                         : "hidden"
                     )
               )}>
-                <div className="p-3 lg:p-4 space-y-0 lg:space-y-3.5 shrink-0 border-b border-slate-100 bg-slate-50/30">
+                <div className="p-3 lg:py-4 lg:pr-4 lg:pl-7 space-y-0 lg:space-y-3.5 shrink-0 border-b border-slate-100 bg-slate-50/30">
                   <div className="hidden lg:flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Button
@@ -2597,7 +2597,7 @@ export default function Home() {
                   </div>
                 </div>
 
-                <div className="flex-1 overflow-y-auto p-3 space-y-2.5 bg-slate-50/10">
+                <div className="flex-1 overflow-y-auto p-3 lg:py-3 lg:pr-3 lg:pl-6 space-y-2.5 bg-slate-50/10">
                   {chatResults.map((user) => {
                     const isAlreadyContacted = conversations.some((c) => c.peer_id === user.id);
                     return (
