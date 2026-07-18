@@ -2232,12 +2232,44 @@ export default function Home() {
 
   if (!authHydrated) {
     return (
-      <main className="mx-auto flex min-h-screen w-full max-w-7xl items-center justify-center px-4 py-8 md:px-8">
-        <Card className="w-full max-w-md border-[#E5E8F5]">
-          <CardContent className="p-6 text-center">
-            <p className="text-sm text-[#6F7898]">Loading workspace...</p>
-          </CardContent>
-        </Card>
+      <main className="min-h-screen w-full flex flex-col items-center justify-center bg-[#F8F9FD] relative overflow-hidden p-4">
+        {/* Dynamic premium ambient blobs */}
+        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl animate-pulse duration-4000" />
+        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl animate-pulse duration-4000 delay-1000" />
+
+        {/* Glassmorphic Container Card */}
+        <div className="relative z-10 flex flex-col items-center p-8 bg-white/75 backdrop-blur-md border border-slate-100/90 shadow-[0_20px_50px_rgba(99,102,241,0.05)] rounded-3xl w-full max-w-sm text-center animate-in fade-in zoom-in duration-500">
+          
+          {/* Floating App Icon with Spinning Progress Indicator */}
+          <div className="relative mb-6">
+            <div className="absolute inset-0 rounded-full border-2 border-slate-150 animate-ping opacity-25" />
+            <div className="h-20 w-20 rounded-full border-t-2 border-l-2 border-indigo-600 animate-spin" />
+            <div className="absolute inset-1.5 rounded-full overflow-hidden bg-white flex items-center justify-center p-1.5 shadow-inner">
+              <img
+                src="/icon.png"
+                alt="ChatCRM Logo"
+                className="h-full w-full object-contain animate-pulse"
+              />
+            </div>
+          </div>
+
+          {/* Typography & Messages */}
+          <h1 className="text-xl font-bold text-slate-800 tracking-tight font-serif mb-1">
+            ChatCRM
+          </h1>
+          <p className="text-[10px] text-slate-400 font-bold mb-5 uppercase tracking-wider">
+            Premium CRM & Messaging
+          </p>
+
+          {/* Micro-animated loading bar */}
+          <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mb-3">
+            <div className="bg-gradient-to-r from-indigo-500 to-blue-500 h-full rounded-full animate-loading-bar" />
+          </div>
+          
+          <span className="text-[11px] font-semibold text-slate-500 animate-pulse">
+            Initialising workspace...
+          </span>
+        </div>
       </main>
     );
   }
