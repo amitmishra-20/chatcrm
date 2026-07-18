@@ -2119,9 +2119,7 @@ export default function Home() {
         {/* Navigation Sidebar */}
         <aside className={cn(
           "hidden lg:flex flex-col bg-white transition-[width] duration-300 ease-in-out shrink-0 relative",
-          activeTab === "chat"
-            ? "rounded-none border-r border-slate-100 shadow-none"
-            : "rounded-2xl border border-[#E7E8EE] shadow-[0_20px_40px_rgba(23,28,38,0.06)]",
+          "rounded-2xl border border-[#E7E8EE] shadow-[0_20px_40px_rgba(23,28,38,0.06)]",
           sidebarCollapsed ? "w-[72px]" : "w-[250px]"
         )}>
           {/* Floating toggle button */}
@@ -2469,11 +2467,11 @@ export default function Home() {
                 "bg-white flex flex-col h-full shrink-0 transition-all duration-300 ease-in-out",
                 // If no conversation is selected, show it as the main panel
                 !selectedConversation
-                  ? "w-full lg:w-80 rounded-none border-x-0 border-y-0 shadow-none lg:rounded-2xl lg:border lg:border-slate-100 lg:shadow-xs flex"
+                  ? "w-full lg:w-80 rounded-none border-x-0 border-y-0 shadow-none lg:rounded-2xl lg:border lg:border-[#E7E8EE] lg:shadow-[0_20px_40px_rgba(23,28,38,0.06)] flex"
                   : cn(
                       // If conversation is selected, render as a slide-over panel on desktop when open
                       conversationsSidebarOpen
-                        ? "absolute inset-y-0 left-0 z-30 w-80 border-r border-slate-100 shadow-xl flex animate-in slide-in-from-left duration-200 lg:rounded-l-2xl"
+                        ? "absolute inset-y-0 left-0 z-30 w-80 border-r border-[#E7E8EE] shadow-[0_20px_40px_rgba(23,28,38,0.06)] flex animate-in slide-in-from-left duration-200 lg:rounded-l-2xl"
                         : "hidden"
                     )
               )}>
@@ -2704,7 +2702,7 @@ export default function Home() {
               {selectedConversation ? (
                 <div className={cn(
                   "flex-1 flex flex-col h-full overflow-hidden bg-white",
-                  "rounded-none border-x-0 border-y-0 shadow-none lg:rounded-2xl lg:border lg:border-slate-100 lg:shadow-xs"
+                  "rounded-none border-x-0 border-y-0 shadow-none lg:rounded-2xl lg:border lg:border-[#E7E8EE] lg:shadow-[0_20px_40px_rgba(23,28,38,0.06)]"
                 )}>
                   <div className="flex-1 min-w-0 h-full">
                     <ChatHub
@@ -2796,8 +2794,8 @@ export default function Home() {
                   )}
                 </div>
               ) : (
-                <div className="hidden lg:flex flex-1 border border-slate-100 rounded-2xl flex flex-col items-center justify-center p-8 text-center bg-white shadow-xs">
-                  <div className="h-20 w-20 rounded-full bg-slate-50 flex items-center justify-center mb-5 border border-slate-100 shadow-xs">
+                <div className="hidden lg:flex flex-1 border border-[#E7E8EE] rounded-2xl flex flex-col items-center justify-center p-8 text-center bg-white shadow-[0_20px_40px_rgba(23,28,38,0.06)]">
+                  <div className="h-20 w-20 rounded-full bg-slate-50 flex items-center justify-center mb-5 border border-[#E7E8EE] shadow-xs">
                     <MessageSquare className="h-8 w-8 text-indigo-500/80" />
                   </div>
                   <h3 className="text-lg font-bold text-slate-800 tracking-tight">Open a conversation to begin</h3>
