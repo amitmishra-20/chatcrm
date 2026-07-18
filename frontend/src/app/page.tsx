@@ -2257,9 +2257,6 @@ export default function Home() {
           <h1 className="text-xl font-bold text-slate-800 tracking-tight font-serif mb-1">
             ChatCRM
           </h1>
-          <p className="text-[10px] text-slate-400 font-bold mb-5 uppercase tracking-wider">
-            CRM & Messaging
-          </p>
 
           {/* Micro-animated loading bar */}
           <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden mb-3">
