@@ -2468,10 +2468,88 @@ export default function Home() {
               )}>
                 <div className="p-4 space-y-3.5 shrink-0 border-b border-slate-100 bg-slate-50/30">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-md font-bold text-slate-800 tracking-tight">Conversations</h2>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer" onClick={searchChatUsers}>
-                      <Search className="h-4 w-4" />
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="lg:hidden h-8 w-8 text-slate-800"
+                        onClick={() => setMobileMenuOpen(true)}
+                      >
+                        <Menu className="h-4.5 w-4.5" />
+                      </Button>
+                      <h2 className="text-md font-bold text-slate-800 tracking-tight">Conversations</h2>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer" onClick={searchChatUsers}>
+                        <Search className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="lg:hidden relative h-8 w-8 text-slate-500"
+                        onClick={() => setActiveTab("notifications")}
+                      >
+                        <Bell className="h-4 w-4" />
+                        {unreadNotificationCount > 0 && (
+                          <span className="absolute -right-0.5 -top-0.5 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-rose-500 text-[8px] font-bold text-white">
+                            {unreadNotificationCount}
+                          </span>
+                        )}
+                      </Button>
+                      <div className="lg:hidden relative">
+                        <button
+                          onClick={() => setMobileProfileDropdownOpen(!mobileProfileDropdownOpen)}
+                          className="flex h-8 w-8 items-center justify-center rounded-full overflow-hidden border border-slate-200 focus:outline-none hover:ring-2 hover:ring-primary/20 transition-all cursor-pointer"
+                        >
+                          {currentUser?.profile_photo_url ? (
+                            <img
+                              src={currentUser.profile_photo_url.startsWith("http") ? currentUser.profile_photo_url : apiUrl(currentUser.profile_photo_url)}
+                              alt="Profile"
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center bg-linear-to-br from-indigo-500 to-indigo-600 text-white font-bold text-xs">
+                              {((currentUser?.first_name?.charAt(0) || "") + (currentUser?.last_name?.charAt(0) || "")).toUpperCase() || "U"}
+                            </div>
+                          )}
+                        </button>
+                        {mobileProfileDropdownOpen && (
+                          <>
+                            <div className="fixed inset-0 z-30" onClick={() => setMobileProfileDropdownOpen(false)} />
+                            <div className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-100 bg-white p-2.5 shadow-lg z-40 animate-in fade-in slide-in-from-top-2 duration-150">
+                              <div className="mb-2 px-2 py-1.5 border-b border-slate-50">
+                                <p className="text-xs font-bold text-slate-800 truncate">
+                                  {currentUser?.first_name} {currentUser?.last_name}
+                                </p>
+                                <p className="text-[9px] text-slate-400 truncate mt-0.5">
+                                  {currentUser?.user_id || currentUser?.email}
+                                </p>
+                              </div>
+                              <div className="space-y-0.5">
+                                <button
+                                  onClick={() => {
+                                    setActiveTab("profile");
+                                    setMobileProfileDropdownOpen(false);
+                                  }}
+                                  className="flex w-full items-center rounded-lg px-2 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                                >
+                                  Settings
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    signOut();
+                                    setMobileProfileDropdownOpen(false);
+                                  }}
+                                  className="flex w-full items-center rounded-lg px-2 py-1.5 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
+                                >
+                                  Sign Out
+                                </button>
+                              </div>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
                   </div>
                   
                   {/* Search input with inner icon */}
