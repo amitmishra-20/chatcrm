@@ -1951,16 +1951,10 @@ export default function Home() {
           >
             <Menu className="h-5 w-5" />
           </Button>
-          {activeTab === "chat" ? (
-            <span className="font-bold text-[#191B2C] text-md">Conversations</span>
-          ) : (
-            <>
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-linear-to-br from-[#6456F1] to-[#4A8DFF] text-white">
-                <MessageSquare className="h-4.5 w-4.5" />
-              </div>
-              <span className="font-bold text-sm text-[#191B2C]">ChatCRM</span>
-            </>
-          )}
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-linear-to-br from-[#6456F1] to-[#4A8DFF] text-white">
+            <MessageSquare className="h-4.5 w-4.5" />
+          </div>
+          <span className="font-bold text-sm text-[#191B2C]">ChatCRM</span>
         </div>
         <div className="flex items-center gap-2">
           <Button
