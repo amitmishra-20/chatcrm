@@ -1932,15 +1932,13 @@ export default function Home() {
     <main className={cn(
       "mx-auto flex w-full max-w-full flex-col overflow-x-hidden",
       activeTab === "chat"
-        ? "h-screen overflow-hidden gap-0 p-4"
+        ? "h-screen overflow-hidden gap-0 p-0 lg:p-4"
         : "min-h-screen gap-3.5 px-3 py-3 md:px-8 md:py-5"
     )}>
       {/* Mobile Top Header Bar */}
       <header className={cn(
-        "lg:hidden flex items-center justify-between bg-white border border-[#E7E8EE] p-3 shadow-xs",
-        activeTab === "chat" && selectedConversation
-          ? "rounded-none border-x-0 border-t-0"
-          : "rounded-2xl"
+        "lg:hidden flex items-center justify-between bg-white border border-[#E7E8EE] p-3 shadow-xs rounded-2xl",
+        activeTab === "chat" && selectedConversation ? "hidden" : "flex"
       )}>
         <div className="flex items-center gap-2">
           <Button
@@ -2111,10 +2109,10 @@ export default function Home() {
       )}
 
       <div className={cn(
-        "flex flex-col lg:flex-row gap-4 w-full",
+        "flex flex-col lg:flex-row w-full",
         activeTab === "chat"
-          ? "flex-1 min-h-0 h-full overflow-hidden"
-          : "min-h-[calc(100vh-2rem)]"
+          ? "flex-1 min-h-0 h-full overflow-hidden gap-0 lg:gap-4"
+          : "min-h-[calc(100vh-2rem)] gap-4"
       )}>
         {/* Navigation Sidebar */}
         <aside className={cn(
@@ -2463,7 +2461,11 @@ export default function Home() {
               
               {/* Left sidebar: active conversations selector */}
               {/* Left sidebar: active conversations selector */}
-              <div className={cn("w-full lg:w-80 border border-slate-100 bg-white flex flex-col h-full rounded-2xl shadow-xs shrink-0", selectedConversation ? "hidden lg:flex" : "flex")}>
+              <div className={cn(
+                "w-full lg:w-80 bg-white flex flex-col h-full shrink-0",
+                "rounded-none border-x-0 border-y-0 shadow-none lg:rounded-2xl lg:border lg:border-slate-100 lg:shadow-xs",
+                selectedConversation ? "hidden lg:flex" : "flex"
+              )}>
                 <div className="p-4 space-y-3.5 shrink-0 border-b border-slate-100 bg-slate-50/30">
                   <div className="flex items-center justify-between">
                     <h2 className="text-md font-bold text-slate-800 tracking-tight">Conversations</h2>
@@ -2593,7 +2595,10 @@ export default function Home() {
 
               {/* Middle & Right: Chat Area + Chat Drawer records side-by-side */}
               {selectedConversation ? (
-                <div className={cn("flex-1 flex flex-col h-full overflow-hidden bg-white border border-slate-100 rounded-2xl shadow-xs")}>
+                <div className={cn(
+                  "flex-1 flex flex-col h-full overflow-hidden bg-white",
+                  "rounded-none border-x-0 border-y-0 shadow-none lg:rounded-2xl lg:border lg:border-slate-100 lg:shadow-xs"
+                )}>
                   <div className="flex-1 min-w-0 h-full">
                     <ChatHub
                       token={token}
@@ -2683,7 +2688,7 @@ export default function Home() {
                   )}
                 </div>
               ) : (
-                <div className="flex-1 border border-slate-100 rounded-2xl flex flex-col items-center justify-center p-8 text-center bg-white shadow-xs">
+                <div className="hidden lg:flex flex-1 border border-slate-100 rounded-2xl flex flex-col items-center justify-center p-8 text-center bg-white shadow-xs">
                   <div className="h-20 w-20 rounded-full bg-slate-50 flex items-center justify-center mb-5 border border-slate-100 shadow-xs">
                     <MessageSquare className="h-8 w-8 text-indigo-500/80" />
                   </div>
