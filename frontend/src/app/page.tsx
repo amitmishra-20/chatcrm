@@ -628,12 +628,7 @@ export default function Home() {
   });
 
   const closeOverlay = (stateKey: keyof AppHistoryState, setter: (val: any) => void, closeValue: any = false) => {
-    const currentState = window.history.state as AppHistoryState | null;
-    if (currentState && currentState[stateKey]) {
-      window.history.back();
-    } else {
-      setter(closeValue);
-    }
+    setter(closeValue);
   };
 
   // On mount: replace state with initial
@@ -937,21 +932,25 @@ export default function Home() {
       }
       if (cachedConvs && cachedConvs.length > 0) {
         setConversations(cachedConvs);
-        // Load messages, scroll positions, and drafts into memory cache
-        for (const conv of cachedConvs) {
-          const cachedMsgs = await db.getOfflineMessages(conv.conversation_id, token);
-          if (cachedMsgs && cachedMsgs.length > 0) {
-            messageCache.current[conv.conversation_id] = cachedMsgs;
-          }
-          const cachedScroll = await db.getOfflineMeta<number>(`scroll_${conv.conversation_id}`);
-          if (cachedScroll !== null) {
-            scrollPositionCache.current[conv.conversation_id] = cachedScroll;
-          }
-          const cachedDraft = await db.getOfflineMeta<string>(`draft_${conv.conversation_id}`);
-          if (cachedDraft) {
-            draftsCache.current[conv.conversation_id] = cachedDraft;
-          }
-        }
+        // Load messages, scroll positions, and drafts into memory cache in parallel
+        await Promise.all(
+          cachedConvs.map(async (conv) => {
+            const [cachedMsgs, cachedScroll, cachedDraft] = await Promise.all([
+              db.getOfflineMessages(conv.conversation_id, token),
+              db.getOfflineMeta<number>(`scroll_${conv.conversation_id}`),
+              db.getOfflineMeta<string>(`draft_${conv.conversation_id}`)
+            ]);
+            if (cachedMsgs && cachedMsgs.length > 0) {
+              messageCache.current[conv.conversation_id] = cachedMsgs;
+            }
+            if (cachedScroll !== null) {
+              scrollPositionCache.current[conv.conversation_id] = cachedScroll;
+            }
+            if (cachedDraft) {
+              draftsCache.current[conv.conversation_id] = cachedDraft;
+            }
+          })
+        );
       }
       
       // Disable auto-opening the last selected conversation on startup/refresh/login
