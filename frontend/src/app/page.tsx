@@ -410,6 +410,7 @@ export default function Home() {
   const [selectedConversation, setSelectedConversation] = useState<
     number | null
   >(null);
+  const [zoomedDp, setZoomedDp] = useState<{ url: string; name: string } | null>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [socket, setSocket] = useState<WebSocket | null>(null);
   const [conversationQuotations, setConversationQuotations] = useState<
@@ -2659,12 +2660,24 @@ export default function Home() {
                       >
                         {/* Initial Avatar / Profile Photo */}
                         <div className="relative shrink-0">
-                          <div className={cn(
-                            "h-9 w-9 rounded-full overflow-hidden flex items-center justify-center font-bold text-xs shadow-xs",
-                            isSelected
-                              ? "bg-indigo-600 text-white"
-                              : "bg-gradient-to-br from-indigo-500/10 to-blue-500/10 border border-indigo-100 text-indigo-600"
-                          )}>
+                          <div 
+                            className={cn(
+                              "h-9 w-9 rounded-full overflow-hidden flex items-center justify-center font-bold text-xs shadow-xs transition-all",
+                              c.peer_profile_photo_url ? "cursor-pointer hover:ring-2 hover:ring-indigo-500/20 animate-in duration-200" : "",
+                              isSelected
+                                ? "bg-indigo-600 text-white"
+                                : "bg-gradient-to-br from-indigo-500/10 to-blue-500/10 border border-indigo-100 text-indigo-600"
+                            )}
+                            onClick={(e) => {
+                              if (c.peer_profile_photo_url) {
+                                e.stopPropagation();
+                                const url = c.peer_profile_photo_url.startsWith("http")
+                                  ? c.peer_profile_photo_url
+                                  : apiUrl(c.peer_profile_photo_url);
+                                setZoomedDp({ url, name: peerName });
+                              }
+                            }}
+                          >
                             {c.peer_profile_photo_url ? (
                               <img
                                 src={c.peer_profile_photo_url.startsWith("http") ? c.peer_profile_photo_url : apiUrl(c.peer_profile_photo_url)}
@@ -2739,6 +2752,7 @@ export default function Home() {
                       }}
                       onToggleRecords={() => setShowMobileRecords(!showMobileRecords)}
                       onToggleConversationsSidebar={() => setConversationsSidebarOpen(!conversationsSidebarOpen)}
+                      onZoomDp={(url, name) => setZoomedDp({ url, name })}
                       chatLoading={chatLoading}
                       initialScrollPosition={scrollPositionCache.current[selectedConversation] || 0}
                       onScrollPositionChange={(convId, scrollTop) => {
@@ -3500,6 +3514,44 @@ export default function Home() {
           )}
         </section>
       </div>
+
+      {/* Premium DP Lightbox/Zoom Modal */}
+      {zoomedDp && (
+        <div 
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 backdrop-blur-md p-4 animate-in fade-in duration-200"
+          onClick={() => setZoomedDp(null)}
+        >
+          <div 
+            className="relative bg-white/5 border border-white/10 rounded-3xl p-3 shadow-2xl max-w-sm md:max-w-md w-full overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col items-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Close Button */}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute top-4 right-4 h-8 w-8 text-white/70 hover:text-white bg-black/20 hover:bg-black/40 rounded-full cursor-pointer p-0"
+              onClick={() => setZoomedDp(null)}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+            
+            {/* Zoomed Image */}
+            <div className="w-full aspect-square rounded-2xl overflow-hidden bg-black/40 border border-white/5 shadow-inner">
+              <img 
+                src={zoomedDp.url} 
+                alt={zoomedDp.name} 
+                className="w-full h-full object-cover select-none animate-in zoom-in-95 duration-300"
+              />
+            </div>
+            
+            {/* User Title */}
+            <div className="mt-3 text-center w-full px-2">
+              <p className="font-bold text-sm text-white truncate">{zoomedDp.name}</p>
+              <p className="text-[10px] text-white/50 mt-0.5">Profile Photo</p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Command Palette navigation modal */}
       {commandOpen && (

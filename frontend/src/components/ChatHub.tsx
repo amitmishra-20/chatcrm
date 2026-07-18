@@ -64,6 +64,7 @@ type ChatHubProps = {
   initialScrollPosition?: number;
   onScrollPositionChange?: (conversationId: number, scrollTop: number) => void;
   onToggleConversationsSidebar?: () => void;
+  onZoomDp?: (url: string, name: string) => void;
 };
 
 export default function ChatHub({
@@ -96,6 +97,7 @@ export default function ChatHub({
   initialScrollPosition = 0,
   onScrollPositionChange,
   onToggleConversationsSidebar,
+  onZoomDp,
 }: ChatHubProps) {
   // Chat States
   const [messages, setMessages] = useState<any[]>([]);
@@ -551,7 +553,17 @@ export default function ChatHub({
               const peerName = conv ? (conv.peer_business_name || conv.peer_name || conv.peer_email || "U") : "U";
               const peerPhoto = conv ? conv.peer_profile_photo_url : null;
               return (
-                <div className="h-10 w-10 rounded-full overflow-hidden bg-gradient-to-br from-indigo-500 to-indigo-600 text-white flex items-center justify-center font-bold text-sm shadow-md shadow-indigo-500/10 border border-slate-100">
+                <div 
+                  className={cn(
+                    "h-10 w-10 rounded-full overflow-hidden bg-gradient-to-br from-indigo-500 to-indigo-600 text-white flex items-center justify-center font-bold text-sm shadow-md shadow-indigo-500/10 border border-slate-100 transition-all",
+                    peerPhoto ? "cursor-pointer hover:ring-2 hover:ring-indigo-500/20 animate-in duration-200" : ""
+                  )}
+                  onClick={() => {
+                    if (peerPhoto && onZoomDp) {
+                      onZoomDp(getImgUrl(peerPhoto), peerName);
+                    }
+                  }}
+                >
                   {peerPhoto ? (
                     <img
                       src={getImgUrl(peerPhoto)}
