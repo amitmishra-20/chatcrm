@@ -62,6 +62,7 @@ type ChatHubProps = {
   chatLoading?: boolean;
   initialScrollPosition?: number;
   onScrollPositionChange?: (conversationId: number, scrollTop: number) => void;
+  onToggleConversationsSidebar?: () => void;
 };
 
 export default function ChatHub({
@@ -93,6 +94,7 @@ export default function ChatHub({
   chatLoading = false,
   initialScrollPosition = 0,
   onScrollPositionChange,
+  onToggleConversationsSidebar,
 }: ChatHubProps) {
   // Chat States
   const [messages, setMessages] = useState<any[]>([]);
@@ -529,6 +531,17 @@ export default function ChatHub({
               onClick={onBackToList}
             >
               <ChevronLeft className="h-5 w-5" />
+            </Button>
+          )}
+          {onToggleConversationsSidebar && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="hidden lg:flex h-8 w-8 text-indigo-600 hover:bg-slate-100 rounded-lg mr-1 cursor-pointer p-0 items-center justify-center"
+              onClick={onToggleConversationsSidebar}
+              title="Toggle Chats List"
+            >
+              <MessageSquare className="h-5 w-5" />
             </Button>
           )}
           <div className="relative shrink-0">

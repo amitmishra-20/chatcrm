@@ -308,6 +308,7 @@ export default function Home() {
   const scrollPositionCache = useRef<Record<number, number>>({});
   const activeRequestConvId = useRef<number | null>(null);
   const [chatLoading, setChatLoading] = useState(false);
+  const [conversationsSidebarOpen, setConversationsSidebarOpen] = useState(false);
 
   const preloadMessages = (convList: Conversation[]) => {
     if (!token) return;
@@ -1207,6 +1208,7 @@ export default function Home() {
     );
     await authedLoad();
     setSelectedConversation(res.conversation_id);
+    setConversationsSidebarOpen(false);
   };
 
   const handleSendMessage = (content: string) => {
@@ -2453,7 +2455,7 @@ export default function Home() {
 
           {activeTab === "chat" && (
             <div className={cn(
-              "flex flex-col lg:flex-row w-full h-full min-h-0 overflow-hidden",
+              "flex flex-col lg:flex-row w-full h-full min-h-0 overflow-hidden relative",
               selectedConversation
                 ? "gap-0 lg:gap-4"
                 : "gap-4"
@@ -2462,9 +2464,16 @@ export default function Home() {
               {/* Left sidebar: active conversations selector */}
               {/* Left sidebar: active conversations selector */}
               <div className={cn(
-                "w-full lg:w-80 bg-white flex flex-col h-full shrink-0",
-                "rounded-none border-x-0 border-y-0 shadow-none lg:rounded-2xl lg:border lg:border-slate-100 lg:shadow-xs",
-                selectedConversation ? "hidden lg:flex" : "flex"
+                "bg-white flex flex-col h-full shrink-0 transition-all duration-300 ease-in-out",
+                // If no conversation is selected, show it as the main panel
+                !selectedConversation
+                  ? "w-full lg:w-80 rounded-none border-x-0 border-y-0 shadow-none lg:rounded-2xl lg:border lg:border-slate-100 lg:shadow-xs flex"
+                  : cn(
+                      // If conversation is selected, render as a slide-over panel on desktop when open
+                      conversationsSidebarOpen
+                        ? "absolute inset-y-0 left-0 z-30 w-80 border-r border-slate-100 shadow-xl flex animate-in slide-in-from-left duration-200 lg:rounded-l-2xl"
+                        : "hidden"
+                    )
               )}>
                 <div className="p-4 space-y-3.5 shrink-0 border-b border-slate-100 bg-slate-50/30">
                   <div className="flex items-center justify-between">
@@ -2671,6 +2680,14 @@ export default function Home() {
                 </div>
               </div>
 
+              {/* Desktop slide-over backdrop overlay */}
+              {selectedConversation && conversationsSidebarOpen && (
+                <div 
+                  className="hidden lg:block absolute inset-0 bg-slate-950/20 backdrop-blur-xs z-20 cursor-pointer lg:rounded-2xl animate-fade-in" 
+                  onClick={() => setConversationsSidebarOpen(false)} 
+                />
+              )}
+
               {/* Middle & Right: Chat Area + Chat Drawer records side-by-side */}
               {selectedConversation ? (
                 <div className={cn(
@@ -2707,6 +2724,7 @@ export default function Home() {
                         setShowMobileRecords(false);
                       }}
                       onToggleRecords={() => setShowMobileRecords(!showMobileRecords)}
+                      onToggleConversationsSidebar={() => setConversationsSidebarOpen(!conversationsSidebarOpen)}
                       chatLoading={chatLoading}
                       initialScrollPosition={scrollPositionCache.current[selectedConversation] || 0}
                       onScrollPositionChange={(convId, scrollTop) => {
