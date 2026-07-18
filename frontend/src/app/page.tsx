@@ -2561,26 +2561,34 @@ export default function Home() {
                     </div>
                   </div>
                   
-                  {/* Search input with inner icon */}
-                  <div className="relative w-full">
-                    <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
-                    <Input
-                      placeholder="Search chats..."
-                      value={chatListQuery}
-                      onChange={(e) => setChatListQuery(e.target.value)}
-                      className="text-xs h-9 pl-9 bg-white border-slate-200 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30"
-                    />
-                  </div>
-
-                  {/* Add partner username */}
-                  <div className="flex items-center gap-1.5">
-                    <Input
-                      placeholder="Add partner username"
-                      value={chatQuery}
-                      onChange={(e) => setChatQuery(e.target.value)}
-                      className="h-8.5 text-xs bg-white border-slate-200 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30"
-                    />
-                    <Button size="sm" className="h-8.5 px-3 rounded-xl bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white font-semibold cursor-pointer shadow-xs hover:shadow-md transition-all border-none" onClick={searchChatUsers}>Add</Button>
+                  {/* Search & Add partner integrated input */}
+                  <div className="relative flex items-center gap-1.5 w-full">
+                    <div className="relative flex-1">
+                      <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                      <Input
+                        placeholder="Search chats or enter username..."
+                        value={chatListQuery}
+                        onChange={(e) => {
+                          setChatListQuery(e.target.value);
+                          setChatQuery(e.target.value);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && chatListQuery.trim()) {
+                            searchChatUsers();
+                          }
+                        }}
+                        className="text-xs h-9 pl-9 bg-white border-slate-200 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 w-full"
+                      />
+                    </div>
+                    {chatListQuery.trim() && (
+                      <Button 
+                        size="sm" 
+                        className="h-9 px-3 rounded-xl bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white font-semibold cursor-pointer shadow-xs hover:shadow-md transition-all border-none shrink-0" 
+                        onClick={searchChatUsers}
+                      >
+                        Add
+                      </Button>
+                    )}
                   </div>
                 </div>
 
@@ -2595,6 +2603,8 @@ export default function Home() {
                           connectUser(user);
                           setChatResults([]);
                           setChatQuery("");
+                          setChatListQuery("");
+                          setConversationsSidebarOpen(false);
                         }}
                       >
                         {/* Search result avatar */}
