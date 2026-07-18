@@ -184,7 +184,7 @@ type ChatSearchUser = {
   profile_photo_url?: string | null;
 };
 
-const tabsByRole: Record<Role, MainTab[]> = {
+const tabsByRole: Record<string, MainTab[]> = {
   customer: [
     "overview", // Added Overview to Customer tabs
     "chat",
@@ -206,6 +206,7 @@ const tabsByRole: Record<Role, MainTab[]> = {
     "search",
   ],
   admin: ["overview", "orders", "invoices", "search", "admin"],
+  super_admin: ["overview", "orders", "invoices", "search", "admin"],
 };
 
 function parseError(err: unknown): string {
@@ -718,7 +719,7 @@ export default function Home() {
     () => products.filter((p) => p.status === "active"),
     [products],
   );
-  const tabs = useMemo(() => tabsByRole[role], [role]);
+  const tabs = useMemo(() => tabsByRole[role] || [], [role]);
 
   const selectedConversationMeta = useMemo(
     () =>
@@ -953,14 +954,15 @@ export default function Home() {
         }
       }
       
-      const lastConvId = await db.getOfflineMeta<number>("lastSelectedConversation");
-      if (lastConvId) {
-        setSelectedConversation(lastConvId);
-        if (messageCache.current[lastConvId]) {
-          setMessages(messageCache.current[lastConvId]);
-          setChatLoading(false);
-        }
-      }
+      // Disable auto-opening the last selected conversation on startup/refresh/login
+      // const lastConvId = await db.getOfflineMeta<number>("lastSelectedConversation");
+      // if (lastConvId) {
+      //   setSelectedConversation(lastConvId);
+      //   if (messageCache.current[lastConvId]) {
+      //     setMessages(messageCache.current[lastConvId]);
+      //     setChatLoading(false);
+      //   }
+      // }
     } catch (e) {
       console.warn("Failed loading IndexedDB cache:", e);
     }
@@ -1487,26 +1489,31 @@ export default function Home() {
 
   const searchChatUsers = async () => {
     const result = await searchUsers(chatQuery);
-    setChatResults(result);
-    if (result.length) notifyInfo(`Found ${result.length} user(s)`);
+    const filtered = result.filter((u) => u.id !== currentUser?.id);
+    setChatResults(filtered);
+    if (filtered.length) notifyInfo(`Found ${filtered.length} user(s)`);
     else notifyWarning("No users found");
   };
 
   const searchQuotationCustomers = async () => {
     const result = await searchUsers(quoteCustomerQuery);
-    setQuoteCustomerResults(result.filter((u) => u.role === "customer"));
+    setQuoteCustomerResults(result.filter((u) => u.role === "customer" && u.id !== currentUser?.id));
   };
 
   const connectUser = async (peer: ChatSearchUser) => {
-    const res = await apiRequest<{ conversation_id: number }>(
-      "/chat/conversations/create",
-      "POST",
-      { peer_id: peer.id },
-      token,
-    );
-    await authedLoad();
-    setSelectedConversation(res.conversation_id);
-    setConversationsSidebarOpen(false);
+    try {
+      const res = await apiRequest<{ conversation_id: number }>(
+        "/chat/conversations/create",
+        "POST",
+        { peer_id: peer.id },
+        token,
+      );
+      await authedLoad();
+      setSelectedConversation(res.conversation_id);
+      setConversationsSidebarOpen(false);
+    } catch (e) {
+      notifyError(parseError(e));
+    }
   };
 
   const handleSendMessage = async (content: string) => {

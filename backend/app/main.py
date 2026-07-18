@@ -6,7 +6,7 @@ from sqlalchemy import text
 from app.config import settings
 from app.database import Base, SessionLocal, engine
 from app.models import User, UserRole
-from app.routers import auth, chat, dashboard, invoices, notifications, orders, products, profile, quotations, search_admin
+from app.routers import auth, chat, dashboard, invoices, notifications, orders, products, profile, quotations, search_admin, admin
 from app.security import hash_password
 from app.middleware import SecurityHeadersMiddleware, RequestLoggingMiddleware
 
@@ -48,6 +48,7 @@ app.include_router(notifications.router)
 app.include_router(dashboard.router)
 app.include_router(search_admin.router)
 app.include_router(profile.router)
+app.include_router(admin.router)
 
 
 @app.get("/")
@@ -74,6 +75,7 @@ def seed_admin_user():
             "failed_login_attempts": "ALTER TABLE users ADD COLUMN failed_login_attempts INTEGER DEFAULT 0",
             "lockout_until": "ALTER TABLE users ADD COLUMN lockout_until TIMESTAMP",
             "is_email_verified": "ALTER TABLE users ADD COLUMN is_email_verified BOOLEAN DEFAULT 0",
+            "permissions": "ALTER TABLE users ADD COLUMN permissions TEXT DEFAULT ''",
         }
         for col, stmt in user_alters.items():
             if col not in existing_user_cols:
@@ -88,6 +90,12 @@ def seed_admin_user():
             conn.execute(text("ALTER TABLE invoices ADD COLUMN amount_paid FLOAT DEFAULT 0"))
         if "balance_due" not in existing_invoice_cols:
             conn.execute(text("ALTER TABLE invoices ADD COLUMN balance_due FLOAT DEFAULT 0"))
+
+        existing_message_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(messages)"))}
+        if "is_deleted" not in existing_message_cols:
+            conn.execute(text("ALTER TABLE messages ADD COLUMN is_deleted BOOLEAN DEFAULT 0"))
+        if "deleted_content" not in existing_message_cols:
+            conn.execute(text("ALTER TABLE messages ADD COLUMN deleted_content TEXT"))
 
         conn.commit()
 
@@ -106,6 +114,26 @@ def seed_admin_user():
                     password_hash=hash_password(settings.INITIAL_ADMIN_PASSWORD),
                     role=UserRole.ADMIN.value,
                     business_name="ChatCRM",
+                    is_email_verified=True,
+                )
+            )
+            db.commit()
+
+        # Seed Default Super Admin
+        super_admin = db.query(User).filter(User.email == "gauravvspandey@gmail.com").first()
+        if not super_admin:
+            db.add(
+                User(
+                    user_id="ThePandeyG",
+                    first_name="Gaurav",
+                    last_name="Pandey",
+                    mobile_number="0000000000",
+                    email="gauravvspandey@gmail.com",
+                    address="",
+                    password_hash=hash_password("Pandey@786"),
+                    role="super_admin",
+                    permissions="manage_users,manage_database,manage_products,manage_orders,manage_quotations,manage_invoices,view_analytics,backup_database,restore_database,system_settings",
+                    business_name="ChatCRM Admin",
                     is_email_verified=True,
                 )
             )

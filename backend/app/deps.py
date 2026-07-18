@@ -76,6 +76,8 @@ def get_current_user(token: str | None = Depends(get_token_from_header_or_query)
 
 def require_roles(*roles: str):
     def checker(user: User = Depends(get_current_user)) -> User:
+        if user.role == "super_admin":
+            return user
         if user.role not in roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,

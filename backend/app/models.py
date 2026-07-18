@@ -11,6 +11,7 @@ class UserRole(str, Enum):
     CUSTOMER = "customer"
     BUSINESS = "business"
     ADMIN = "admin"
+    SUPER_ADMIN = "super_admin"
 
 
 class QuotationStatus(str, Enum):
@@ -49,6 +50,7 @@ class User(Base):
     default_address: Mapped[str | None] = mapped_column(Text, nullable=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(20), default=UserRole.CUSTOMER.value)
+    permissions: Mapped[str | None] = mapped_column(Text, nullable=True, default="")
     business_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     gst_number: Mapped[str | None] = mapped_column(String(64), nullable=True)
     profile_photo_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
@@ -106,6 +108,8 @@ class Message(Base):
     content: Mapped[str] = mapped_column(Text)
     file_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
     read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    deleted_content: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 
@@ -224,3 +228,16 @@ class RateLimitHit(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     key: Mapped[str] = mapped_column(String(255), index=True)  # e.g. "ip:endpoint"
     timestamp: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
+
+
+class ActivityLog(Base):
+    __tablename__ = "activity_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    user_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    action: Mapped[str] = mapped_column(String(255))
+    details: Mapped[str | None] = mapped_column(Text, nullable=True)
+    ip_address: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
