@@ -2190,20 +2190,15 @@ export default function Home() {
   return (
     <main
       className={cn(
-        "mx-auto flex w-full max-w-full flex-col",
+        "mx-auto flex w-full max-w-full flex-col bg-[#F8F9FD]",
         activeTab === "chat"
-          ? "fixed top-0 left-0 right-0 overflow-hidden gap-0 p-0 bg-white"
+          ? "h-screen max-h-screen overflow-hidden gap-3.5 p-3 lg:p-4"
           : "min-h-screen gap-3.5 p-3 lg:p-4 overflow-x-hidden"
       )}
       style={activeTab === "chat" ? { height: "calc(var(--vh, 1vh) * 100)" } : undefined}
     >
       {/* Mobile Top Header Bar */}
-      <header className={cn(
-        "lg:hidden flex items-center justify-between bg-white border-[#E7E8EE] p-3 shadow-xs",
-        activeTab === "chat"
-          ? "rounded-none border-b border-x-0 border-t-0 shadow-none"
-          : "rounded-2xl border"
-      )}>
+      <header className="lg:hidden flex items-center justify-between bg-white border-[#E7E8EE] p-3 shadow-xs rounded-2xl border">
         <div className="flex items-center gap-2">
           <Button
             variant="ghost"
@@ -2373,17 +2368,14 @@ export default function Home() {
       )}
 
       <div className={cn(
-        "flex flex-col lg:flex-row w-full",
+        "flex flex-col lg:flex-row w-full flex-1 min-h-0",
         activeTab === "chat"
-          ? "flex-1 min-h-0 overflow-hidden gap-0"
+          ? "overflow-hidden gap-4"
           : "min-h-[calc(100vh-2rem)] gap-4"
       )}>
         {/* Navigation Sidebar */}
         <aside className={cn(
-          "hidden lg:flex flex-col bg-white transition-[width] duration-300 ease-in-out shrink-0 relative",
-          activeTab === "chat"
-            ? "rounded-none border-r border-slate-100 shadow-none"
-            : "rounded-2xl border border-[#E7E8EE] shadow-[0_20px_40px_rgba(23,28,38,0.06)]",
+          "hidden lg:flex flex-col bg-white transition-[width] duration-300 ease-in-out shrink-0 relative rounded-2xl border border-[#E7E8EE] shadow-[0_20px_40px_rgba(23,28,38,0.06)]",
           sidebarCollapsed ? "w-[72px]" : "w-[250px]"
         )}>
           {/* Floating toggle button */}
@@ -2590,7 +2582,7 @@ export default function Home() {
         <section className={cn(
           "min-w-0 flex-1 overflow-hidden",
           activeTab === "chat"
-            ? "flex flex-col flex-1 min-h-0 w-full p-0 border-none rounded-none bg-white shadow-none"
+            ? "flex flex-col flex-1 min-h-0 w-full p-0 border-none rounded-none bg-transparent shadow-none"
             : "rounded-2xl border border-[#E7E8EE] bg-[#F8F9FD] p-4 shadow-[0_20px_44px_rgba(23,28,38,0.07)] md:p-6"
         )}>
           <header className={cn(
@@ -2719,7 +2711,7 @@ export default function Home() {
 
           {activeTab === "chat" && (
             <div className={cn(
-              "flex flex-col lg:flex-row w-full flex-1 min-h-0 overflow-hidden relative animate-in fade-in duration-150 bg-white",
+              "flex flex-col lg:flex-row w-full flex-1 min-h-0 overflow-hidden relative animate-in fade-in duration-150 bg-transparent",
               selectedConversation
                 ? "gap-0 lg:gap-4"
                 : "gap-4"
