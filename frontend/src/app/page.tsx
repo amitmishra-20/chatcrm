@@ -968,15 +968,11 @@ export default function Home() {
 
     try {
       setError("");
-      const me = await apiRequest<User>("/auth/me", "GET", undefined, token);
+      const [me, profileData] = await Promise.all([
+        apiRequest<User>("/auth/me", "GET", undefined, token),
+        apiRequest<any>("/profile/me", "GET", undefined, token)
+      ]);
       setCurrentUser(me);
-
-      const profileData = await apiRequest<any>(
-        "/profile/me",
-        "GET",
-        undefined,
-        token,
-      );
       setProfileForm((prev: any) => ({ ...prev, ...profileData }));
 
       const [q, o, inv, notif, conv, prod, dashOrAdmin, statusResp] =
