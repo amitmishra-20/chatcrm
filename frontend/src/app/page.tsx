@@ -2118,7 +2118,7 @@ export default function Home() {
       )}>
         {/* Navigation Sidebar */}
         <aside className={cn(
-          "hidden lg:flex flex-col bg-white transition-all duration-300 ease-in-out shrink-0 relative",
+          "hidden lg:flex flex-col bg-white transition-[width] duration-300 ease-in-out shrink-0 relative",
           activeTab === "chat"
             ? "rounded-none border-r border-slate-100 shadow-none"
             : "rounded-2xl border border-[#E7E8EE] shadow-[0_20px_40px_rgba(23,28,38,0.06)]",
@@ -2326,7 +2326,7 @@ export default function Home() {
 
         {/* Action Panel Content Section */}
         <section className={cn(
-          "min-w-0 flex-1 overflow-hidden transition-all duration-300 ease-in-out",
+          "min-w-0 flex-1 overflow-hidden",
           activeTab === "chat"
             ? "flex-1 h-full w-full p-0 border-none rounded-none bg-transparent shadow-none"
             : "rounded-2xl border border-[#E7E8EE] bg-[#F8F9FD] p-4 shadow-[0_20px_44px_rgba(23,28,38,0.07)] md:p-6"
@@ -2418,44 +2418,46 @@ export default function Home() {
 
           {/* Render layout view targeting active tab */}
           {activeTab === "overview" && (
-            role === "customer" ? (
-              <CustomerDashboard
-                conversations={conversations}
-                onSelectConversation={setSelectedConversation}
-                quotations={quotations}
-                orders={orders}
-                invoices={invoices}
-                formatCurrency={formatCurrency}
-                formatStatusLabel={formatStatusLabel}
-                statusTone={statusTone}
-                invoiceDownloadUrl={invoiceDownloadUrl}
-                shareInvoice={shareInvoice}
-                setSelectedTab={setActiveTab}
-                onSearch={(text) => {
-                  setSearchText(text);
-                  runSearch();
-                }}
-              />
-            ) : (
-              <BusinessDashboard
-                dashboard={dashboard}
-                orders={orders}
-                conversations={conversations}
-                products={products}
-                notifications={notifications}
-                quotations={quotations}
-                formatCurrency={formatCurrency}
-                formatStatusLabel={formatStatusLabel}
-                statusTone={statusTone}
-                setSelectedTab={setActiveTab}
-                onSelectConversation={setSelectedConversation}
-              />
-            )
+            <div className="animate-in fade-in duration-150 w-full h-full">
+              {role === "customer" ? (
+                <CustomerDashboard
+                  conversations={conversations}
+                  onSelectConversation={setSelectedConversation}
+                  quotations={quotations}
+                  orders={orders}
+                  invoices={invoices}
+                  formatCurrency={formatCurrency}
+                  formatStatusLabel={formatStatusLabel}
+                  statusTone={statusTone}
+                  invoiceDownloadUrl={invoiceDownloadUrl}
+                  shareInvoice={shareInvoice}
+                  setSelectedTab={setActiveTab}
+                  onSearch={(text) => {
+                    setSearchText(text);
+                    runSearch();
+                  }}
+                />
+              ) : (
+                <BusinessDashboard
+                  dashboard={dashboard}
+                  orders={orders}
+                  conversations={conversations}
+                  products={products}
+                  notifications={notifications}
+                  quotations={quotations}
+                  formatCurrency={formatCurrency}
+                  formatStatusLabel={formatStatusLabel}
+                  statusTone={statusTone}
+                  setSelectedTab={setActiveTab}
+                  onSelectConversation={setSelectedConversation}
+                />
+              )}
+            </div>
           )}
 
           {activeTab === "chat" && (
             <div className={cn(
-              "flex flex-col lg:flex-row w-full h-full min-h-0 overflow-hidden relative",
+              "flex flex-col lg:flex-row w-full h-full min-h-0 overflow-hidden relative animate-in fade-in duration-150",
               selectedConversation
                 ? "gap-0 lg:gap-4"
                 : "gap-4"
@@ -2808,7 +2810,7 @@ export default function Home() {
           )}
 
           {activeTab === "profile" && (
-            <Card className="border-[#E8EAF5] bg-white">
+            <Card className="border-[#E8EAF5] bg-white animate-in fade-in duration-150">
               <CardHeader>
                 <CardTitle>Profile Vault</CardTitle>
                 <CardDescription>
@@ -3064,142 +3066,150 @@ export default function Home() {
           )}
 
           {activeTab === "products" && (
-            <ProductsTab
-              role={role}
-              products={products}
-              filteredProducts={filteredProducts}
-              pagedProducts={pagedProducts}
-              productSearchText={productSearchText}
-              setProductSearchText={setProductSearchText}
-              productCategoryFilter={productCategoryFilter}
-              setProductCategoryFilter={setProductCategoryFilter}
-              productCategories={productCategories}
-              productStatusFilter={productStatusFilter}
-              setProductStatusFilter={setProductStatusFilter}
-              productStockFilter={productStockFilter}
-              setProductStockFilter={setProductStockFilter}
-              productPage={productPage}
-              setProductPage={setProductPage}
-              productPageCount={productPageCount}
-              productPageSize={productPageSize}
-              showAddProductForm={showAddProductForm}
-              toggleAddProductForm={toggleAddProductForm}
-              editingProduct={editingProduct}
-              productForm={productForm}
-              setProductForm={setProductForm}
-              productImageFile={productImageFile}
-              setProductImageFile={setProductImageFile}
-              uploadingProductImage={uploadingProductImage}
-              saveProduct={saveProduct}
-              startEditProduct={startEditProduct}
-              updateProductStatus={updateProductStatus}
-              deleteProduct={deleteProduct}
-              requestQuotationForProduct={requestQuotationForProduct}
-              formatCurrency={formatCurrency}
-              statusTone={statusTone}
-              apiUrl={apiUrl}
-              onBulkUploadSuccess={authedLoad}
-              token={token}
-              notifySuccess={notifySuccess}
-              notifyError={notifyError}
-            />
+            <div className="animate-in fade-in duration-150 w-full h-full">
+              <ProductsTab
+                role={role}
+                products={products}
+                filteredProducts={filteredProducts}
+                pagedProducts={pagedProducts}
+                productSearchText={productSearchText}
+                setProductSearchText={setProductSearchText}
+                productCategoryFilter={productCategoryFilter}
+                setProductCategoryFilter={setProductCategoryFilter}
+                productCategories={productCategories}
+                productStatusFilter={productStatusFilter}
+                setProductStatusFilter={setProductStatusFilter}
+                productStockFilter={productStockFilter}
+                setProductStockFilter={setProductStockFilter}
+                productPage={productPage}
+                setProductPage={setProductPage}
+                productPageCount={productPageCount}
+                productPageSize={productPageSize}
+                showAddProductForm={showAddProductForm}
+                toggleAddProductForm={toggleAddProductForm}
+                editingProduct={editingProduct}
+                productForm={productForm}
+                setProductForm={setProductForm}
+                productImageFile={productImageFile}
+                setProductImageFile={setProductImageFile}
+                uploadingProductImage={uploadingProductImage}
+                saveProduct={saveProduct}
+                startEditProduct={startEditProduct}
+                updateProductStatus={updateProductStatus}
+                deleteProduct={deleteProduct}
+                requestQuotationForProduct={requestQuotationForProduct}
+                formatCurrency={formatCurrency}
+                statusTone={statusTone}
+                apiUrl={apiUrl}
+                onBulkUploadSuccess={authedLoad}
+                token={token}
+                notifySuccess={notifySuccess}
+                notifyError={notifyError}
+              />
+            </div>
           )}
 
           {activeTab === "quotations" && (
-            <QuotationsTab
-              role={role}
-              quotationFilter={quotationFilter}
-              setQuotationFilter={setQuotationFilter}
-              quoteCustomerQuery={quoteCustomerQuery}
-              setQuoteCustomerQuery={setQuoteCustomerQuery}
-              searchQuotationCustomers={searchQuotationCustomers}
-              selectedQuoteCustomer={selectedQuoteCustomer}
-              setSelectedQuoteCustomer={setSelectedQuoteCustomer}
-              quoteCustomerResults={quoteCustomerResults}
-              setQuoteCustomerResults={setQuoteCustomerResults}
-              quoteDiscount={quoteDiscount}
-              setQuoteDiscount={setQuoteDiscount}
-              quoteShipping={quoteShipping}
-              setQuoteShipping={setQuoteShipping}
-              quoteValidity={quoteValidity}
-              setQuoteValidity={setQuoteValidity}
-              quoteLines={quoteLines}
-              setQuoteLines={setQuoteLines}
-              activeProducts={products.filter((p) => p.status === "active")}
-              formatCurrency={formatCurrency}
-              updateLine={updateLine}
-              removeLine={removeLine}
-              addLine={addLine}
-              saveQuotation={saveQuotation}
-              filteredQuotations={filteredQuotations}
-              statusTone={statusTone}
-              openedOfferPanel={openedOfferPanel}
-              setOpenedOfferPanel={setOpenedOfferPanel}
-              loadOffers={loadOffers}
-              offersByQuotation={offersByQuotation}
-              currentUser={currentUser}
-              finalizeOffer={finalizeOffer}
-              offerAmount={offerAmount}
-              setOfferAmount={setOfferAmount}
-              offerComment={offerComment}
-              setOfferComment={setOfferComment}
-              placeCounterOffer={placeCounterOffer}
-              deliveryAddressByQuotation={deliveryAddressByQuotation}
-              setDeliveryAddressByQuotation={setDeliveryAddressByQuotation}
-              confirmOrderFromQuotation={confirmOrderFromQuotation}
-              quoteCreationMode={quoteCreationMode}
-              setQuoteCreationMode={setQuoteCreationMode}
-              quoteExtName={quoteExtName}
-              setQuoteExtName={setQuoteExtName}
-              quoteExtMobile={quoteExtMobile}
-              setQuoteExtMobile={setQuoteExtMobile}
-              quotationDownloadUrl={quotationDownloadUrl}
-            />
+            <div className="animate-in fade-in duration-150 w-full h-full">
+              <QuotationsTab
+                role={role}
+                quotationFilter={quotationFilter}
+                setQuotationFilter={setQuotationFilter}
+                quoteCustomerQuery={quoteCustomerQuery}
+                setQuoteCustomerQuery={setQuoteCustomerQuery}
+                searchQuotationCustomers={searchQuotationCustomers}
+                selectedQuoteCustomer={selectedQuoteCustomer}
+                setSelectedQuoteCustomer={setSelectedQuoteCustomer}
+                quoteCustomerResults={quoteCustomerResults}
+                setQuoteCustomerResults={setQuoteCustomerResults}
+                quoteDiscount={quoteDiscount}
+                setQuoteDiscount={setQuoteDiscount}
+                quoteShipping={quoteShipping}
+                setQuoteShipping={setQuoteShipping}
+                quoteValidity={quoteValidity}
+                setQuoteValidity={setQuoteValidity}
+                quoteLines={quoteLines}
+                setQuoteLines={setQuoteLines}
+                activeProducts={products.filter((p) => p.status === "active")}
+                formatCurrency={formatCurrency}
+                updateLine={updateLine}
+                removeLine={removeLine}
+                addLine={addLine}
+                saveQuotation={saveQuotation}
+                filteredQuotations={filteredQuotations}
+                statusTone={statusTone}
+                openedOfferPanel={openedOfferPanel}
+                setOpenedOfferPanel={setOpenedOfferPanel}
+                loadOffers={loadOffers}
+                offersByQuotation={offersByQuotation}
+                currentUser={currentUser}
+                finalizeOffer={finalizeOffer}
+                offerAmount={offerAmount}
+                setOfferAmount={setOfferAmount}
+                offerComment={offerComment}
+                setOfferComment={setOfferComment}
+                placeCounterOffer={placeCounterOffer}
+                deliveryAddressByQuotation={deliveryAddressByQuotation}
+                setDeliveryAddressByQuotation={setDeliveryAddressByQuotation}
+                confirmOrderFromQuotation={confirmOrderFromQuotation}
+                quoteCreationMode={quoteCreationMode}
+                setQuoteCreationMode={setQuoteCreationMode}
+                quoteExtName={quoteExtName}
+                setQuoteExtName={setQuoteExtName}
+                quoteExtMobile={quoteExtMobile}
+                setQuoteExtMobile={setQuoteExtMobile}
+                quotationDownloadUrl={quotationDownloadUrl}
+              />
+            </div>
           )}
 
           {activeTab === "orders" && (
-            <OrdersTab
-              role={role}
-              orderFilter={orderFilter}
-              setOrderFilter={setOrderFilter}
-              orderView={orderView}
-              setOrderView={setOrderView}
-              filteredOrders={filteredOrders}
-              formatCurrency={formatCurrency}
-              statusTone={statusTone}
-              updateOrderStatus={updateOrderStatus}
-              orderStatuses={orderStatuses}
-              boardOrders={boardOrders}
-            />
+            <div className="animate-in fade-in duration-150 w-full h-full">
+              <OrdersTab
+                role={role}
+                orderFilter={orderFilter}
+                setOrderFilter={setOrderFilter}
+                orderView={orderView}
+                setOrderView={setOrderView}
+                filteredOrders={filteredOrders}
+                formatCurrency={formatCurrency}
+                statusTone={statusTone}
+                updateOrderStatus={updateOrderStatus}
+                orderStatuses={orderStatuses}
+                boardOrders={boardOrders}
+              />
+            </div>
           )}
 
           {activeTab === "invoices" && (
-            <InvoicesTab
-              role={role}
-              invoices={invoices}
-              invoiceOrderId={invoiceOrderId}
-              setInvoiceOrderId={setInvoiceOrderId}
-              eligibleOrdersForInvoice={eligibleOrdersForInvoice}
-              formatCurrency={formatCurrency}
-              generateInvoice={generateInvoice}
-              invoiceDownloadUrl={invoiceDownloadUrl}
-              shareInvoice={shareInvoice}
-              sharingInvoiceId={sharingInvoiceId}
-              shareInvoiceToCustomer={shareInvoiceToCustomer}
-              updateInvoicePaymentStatus={updateInvoicePaymentStatus}
-              payingInvoice={payingInvoice}
-              setPayingInvoice={setPayingInvoice}
-              payAmount={payAmount}
-              setPayAmount={setPayAmount}
-              paymentMethod={paymentMethod}
-              setPaymentMethod={setPaymentMethod}
-              payInvoiceLocal={submitPayment}
-              statusTone={statusTone}
-            />
+            <div className="animate-in fade-in duration-150 w-full h-full">
+              <InvoicesTab
+                role={role}
+                invoices={invoices}
+                invoiceOrderId={invoiceOrderId}
+                setInvoiceOrderId={setInvoiceOrderId}
+                eligibleOrdersForInvoice={eligibleOrdersForInvoice}
+                formatCurrency={formatCurrency}
+                generateInvoice={generateInvoice}
+                invoiceDownloadUrl={invoiceDownloadUrl}
+                shareInvoice={shareInvoice}
+                sharingInvoiceId={sharingInvoiceId}
+                shareInvoiceToCustomer={shareInvoiceToCustomer}
+                updateInvoicePaymentStatus={updateInvoicePaymentStatus}
+                payingInvoice={payingInvoice}
+                setPayingInvoice={setPayingInvoice}
+                payAmount={payAmount}
+                setPayAmount={setPayAmount}
+                paymentMethod={paymentMethod}
+                setPaymentMethod={setPaymentMethod}
+                payInvoiceLocal={submitPayment}
+                statusTone={statusTone}
+              />
+            </div>
           )}
 
           {activeTab === "notifications" && (
-            <div className="space-y-3">
+            <div className="space-y-3 animate-in fade-in duration-150 w-full h-full">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
                 <div>
                   <h2 className="text-2xl font-semibold text-[#1A1C29]">Notifications</h2>
@@ -3245,7 +3255,7 @@ export default function Home() {
           )}
 
           {activeTab === "search" && (
-            <div className="space-y-6">
+            <div className="space-y-6 animate-in fade-in duration-150 w-full h-full">
               <div>
                 <h2 className="text-2xl font-semibold text-[#1A1C29]">Global Search</h2>
                 <p className="text-xs text-muted-foreground mt-0.5">Lookup client partners, active inventory products, order items, and billing invoices.</p>
@@ -3453,7 +3463,7 @@ export default function Home() {
           )}
 
           {activeTab === "admin" && role === "admin" && (
-            <div className="space-y-4">
+            <div className="space-y-4 animate-in fade-in duration-150 w-full h-full">
               <h2 className="text-2xl">Admin Sphere</h2>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
                 <Kpi title="Customers" value={adminOverview?.customers ?? 0} />
