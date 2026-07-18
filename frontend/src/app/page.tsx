@@ -303,6 +303,28 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<MainTab>("chat");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const activeTabRef = useRef<MainTab>("chat");
+
+  const messageCache = useRef<Record<number, any[]>>({});
+  const scrollPositionCache = useRef<Record<number, number>>({});
+  const activeRequestConvId = useRef<number | null>(null);
+  const [chatLoading, setChatLoading] = useState(false);
+
+  const preloadMessages = (convList: Conversation[]) => {
+    if (!token) return;
+    convList.forEach((c) => {
+      if (messageCache.current[c.conversation_id]) return;
+      apiRequest<any[]>(
+        `/chat/messages/${c.conversation_id}`,
+        "GET",
+        undefined,
+        token,
+      )
+        .then((data) => {
+          messageCache.current[c.conversation_id] = data;
+        })
+        .catch(() => {});
+    });
+  };
   useEffect(() => {
     activeTabRef.current = activeTab;
   }, [activeTab]);
@@ -735,6 +757,7 @@ export default function Home() {
       setInvoices(inv);
       updateNotifications(notif);
       setConversations(conv);
+      preloadMessages(conv);
       setProducts(prod);
       setOrderStatuses(statusResp.statuses || []);
 
@@ -885,18 +908,48 @@ export default function Home() {
 
   // WebSocket creation and seen indicator hook
   useEffect(() => {
-    if (!token || !selectedConversation) return;
+    if (!token || !selectedConversation) {
+      setMessages([]);
+      return;
+    }
+
+    const currentConvId = selectedConversation;
+    activeRequestConvId.current = currentConvId;
+
+    // 1. Immediately apply cached messages if present, otherwise clear state and show loading
+    if (messageCache.current[currentConvId]) {
+      setMessages(messageCache.current[currentConvId]);
+      setChatLoading(false);
+    } else {
+      setMessages([]);
+      setChatLoading(true);
+    }
+
+    // 2. Load latest messages from server
     apiRequest<any[]>(
-      `/chat/messages/${selectedConversation}`,
+      `/chat/messages/${currentConvId}`,
       "GET",
       undefined,
       token,
     )
-      .then((data) => setMessages(data))
-      .catch((e) => setError(parseError(e)));
-    loadConversationQuotations(selectedConversation);
+      .then((data) => {
+        // Prevent race condition: check if user already switched
+        if (activeRequestConvId.current !== currentConvId) return;
+        
+        // Cache and update state
+        messageCache.current[currentConvId] = data;
+        setMessages(data);
+        setChatLoading(false);
+      })
+      .catch((e) => {
+        if (activeRequestConvId.current !== currentConvId) return;
+        setError(parseError(e));
+        setChatLoading(false);
+      });
 
-    const wsUrl = apiUrl(`/chat/ws/chat/${selectedConversation}?token=${token}`)
+    loadConversationQuotations(currentConvId);
+
+    const wsUrl = apiUrl(`/chat/ws/chat/${currentConvId}?token=${token}`)
       .replace("http://", "ws://")
       .replace("https://", "wss://");
     const ws = new WebSocket(wsUrl);
@@ -974,6 +1027,12 @@ export default function Home() {
       setSocket(null);
     };
   }, [selectedConversation, token, currentUser?.id]);
+
+  useEffect(() => {
+    if (selectedConversation && messages.length > 0) {
+      messageCache.current[selectedConversation] = messages;
+    }
+  }, [messages, selectedConversation]);
 
   useEffect(() => {
     if (!token) return;
@@ -2565,6 +2624,11 @@ export default function Home() {
                         setShowMobileRecords(false);
                       }}
                       onToggleRecords={() => setShowMobileRecords(!showMobileRecords)}
+                      chatLoading={chatLoading}
+                      initialScrollPosition={scrollPositionCache.current[selectedConversation] || 0}
+                      onScrollPositionChange={(convId, scrollTop) => {
+                        scrollPositionCache.current[convId] = scrollTop;
+                      }}
                     />
                   </div>
                   

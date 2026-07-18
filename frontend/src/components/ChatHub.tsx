@@ -59,6 +59,9 @@ type ChatHubProps = {
   onRedirectToRecord?: (type: "quotation" | "order" | "invoice") => void;
   onBackToList?: () => void;
   onToggleRecords?: () => void;
+  chatLoading?: boolean;
+  initialScrollPosition?: number;
+  onScrollPositionChange?: (conversationId: number, scrollTop: number) => void;
 };
 
 export default function ChatHub({
@@ -87,6 +90,9 @@ export default function ChatHub({
   onRedirectToRecord,
   onBackToList,
   onToggleRecords,
+  chatLoading = false,
+  initialScrollPosition = 0,
+  onScrollPositionChange,
 }: ChatHubProps) {
   // Chat States
   const [messages, setMessages] = useState<any[]>([]);
@@ -200,11 +206,29 @@ export default function ChatHub({
         isNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 150;
       }
 
-      if (isNewConv || lastMsgByMe || isNearBottom) {
+      if (isNewConv) {
+        // Restore scroll position
+        setTimeout(() => {
+          if (scrollContainerRef.current) {
+            if (typeof initialScrollPosition === "number" && initialScrollPosition > 0) {
+              scrollContainerRef.current.scrollTop = initialScrollPosition;
+            } else {
+              // Scroll to bottom by default
+              scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
+            }
+          }
+        }, 0);
+      } else if (lastMsgByMe || isNearBottom) {
         scrollToBottom(isNewConv || isInitialLoad ? "auto" : "smooth");
       }
     }
-  }, [propMessages, currentUser, selectedConversation]);
+  }, [propMessages, currentUser, selectedConversation, initialScrollPosition]);
+
+  const handleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    if (onScrollPositionChange) {
+      onScrollPositionChange(selectedConversation, e.currentTarget.scrollTop);
+    }
+  };
 
   const scrollToBottom = (behavior: ScrollBehavior = "smooth") => {
     setTimeout(() => {
@@ -594,7 +618,6 @@ export default function ChatHub({
         </div>
       )}
 
-      {/* 3. Messages Container Feed */}
       <div
         ref={scrollContainerRef}
         className="flex-1 overflow-y-auto p-3.5 md:p-5 space-y-3.5 md:space-y-5 bg-[#F8FAFC] min-h-0 relative shadow-inner"
@@ -605,19 +628,41 @@ export default function ChatHub({
         onDragOver={handleDrag}
         onDragLeave={handleDrag}
         onDrop={handleDrop}
+        onScroll={handleScroll}
       >
-        {filteredMessages.length > visibleLimit && (
-          <div className="text-center py-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-xs font-semibold"
-              onClick={() => setVisibleLimit((prev) => prev + 30)}
-            >
-              Load Older Messages
-            </Button>
+        {chatLoading ? (
+          <div className="space-y-6 animate-pulse">
+            <div className="flex flex-col items-start max-w-[60%] space-y-1">
+              <div className="h-3 w-20 bg-slate-200 rounded-sm" />
+              <div className="h-10 w-44 bg-slate-200 rounded-2xl rounded-bl-none" />
+            </div>
+            <div className="flex flex-col items-end max-w-[60%] ml-auto space-y-1">
+              <div className="h-3 w-16 bg-slate-200 rounded-sm" />
+              <div className="h-10 w-32 bg-slate-200 rounded-2xl rounded-br-none" />
+            </div>
+            <div className="flex flex-col items-start max-w-[60%] space-y-1">
+              <div className="h-3 w-24 bg-slate-200 rounded-sm" />
+              <div className="h-10 w-60 bg-slate-200 rounded-2xl rounded-bl-none" />
+            </div>
+            <div className="flex flex-col items-end max-w-[60%] ml-auto space-y-1">
+              <div className="h-3 w-20 bg-slate-200 rounded-sm" />
+              <div className="h-10 w-48 bg-slate-200 rounded-2xl rounded-br-none" />
+            </div>
           </div>
-        )}
+        ) : (
+          <>
+            {filteredMessages.length > visibleLimit && (
+              <div className="text-center py-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-xs font-semibold"
+                  onClick={() => setVisibleLimit((prev) => prev + 30)}
+                >
+                  Load Older Messages
+                </Button>
+              </div>
+            )}
 
         {pagedMessages.map((msg) => {
           const isMe = msg.sender_id === currentUser.id;
@@ -1082,6 +1127,8 @@ export default function ChatHub({
             </div>
           );
         })}
+          </>
+        )}
 
         {peerIsTyping && (
           <div className="flex items-center gap-2 text-xs text-muted-foreground animate-pulse px-2 shrink-0">
