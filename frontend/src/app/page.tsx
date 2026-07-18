@@ -164,6 +164,7 @@ type Conversation = {
   peer_user_id?: string;
   peer_email?: string;
   peer_business_name?: string;
+  peer_profile_photo_url?: string | null;
 };
 
 type ChatSearchUser = {
@@ -175,6 +176,7 @@ type ChatSearchUser = {
   email: string;
   role: string;
   business_name?: string;
+  profile_photo_url?: string | null;
 };
 
 const tabsByRole: Record<Role, MainTab[]> = {
