@@ -498,8 +498,15 @@ export default function Home() {
     if (typeof window === "undefined") return;
 
     const recalculateHeight = () => {
-      const vh = window.innerHeight * 0.01;
-      document.documentElement.style.setProperty("--vh", `${vh}px`);
+      const height = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      document.documentElement.style.setProperty("--visual-height", `${height}px`);
+      
+      const mainEl = document.querySelector("main");
+      if (mainEl && window.visualViewport && activeTab === "chat") {
+        mainEl.style.height = `${window.visualViewport.height}px`;
+        const offset = window.visualViewport.offsetTop;
+        mainEl.style.transform = `translateY(${offset}px)`;
+      }
     };
 
     recalculateHeight();
@@ -525,6 +532,39 @@ export default function Home() {
       }
     };
   }, [activeTab, selectedConversation]);
+
+  // Toggle .chat-active-mode classes on html/body when activeTab is chat
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    
+    if (activeTab === "chat") {
+      document.documentElement.classList.add("chat-active-mode");
+      document.body.classList.add("chat-active-mode");
+      
+      // Force trigger recalculateHeight once layout is ready
+      const height = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      document.documentElement.style.setProperty("--visual-height", `${height}px`);
+      const mainEl = document.querySelector("main");
+      if (mainEl && window.visualViewport) {
+        mainEl.style.height = `${window.visualViewport.height}px`;
+        mainEl.style.transform = `translateY(${window.visualViewport.offsetTop}px)`;
+      }
+    } else {
+      document.documentElement.classList.remove("chat-active-mode");
+      document.body.classList.remove("chat-active-mode");
+      
+      const mainEl = document.querySelector("main");
+      if (mainEl) {
+        mainEl.style.height = "";
+        mainEl.style.transform = "";
+      }
+    }
+    
+    return () => {
+      document.documentElement.classList.remove("chat-active-mode");
+      document.body.classList.remove("chat-active-mode");
+    };
+  }, [activeTab]);
 
   const syncOutboxMessages = async () => {
     if (!token) return;
@@ -2299,13 +2339,16 @@ export default function Home() {
       className={cn(
         "mx-auto flex w-full max-w-full flex-col bg-[#F8F9FD]",
         activeTab === "chat"
-          ? "h-screen max-h-screen overflow-hidden gap-3.5 pt-3 px-3 pb-0 lg:p-4"
+          ? "h-screen max-h-screen overflow-hidden gap-0 p-0 lg:gap-3.5 lg:p-4"
           : "min-h-screen gap-3.5 p-3 lg:p-4 overflow-x-hidden"
       )}
-      style={activeTab === "chat" ? { height: "100dvh" } : undefined}
+      style={activeTab === "chat" ? { height: "var(--visual-height, 100dvh)" } : undefined}
     >
       {/* Mobile Top Header Bar */}
-      <header className="lg:hidden flex items-center justify-between bg-white border-[#E7E8EE] p-3 shadow-xs rounded-2xl border">
+      <header className={cn(
+        "lg:hidden flex items-center justify-between bg-white border-[#E7E8EE] p-3 shadow-xs border",
+        activeTab === "chat" ? "rounded-none border-t-0 border-x-0" : "rounded-2xl"
+      )}>
         <div className="flex items-center gap-2">
           <Button
             variant="ghost"
