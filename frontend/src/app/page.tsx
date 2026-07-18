@@ -1870,8 +1870,8 @@ export default function Home() {
   return (
     <main className={cn(
       "mx-auto flex w-full max-w-full flex-col overflow-x-hidden",
-      activeTab === "chat" && selectedConversation
-        ? "h-screen overflow-hidden gap-0 p-0 md:gap-3.5 md:p-4 lg:p-5"
+      activeTab === "chat"
+        ? "h-screen overflow-hidden gap-0 p-4"
         : "min-h-screen gap-3.5 px-3 py-3 md:px-8 md:py-5"
     )}>
       {/* Mobile Top Header Bar */}
@@ -2048,13 +2048,16 @@ export default function Home() {
 
       <div className={cn(
         "flex flex-col lg:flex-row gap-4 w-full",
-        activeTab === "chat" && selectedConversation
+        activeTab === "chat"
           ? "flex-1 min-h-0 h-full overflow-hidden"
           : "min-h-[calc(100vh-2rem)]"
       )}>
         {/* Navigation Sidebar */}
         <aside className={cn(
-          "hidden lg:flex flex-col rounded-2xl border border-[#E7E8EE] bg-white shadow-[0_20px_40px_rgba(23,28,38,0.06)] transition-all duration-300 ease-in-out shrink-0 relative",
+          "hidden lg:flex flex-col bg-white transition-all duration-300 ease-in-out shrink-0 relative",
+          activeTab === "chat"
+            ? "rounded-none border-r border-slate-100 shadow-none"
+            : "rounded-2xl border border-[#E7E8EE] shadow-[0_20px_40px_rgba(23,28,38,0.06)]",
           sidebarCollapsed ? "w-[72px]" : "w-[250px]"
         )}>
           {/* Floating toggle button */}
@@ -2260,8 +2263,8 @@ export default function Home() {
         {/* Action Panel Content Section */}
         <section className={cn(
           "min-w-0 flex-1 overflow-hidden transition-all duration-300 ease-in-out",
-          activeTab === "chat" && selectedConversation
-            ? "flex-1 h-full w-full p-0 border-none rounded-none bg-white shadow-none"
+          activeTab === "chat"
+            ? "flex-1 h-full w-full p-0 border-none rounded-none bg-transparent shadow-none"
             : "rounded-2xl border border-[#E7E8EE] bg-[#F8F9FD] p-4 shadow-[0_20px_44px_rgba(23,28,38,0.07)] md:p-6"
         )}>
           <header className={cn(
@@ -2396,7 +2399,7 @@ export default function Home() {
               
               {/* Left sidebar: active conversations selector */}
               {/* Left sidebar: active conversations selector */}
-              <div className={cn("w-full lg:w-80 bg-white flex flex-col h-full border-r border-slate-100 shrink-0", selectedConversation ? "hidden lg:flex" : "flex")}>
+              <div className={cn("w-full lg:w-80 border border-slate-100 bg-white flex flex-col h-full rounded-2xl shadow-xs shrink-0", selectedConversation ? "hidden lg:flex" : "flex")}>
                 <div className="p-4 space-y-3.5 shrink-0 border-b border-slate-100 bg-slate-50/30">
                   <div className="flex items-center justify-between">
                     <h2 className="text-md font-bold text-slate-800 tracking-tight">Conversations</h2>
@@ -2526,7 +2529,7 @@ export default function Home() {
 
               {/* Middle & Right: Chat Area + Chat Drawer records side-by-side */}
               {selectedConversation ? (
-                <div className={cn("flex-1 flex flex-col h-full overflow-hidden bg-white")}>
+                <div className={cn("flex-1 flex flex-col h-full overflow-hidden bg-white border border-slate-100 rounded-2xl shadow-xs")}>
                   <div className="flex-1 min-w-0 h-full">
                     <ChatHub
                       token={token}
@@ -2611,7 +2614,7 @@ export default function Home() {
                   )}
                 </div>
               ) : (
-                <div className="flex-1 flex flex-col items-center justify-center p-8 text-center bg-white">
+                <div className="flex-1 border border-slate-100 rounded-2xl flex flex-col items-center justify-center p-8 text-center bg-white shadow-xs">
                   <div className="h-20 w-20 rounded-full bg-slate-50 flex items-center justify-center mb-5 border border-slate-100 shadow-xs">
                     <MessageSquare className="h-8 w-8 text-indigo-500/80" />
                   </div>
