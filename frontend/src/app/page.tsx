@@ -1968,10 +1968,10 @@ export default function Home() {
   return (
     <main 
       className={cn(
-        "mx-auto flex w-full max-w-full flex-col overflow-x-hidden",
+        "mx-auto flex w-full max-w-full flex-col",
         activeTab === "chat"
-          ? "overflow-hidden gap-0 p-0"
-          : "min-h-screen gap-3.5 p-3 lg:p-4"
+          ? "fixed top-0 left-0 right-0 overflow-hidden gap-0 p-0 bg-white"
+          : "min-h-screen gap-3.5 p-3 lg:p-4 overflow-x-hidden"
       )}
       style={activeTab === "chat" ? { height: "calc(var(--vh, 1vh) * 100)" } : undefined}
     >
