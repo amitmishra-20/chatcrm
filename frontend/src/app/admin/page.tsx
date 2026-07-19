@@ -33,7 +33,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatToLocaleString, formatToLocaleTimeString } from "@/utils/timezone";
+import { formatToLocaleString, formatToLocaleTimeString, getActiveTimezone } from "@/utils/timezone";
 import { Badge } from "@/components/ui/badge";
 import { toast, Toaster } from "sonner";
 
@@ -68,6 +68,21 @@ export default function AdminPortal() {
   const [token, setToken] = useState<string | null>(null);
   const [adminUser, setAdminUser] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<string>("dashboard");
+
+  const [activeTimezone, setActiveTimezoneState] = useState<string>("UTC");
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setActiveTimezoneState(getActiveTimezone());
+      const handleTzChange = () => {
+        setActiveTimezoneState(getActiveTimezone());
+      };
+      window.addEventListener("timezonechange", handleTzChange);
+      return () => {
+        window.removeEventListener("timezonechange", handleTzChange);
+      };
+    }
+  }, []);
 
   // Login Form States
   const [email, setEmail] = useState("");

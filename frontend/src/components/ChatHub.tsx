@@ -63,6 +63,7 @@ type ChatHubProps = {
   onBackToList?: () => void;
   onToggleRecords?: () => void;
   chatLoading?: boolean;
+  timezone?: string;
   initialScrollPosition?: number;
   onScrollPositionChange?: (conversationId: number, scrollTop: number) => void;
   onToggleConversationsSidebar?: () => void;

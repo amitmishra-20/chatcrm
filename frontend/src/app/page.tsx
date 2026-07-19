@@ -57,6 +57,7 @@ import SearchTab from "@/components/SearchTab";
 import NotificationsTab from "@/components/NotificationsTab";
 import AdminTab from "@/components/AdminTab";
 import * as db from "@/utils/db";
+import { getActiveTimezone } from "@/utils/timezone";
 
 type Role = "customer" | "business" | "admin";
 type MainTab =
@@ -434,6 +435,21 @@ export default function Home() {
   const [chatPanelTab, setChatPanelTab] = useState<
     "all" | "unread" | "starred"
   >("all");
+
+  const [activeTimezone, setActiveTimezoneState] = useState<string>("UTC");
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      setActiveTimezoneState(getActiveTimezone());
+      const handleTzChange = () => {
+        setActiveTimezoneState(getActiveTimezone());
+      };
+      window.addEventListener("timezonechange", handleTzChange);
+      return () => {
+        window.removeEventListener("timezonechange", handleTzChange);
+      };
+    }
+  }, []);
 
   const [quoteCustomerQuery, setQuoteCustomerQuery] = useState("");
   const [quoteCustomerResults, setQuoteCustomerResults] = useState<
@@ -3222,6 +3238,7 @@ export default function Home() {
                       quotationDownloadUrl={quotationDownloadUrl}
                       invoiceDownloadUrl={invoiceDownloadUrl}
                       onRedirectToRecord={handleRedirectToRecord}
+                      timezone={activeTimezone}
                       onBackToList={() => {
                         closeOverlay("selectedConversation", setSelectedConversation, null);
                         setShowMobileRecords(false);
