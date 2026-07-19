@@ -116,7 +116,13 @@ def list_conversations(db: Session = Depends(get_db), user: User = Depends(get_c
         # Get the last message in this conversation
         last_msg = (
             db.query(Message)
-            .filter(Message.conversation_id == c.id)
+            .filter(
+                Message.conversation_id == c.id,
+                ~Message.content.in_(["__typing__", "__stop_typing__"]),
+                ~Message.content.like("__seen__:%"),
+                ~Message.content.like("__delete__:%"),
+                ~Message.content.like("__reaction__:%")
+            )
             .order_by(Message.created_at.desc(), Message.id.desc())
             .first()
         )
@@ -130,7 +136,11 @@ def list_conversations(db: Session = Depends(get_db), user: User = Depends(get_c
             .filter(
                 Message.conversation_id == c.id,
                 Message.receiver_id == user.id,
-                Message.read_at.is_(None)
+                Message.read_at.is_(None),
+                ~Message.content.in_(["__typing__", "__stop_typing__"]),
+                ~Message.content.like("__seen__:%"),
+                ~Message.content.like("__delete__:%"),
+                ~Message.content.like("__reaction__:%")
             )
             .count()
         )
@@ -274,7 +284,13 @@ def get_messages(conversation_id: int, db: Session = Depends(get_db), user: User
 
     messages = (
         db.query(Message)
-        .filter(Message.conversation_id == conversation_id)
+        .filter(
+            Message.conversation_id == conversation_id,
+            ~Message.content.in_(["__typing__", "__stop_typing__"]),
+            ~Message.content.like("__seen__:%"),
+            ~Message.content.like("__delete__:%"),
+            ~Message.content.like("__reaction__:%")
+        )
         .order_by(Message.created_at.asc())
         .all()
     )
@@ -504,6 +520,34 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int):
             receiver_id = (
                 conversation.participant_2_id if conversation.participant_1_id == user.id else conversation.participant_1_id
             )
+
+            # Intercept system typing and seen control events to avoid saving them in database
+            if content == "__typing__" or content == "__stop_typing__" or content.startswith("__seen__:"):
+                if content.startswith("__seen__:"):
+                    try:
+                        # Mark all unread messages received by user in this conversation up to this point as read
+                        db.query(Message).filter(
+                            Message.conversation_id == conversation_id,
+                            Message.receiver_id == user.id,
+                            Message.read_at.is_(None)
+                        ).update({Message.read_at: datetime.utcnow()}, synchronize_session=False)
+                        db.commit()
+                    except Exception:
+                        pass
+                
+                await manager.broadcast(
+                    conversation_id,
+                    {
+                        "id": f"sys_{uuid4()}",
+                        "conversation_id": conversation_id,
+                        "sender_id": user.id,
+                        "receiver_id": receiver_id,
+                        "content": content,
+                        "message_type": "system",
+                        "created_at": datetime.utcnow().isoformat(),
+                    }
+                )
+                continue
 
             # Intercept system delete message events
             if content.startswith("__delete__:"):

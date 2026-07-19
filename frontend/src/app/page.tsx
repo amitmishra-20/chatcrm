@@ -189,6 +189,33 @@ type ChatSearchUser = {
   profile_photo_url?: string | null;
 };
 
+const formatLastMessagePreview = (content?: string): string => {
+  if (!content) return "No messages yet";
+  const trimmed = content.trim();
+  if (trimmed === "__typing__" || trimmed === "__stop_typing__" || trimmed.startsWith("__seen__:") || trimmed.startsWith("__delete__:") || trimmed.startsWith("__reaction__:")) {
+    return "";
+  }
+  if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed.quotation_number) {
+        return `📄 Quotation ${parsed.quotation_number}`;
+      }
+      if (parsed.invoice_number) {
+        return `🧾 Invoice ${parsed.invoice_number}`;
+      }
+      if (parsed.product_id || parsed.name) {
+        return `📦 Product: ${parsed.name || "Shared Item"}`;
+      }
+      return parsed.content || parsed.text || "Shared attachment";
+    } catch {
+      return "Shared attachment";
+    }
+  }
+  return content;
+};
+
+
 const tabsByRole: Record<string, MainTab[]> = {
   customer: [
     "overview", // Added Overview to Customer tabs
@@ -3284,7 +3311,7 @@ export default function Home() {
                                   {c.last_message_sender_id === currentUser?.id ? (
                                     <span className="text-slate-400 font-medium mr-0.5">You: </span>
                                   ) : null}
-                                  {c.last_message_content}
+                                  {formatLastMessagePreview(c.last_message_content)}
                                 </>
                               ) : (
                                 <span className="italic text-slate-300">No messages yet</span>
