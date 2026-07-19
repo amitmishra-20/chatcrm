@@ -1259,13 +1259,19 @@ export default function Home() {
       )
     );
 
-    // Call API to mark as read on the server
+    // Call API to mark as read on the server and reload notifications
     apiRequest(
       `/chat/conversations/${currentConvId}/read`,
       "POST",
       undefined,
       token
-    ).catch(() => {});
+    )
+      .then(() => {
+        apiRequest<any[]>("/notifications", "GET", undefined, token)
+          .then((notifs) => updateNotifications(notifs))
+          .catch(() => {});
+      })
+      .catch(() => {});
 
     // 1. Immediately apply cached messages if present, otherwise clear state and show loading
     if (messageCache.current[currentConvId]) {
@@ -1292,6 +1298,11 @@ export default function Home() {
         setMessages(data);
         setChatLoading(false);
         db.saveOfflineMessages(data, currentConvId, token).catch(() => {});
+
+        // Reload notifications to clear alerts immediately
+        apiRequest<any[]>("/notifications", "GET", undefined, token)
+          .then((notifs) => updateNotifications(notifs))
+          .catch(() => {});
       })
       .catch((e) => {
         if (activeRequestConvId.current !== currentConvId) return;
@@ -1404,7 +1415,13 @@ export default function Home() {
             "POST",
             undefined,
             token
-          ).catch(() => {});
+          )
+            .then(() => {
+              apiRequest<any[]>("/notifications", "GET", undefined, token)
+                .then((notifs) => updateNotifications(notifs))
+                .catch(() => {});
+            })
+            .catch(() => {});
         }
       }
 

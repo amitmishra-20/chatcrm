@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import get_current_user
-from app.models import Conversation, Message, Product, Quotation, QuotationItem, QuotationStatus, User, UserRole
+from app.models import Conversation, Message, Product, Quotation, QuotationItem, QuotationStatus, User, UserRole, Notification
 from app.security import decode_token
 from app.services import generate_code, push_notification
 
@@ -159,11 +159,34 @@ def list_conversations(db: Session = Depends(get_db), user: User = Depends(get_c
 
 @router.post("/conversations/{conversation_id}/read")
 def mark_conversation_as_read(conversation_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    conversation = _get_conversation_or_404(db, conversation_id, user)
+    
+    # Mark messages as read
     db.query(Message).filter(
         Message.conversation_id == conversation_id,
         Message.receiver_id == user.id,
         Message.read_at.is_(None)
     ).update({Message.read_at: datetime.utcnow()}, synchronize_session=False)
+    
+    # Mark related notifications from this peer as read
+    peer_id = conversation.participant_2_id if conversation.participant_1_id == user.id else conversation.participant_1_id
+    peer = db.query(User).filter(User.id == peer_id).first()
+    if peer:
+        like_clauses = [
+            Notification.message.ilike(f"%{peer.first_name}%"),
+            Notification.message.ilike(f"%{peer.last_name}%"),
+        ]
+        if peer.business_name:
+            like_clauses.append(Notification.message.ilike(f"%{peer.business_name}%"))
+        if peer.user_id:
+            like_clauses.append(Notification.message.ilike(f"%{peer.user_id}%"))
+            
+        db.query(Notification).filter(
+            Notification.user_id == user.id,
+            Notification.is_read.is_(False),
+            or_(*like_clauses)
+        ).update({Notification.is_read: True}, synchronize_session=False)
+
     db.commit()
     return {"message": "Conversation marked as read"}
 
@@ -219,7 +242,7 @@ def search_chat_users(q: str, db: Session = Depends(get_db), user: User = Depend
 
 @router.get("/messages/{conversation_id}")
 def get_messages(conversation_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    _get_conversation_or_404(db, conversation_id, user)
+    conversation = _get_conversation_or_404(db, conversation_id, user)
 
     # Automatically mark unread messages for this user in this conversation as read
     db.query(Message).filter(
@@ -227,6 +250,26 @@ def get_messages(conversation_id: int, db: Session = Depends(get_db), user: User
         Message.receiver_id == user.id,
         Message.read_at.is_(None)
     ).update({Message.read_at: datetime.utcnow()}, synchronize_session=False)
+
+    # Mark related notifications from this peer as read
+    peer_id = conversation.participant_2_id if conversation.participant_1_id == user.id else conversation.participant_1_id
+    peer = db.query(User).filter(User.id == peer_id).first()
+    if peer:
+        like_clauses = [
+            Notification.message.ilike(f"%{peer.first_name}%"),
+            Notification.message.ilike(f"%{peer.last_name}%"),
+        ]
+        if peer.business_name:
+            like_clauses.append(Notification.message.ilike(f"%{peer.business_name}%"))
+        if peer.user_id:
+            like_clauses.append(Notification.message.ilike(f"%{peer.user_id}%"))
+            
+        db.query(Notification).filter(
+            Notification.user_id == user.id,
+            Notification.is_read.is_(False),
+            or_(*like_clauses)
+        ).update({Notification.is_read: True}, synchronize_session=False)
+
     db.commit()
 
     messages = (
