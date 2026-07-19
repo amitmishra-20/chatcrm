@@ -148,19 +148,27 @@ def search_chat_users(q: str, db: Session = Depends(get_db), user: User = Depend
         return []
 
     like = f"%{query_text}%"
+
+    filters = [
+        User.is_active.is_(True),
+        User.id != user.id,
+        or_(
+            User.user_id.ilike(like),
+            User.first_name.ilike(like),
+            User.last_name.ilike(like),
+            User.email.ilike(like),
+            User.business_name.ilike(like),
+        ),
+    ]
+
+    if user.role == "business":
+        filters.append(User.role == "customer")
+    elif user.role == "customer":
+        filters.append(User.role == "business")
+
     users = (
         db.query(User)
-        .filter(
-            User.is_active.is_(True),
-            User.id != user.id,
-            or_(
-                User.user_id.ilike(like),
-                User.first_name.ilike(like),
-                User.last_name.ilike(like),
-                User.email.ilike(like),
-                User.business_name.ilike(like),
-            ),
-        )
+        .filter(*filters)
         .order_by(User.first_name.asc(), User.last_name.asc())
         .limit(20)
         .all()

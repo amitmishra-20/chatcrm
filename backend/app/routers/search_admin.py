@@ -12,18 +12,27 @@ router = APIRouter(tags=["search", "admin"])
 @router.get("/search")
 def global_search(q: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     like = f"%{q}%"
+    
+    filters = [
+        User.is_active.is_(True),
+        User.id != user.id,
+        or_(
+            User.user_id.ilike(like),
+            User.first_name.ilike(like),
+            User.last_name.ilike(like),
+            User.email.ilike(like),
+            User.business_name.ilike(like),
+        ),
+    ]
+
+    if user.role == UserRole.BUSINESS.value:
+        filters.append(User.role == UserRole.CUSTOMER.value)
+    elif user.role == UserRole.CUSTOMER.value:
+        filters.append(User.role == UserRole.BUSINESS.value)
+
     users_raw = (
         db.query(User)
-        .filter(
-            User.is_active.is_(True),
-            or_(
-                User.user_id.ilike(like),
-                User.first_name.ilike(like),
-                User.last_name.ilike(like),
-                User.email.ilike(like),
-                User.business_name.ilike(like),
-            ),
-        )
+        .filter(*filters)
         .limit(10)
         .all()
     )
