@@ -2457,9 +2457,7 @@ export default function Home() {
           >
             <Menu className="h-5 w-5" />
           </Button>
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-linear-to-br from-[#6456F1] to-[#4A8DFF] text-white">
-            <MessageSquare className="h-4.5 w-4.5" />
-          </div>
+          <img src="/icon.png" alt="ChatCRM Logo" className="h-8 w-8 object-contain rounded-lg shrink-0" />
           <span className="font-bold text-sm text-[#191B2C]">ChatCRM</span>
         </div>
         <div className="flex items-center gap-2">
@@ -2540,9 +2538,7 @@ export default function Home() {
             <div>
               <div className="flex items-center justify-between mb-5 pb-2 border-b">
                 <div className="flex items-center gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-linear-to-br from-[#6456F1] to-[#4A8DFF] text-white">
-                    <MessageSquare className="h-4.5 w-4.5" />
-                  </div>
+                  <img src="/icon.png" alt="ChatCRM Logo" className="h-8 w-8 object-contain rounded-lg shrink-0" />
                   <span className="font-bold text-[#191B2C]">ChatCRM</span>
                 </div>
                 <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-600" onClick={() => closeOverlay("mobileMenuOpen", setMobileMenuOpen)}>
@@ -2644,9 +2640,7 @@ export default function Home() {
             {/* Sidebar Header */}
             <div className={cn("mb-6 flex items-center gap-2.5 w-full", sidebarCollapsed ? "justify-center" : "")}>
               {/* Logo */}
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-[#6456F1] to-[#4A8DFF] text-white">
-                <MessageSquare className="h-5 w-5" />
-              </div>
+              <img src="/icon.png" alt="ChatCRM Logo" className="h-9 w-9 object-contain rounded-xl shrink-0" />
 
               {/* Title & subtitle (expanded only) */}
               {!sidebarCollapsed && (
@@ -3321,8 +3315,8 @@ export default function Home() {
                 </div>
               ) : (
                 <div className="hidden lg:flex flex-1 rounded-none border-0 flex flex-col items-center justify-center p-8 text-center bg-white shadow-none">
-                  <div className="h-20 w-20 rounded-full bg-slate-50 flex items-center justify-center mb-5 border border-slate-100 shadow-xs">
-                    <MessageSquare className="h-8 w-8 text-indigo-500/80" />
+                  <div className="h-20 w-20 rounded-2xl bg-slate-50 flex items-center justify-center mb-5 border border-slate-100 shadow-xs p-3">
+                    <img src="/icon.png" alt="ChatCRM Logo" className="h-full w-full object-contain" />
                   </div>
                   <h3 className="text-lg font-bold text-slate-800 tracking-tight">Open a conversation to begin</h3>
                   <p className="text-xs text-slate-400 max-w-sm mt-2 leading-relaxed">
