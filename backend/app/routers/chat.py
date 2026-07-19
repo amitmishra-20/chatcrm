@@ -121,6 +121,19 @@ def list_conversations(db: Session = Depends(get_db), user: User = Depends(get_c
             .first()
         )
         last_message_time = last_msg.created_at.isoformat() if last_msg else c.created_at.isoformat()
+        last_message_content = last_msg.content if last_msg else ""
+        last_message_sender_id = last_msg.sender_id if last_msg else None
+
+        # Count unread messages in this conversation
+        unread_count = (
+            db.query(Message)
+            .filter(
+                Message.conversation_id == c.id,
+                Message.receiver_id == user.id,
+                Message.read_at.is_(None)
+            )
+            .count()
+        )
 
         output.append(
             {
@@ -133,12 +146,26 @@ def list_conversations(db: Session = Depends(get_db), user: User = Depends(get_c
                 "peer_business_name": peer.business_name if peer else None,
                 "peer_profile_photo_url": peer.profile_photo_url if peer else None,
                 "last_message_time": last_message_time,
+                "last_message_content": last_message_content,
+                "last_message_sender_id": last_message_sender_id,
+                "unread_count": unread_count,
             }
         )
     
     # Sort output by last_message_time in descending order (newest message first)
     output.sort(key=lambda x: x["last_message_time"], reverse=True)
     return output
+
+
+@router.post("/conversations/{conversation_id}/read")
+def mark_conversation_as_read(conversation_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    db.query(Message).filter(
+        Message.conversation_id == conversation_id,
+        Message.receiver_id == user.id,
+        Message.read_at.is_(None)
+    ).update({Message.read_at: datetime.utcnow()}, synchronize_session=False)
+    db.commit()
+    return {"message": "Conversation marked as read"}
 
 
 @router.get("/users/search")
@@ -193,6 +220,14 @@ def search_chat_users(q: str, db: Session = Depends(get_db), user: User = Depend
 @router.get("/messages/{conversation_id}")
 def get_messages(conversation_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     _get_conversation_or_404(db, conversation_id, user)
+
+    # Automatically mark unread messages for this user in this conversation as read
+    db.query(Message).filter(
+        Message.conversation_id == conversation_id,
+        Message.receiver_id == user.id,
+        Message.read_at.is_(None)
+    ).update({Message.read_at: datetime.utcnow()}, synchronize_session=False)
+    db.commit()
 
     messages = (
         db.query(Message)

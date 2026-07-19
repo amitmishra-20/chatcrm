@@ -57,7 +57,7 @@ import SearchTab from "@/components/SearchTab";
 import NotificationsTab from "@/components/NotificationsTab";
 import AdminTab from "@/components/AdminTab";
 import * as db from "@/utils/db";
-import { getActiveTimezone } from "@/utils/timezone";
+import { getActiveTimezone, formatToLocaleTimeString } from "@/utils/timezone";
 
 type Role = "customer" | "business" | "admin";
 type MainTab =
@@ -172,6 +172,9 @@ type Conversation = {
   peer_business_name?: string;
   peer_profile_photo_url?: string | null;
   last_message_time?: string;
+  last_message_content?: string;
+  last_message_sender_id?: number | null;
+  unread_count?: number;
 };
 
 type ChatSearchUser = {
@@ -1249,6 +1252,21 @@ export default function Home() {
     // Save last selected conversation key
     db.saveOfflineMeta("lastSelectedConversation", currentConvId).catch(() => {});
 
+    // Clear unread count locally immediately
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.conversation_id === currentConvId ? { ...c, unread_count: 0 } : c
+      )
+    );
+
+    // Call API to mark as read on the server
+    apiRequest(
+      `/chat/conversations/${currentConvId}/read`,
+      "POST",
+      undefined,
+      token
+    ).catch(() => {});
+
     // 1. Immediately apply cached messages if present, otherwise clear state and show loading
     if (messageCache.current[currentConvId]) {
       setMessages(messageCache.current[currentConvId]);
@@ -1363,12 +1381,31 @@ export default function Home() {
 
       if (!isSystemMsg) {
         setConversations((prev) =>
-          prev.map((c) =>
-            c.conversation_id === msg.conversation_id
-              ? { ...c, last_message_time: msg.created_at || new Date().toISOString() }
-              : c
-          )
+          prev.map((c) => {
+            if (c.conversation_id === msg.conversation_id) {
+              const isCurrentChatActive = selectedConversation === msg.conversation_id && !document.hidden && activeTabRef.current === "chat";
+              return {
+                ...c,
+                last_message_time: msg.created_at || new Date().toISOString(),
+                last_message_content: msg.content || "",
+                last_message_sender_id: msg.sender_id,
+                unread_count: isCurrentChatActive ? 0 : (c.unread_count || 0) + (msg.sender_id !== currentUser?.id ? 1 : 0),
+              };
+            }
+            return c;
+          })
         );
+
+        // If the message is received in the active open chat, mark it as read on the backend
+        const isCurrentChatActive = selectedConversation === msg.conversation_id && !document.hidden && activeTabRef.current === "chat";
+        if (isCurrentChatActive && msg.sender_id !== currentUser?.id) {
+          apiRequest(
+            `/chat/conversations/${msg.conversation_id}/read`,
+            "POST",
+            undefined,
+            token
+          ).catch(() => {});
+        }
       }
 
       if (!isSystemMsg && msg.sender_id !== currentUser?.id) {
@@ -1617,7 +1654,12 @@ export default function Home() {
       setConversations((prev) =>
         prev.map((c) =>
           c.conversation_id === selectedConversation
-            ? { ...c, last_message_time: pendingMsg.created_at }
+            ? {
+                ...c,
+                last_message_time: pendingMsg.created_at,
+                last_message_content: pendingMsg.content,
+                last_message_sender_id: pendingMsg.sender_id,
+              }
             : c
         )
       );
@@ -1659,7 +1701,12 @@ export default function Home() {
       setConversations((prev) =>
         prev.map((c) =>
           c.conversation_id === selectedConversation
-            ? { ...c, last_message_time: pendingMsg.created_at }
+            ? {
+                ...c,
+                last_message_time: pendingMsg.created_at,
+                last_message_content: pendingMsg.content,
+                last_message_sender_id: pendingMsg.sender_id,
+              }
             : c
         )
       );
@@ -3187,13 +3234,51 @@ export default function Home() {
                         </div>
 
                         {/* Content info */}
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 flex flex-col justify-center">
                           <div className="flex items-center justify-between">
-                            <span className={cn("text-xs truncate max-w-[140px]", isSelected ? "text-indigo-900 font-bold" : "text-slate-800 font-semibold")}>
+                            <span className={cn(
+                              "text-xs truncate max-w-[130px]",
+                              c.unread_count && c.unread_count > 0
+                                ? "text-slate-900 font-extrabold"
+                                : isSelected
+                                  ? "text-indigo-900 font-bold"
+                                  : "text-slate-800 font-semibold"
+                            )}>
                               {peerName}
                             </span>
+                            {c.last_message_time && (
+                              <span className={cn(
+                                "text-[9px] shrink-0 font-medium",
+                                c.unread_count && c.unread_count > 0 ? "text-emerald-500 font-bold" : "text-slate-400"
+                              )}>
+                                {formatToLocaleTimeString(c.last_message_time, { hour: "2-digit", minute: "2-digit" })}
+                              </span>
+                            )}
                           </div>
-                          <p className="text-[10px] text-slate-400 truncate mt-0.5">{c.peer_email}</p>
+                          <div className="flex items-center justify-between mt-1">
+                            <p className={cn(
+                              "text-[10px] truncate pr-2 flex-1",
+                              c.unread_count && c.unread_count > 0
+                                ? "text-slate-950 font-bold"
+                                : "text-slate-400 font-normal"
+                            )}>
+                              {c.last_message_content ? (
+                                <>
+                                  {c.last_message_sender_id === currentUser?.id ? (
+                                    <span className="text-slate-400 font-medium mr-0.5">You: </span>
+                                  ) : null}
+                                  {c.last_message_content}
+                                </>
+                              ) : (
+                                <span className="italic text-slate-300">No messages yet</span>
+                              )}
+                            </p>
+                            {c.unread_count && c.unread_count > 0 ? (
+                              <span className="flex h-4.5 min-w-4.5 px-1 items-center justify-center rounded-full bg-emerald-500 text-[8px] font-bold text-white shrink-0 animate-pulse">
+                                {c.unread_count}
+                              </span>
+                            ) : null}
+                          </div>
                         </div>
                       </button>
                     );
