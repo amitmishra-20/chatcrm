@@ -195,24 +195,66 @@ const formatLastMessagePreview = (content?: string): string => {
   if (trimmed === "__typing__" || trimmed === "__stop_typing__" || trimmed.startsWith("__seen__:") || trimmed.startsWith("__delete__:") || trimmed.startsWith("__reaction__:")) {
     return "";
   }
-  if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
-    try {
-      const parsed = JSON.parse(trimmed);
-      if (parsed.quotation_number) {
-        return `📄 Quotation ${parsed.quotation_number}`;
+  const result = (() => {
+    if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        const type = parsed.type || "";
+
+        // 1. Quotation
+        if (parsed.quotation_number || type === "quotation" || type === "quotation_update") {
+          return `📋 Quotation: ${parsed.quotation_number || "Draft"}`;
+        }
+        // 2. Invoice
+        if (parsed.invoice_number || type === "invoice") {
+          return `🧾 Invoice${parsed.invoice_number ? `: ${parsed.invoice_number}` : ""}`;
+        }
+        // 3. Order
+        if (parsed.order_id || type === "order") {
+          return `🛒 Order: ${parsed.order_number || parsed.order_id || ""}`;
+        }
+        // 4. Product Card
+        if (parsed.product_id || parsed.name || type === "product") {
+          return `🛍️ Product: ${parsed.name || "Shared Item"}`;
+        }
+        // 5. Image
+        if (type === "image") {
+          return "📷 Photo";
+        }
+        // 6. Video
+        if (type === "video") {
+          return "🎥 Video";
+        }
+        // 7. Audio / Voice Note
+        if (type === "voice" || type === "audio") {
+          return "🎤 Voice message";
+        }
+        // 8. Document / PDF
+        if (type === "pdf" || type === "document" || type === "file") {
+          return "📄 Document";
+        }
+        // 9. Sticker / Emoji
+        if (type === "sticker") {
+          return `${parsed.sticker || parsed.content || "😊"} Sticker`;
+        }
+        // 10. Text / Content Fallback
+        if (type === "text") {
+          return parsed.content || parsed.text || "";
+        }
+
+        // Check key properties as fallbacks
+        if (parsed.content) return parsed.content;
+        if (parsed.text) return parsed.text;
+        
+        return "Shared attachment";
+      } catch {
+        return "Shared attachment";
       }
-      if (parsed.invoice_number) {
-        return `🧾 Invoice ${parsed.invoice_number}`;
-      }
-      if (parsed.product_id || parsed.name) {
-        return `📦 Product: ${parsed.name || "Shared Item"}`;
-      }
-      return parsed.content || parsed.text || "Shared attachment";
-    } catch {
-      return "Shared attachment";
     }
-  }
-  return content;
+    return content;
+  })();
+
+  return result.length > 50 ? result.substring(0, 47) + "..." : result;
 };
 
 
