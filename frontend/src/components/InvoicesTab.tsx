@@ -5,6 +5,7 @@ import { Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge as UiBadge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { formatToLocaleDateString } from "@/utils/timezone";
 
 interface InvoicesTabProps {
   role: string;
@@ -100,7 +101,7 @@ export default function InvoicesTab({
                   {i.invoice_number}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Date: {i.created_at ? new Date(i.created_at).toLocaleDateString() : ""}
+                   Date: {formatToLocaleDateString(i.created_at)}
                 </p>
               </div>
               <UiBadge variant={statusTone(i.payment_status)}>

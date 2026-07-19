@@ -70,7 +70,9 @@ async function decryptObject<T>(ciphertext: ArrayBuffer, iv: Uint8Array, key: Cr
     const jsonString = decoder.decode(decrypted);
     return JSON.parse(jsonString) as T;
   } catch (err) {
-    console.error("Failed to decrypt offline object:", err);
+    // If decryption fails, it indicates that the key/token changed or data is corrupted.
+    // Log as a warning rather than console.error to prevent false positive error logs.
+    console.warn("Failed to decrypt offline object (likely key/token changed):", err instanceof Error ? err.message : err);
     return null;
   }
 }
@@ -164,12 +166,21 @@ export async function getOfflineConversations(token: string): Promise<any[]> {
     request.onsuccess = async () => {
       const records = request.result;
       const decryptedList: any[] = [];
+      let decryptionFailed = false;
 
       for (const record of records) {
         const decrypted = await decryptObject<any>(record.ciphertext, record.iv, key);
         if (decrypted) {
           decryptedList.push(decrypted);
+        } else {
+          decryptionFailed = true;
         }
+      }
+
+      if (decryptionFailed && records.length > 0) {
+        clearAllOfflineCache().catch(err => {
+          console.warn("Failed to clear offline cache after conversation decryption failure:", err);
+        });
       }
 
       // Sort conversations by last message timestamp (or descending id)
@@ -230,12 +241,21 @@ export async function getOfflineMessages(conversationId: number, token: string):
     request.onsuccess = async () => {
       const records = request.result;
       const decryptedList: any[] = [];
+      let decryptionFailed = false;
 
       for (const record of records) {
         const decrypted = await decryptObject<any>(record.ciphertext, record.iv, key);
         if (decrypted) {
           decryptedList.push(decrypted);
+        } else {
+          decryptionFailed = true;
         }
+      }
+
+      if (decryptionFailed && records.length > 0) {
+        clearAllOfflineCache().catch(err => {
+          console.warn("Failed to clear offline cache after message decryption failure:", err);
+        });
       }
 
       // Sort messages chronologically by creation timestamp

@@ -32,6 +32,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { apiUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { formatToLocaleTimeString } from "@/utils/timezone";
 
 type ChatHubProps = {
   token: string;
@@ -1130,7 +1131,7 @@ export default function ChatHub({
 
                 {/* Message Meta Info */}
                 <div className="flex items-center gap-1.5 mt-1 text-[10px] text-muted-foreground px-1">
-                  <span>{new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                  <span>{formatToLocaleTimeString(msg.created_at, { hour: '2-digit', minute: '2-digit' })}</span>
                   {isMe && (
                     msg.isSending ? (
                       <span className="text-slate-400 animate-pulse" title="Queued offline">

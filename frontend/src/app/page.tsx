@@ -170,6 +170,7 @@ type Conversation = {
   peer_email?: string;
   peer_business_name?: string;
   peer_profile_photo_url?: string | null;
+  last_message_time?: string;
 };
 
 type ChatSearchUser = {
@@ -781,6 +782,13 @@ export default function Home() {
       );
     });
 
+    // Sort by last_message_time descending (newest message first)
+    base.sort((a, b) => {
+      const timeA = a.last_message_time ? new Date(a.last_message_time).getTime() : 0;
+      const timeB = b.last_message_time ? new Date(b.last_message_time).getTime() : 0;
+      return timeB - timeA;
+    });
+
     if (chatPanelTab === "unread")
       return base.slice(0, Math.max(1, Math.ceil(base.length / 3)));
     if (chatPanelTab === "starred")
@@ -1334,6 +1342,16 @@ export default function Home() {
         return next;
       });
 
+      if (!isSystemMsg) {
+        setConversations((prev) =>
+          prev.map((c) =>
+            c.conversation_id === msg.conversation_id
+              ? { ...c, last_message_time: msg.created_at || new Date().toISOString() }
+              : c
+          )
+        );
+      }
+
       if (!isSystemMsg && msg.sender_id !== currentUser?.id) {
         let textToShow = msg.content;
         const trimmedContent = msg.content ? msg.content.trim() : "";
@@ -1577,6 +1595,14 @@ export default function Home() {
         return next;
       });
 
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.conversation_id === selectedConversation
+            ? { ...c, last_message_time: pendingMsg.created_at }
+            : c
+        )
+      );
+
       db.addToOutbox({
         temp_id: tempId,
         conversation_id: selectedConversation,
@@ -1610,6 +1636,14 @@ export default function Home() {
         db.saveOfflineMessages(next, selectedConversation, token).catch(() => {});
         return next;
       });
+
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.conversation_id === selectedConversation
+            ? { ...c, last_message_time: pendingMsg.created_at }
+            : c
+        )
+      );
 
       db.addToOutbox({
         temp_id: tempId,
@@ -1935,14 +1969,27 @@ export default function Home() {
   };
 
   const updateOrderStatus = async (orderId: number, status: string) => {
-    await apiRequest(
-      `/orders/${orderId}/status`,
-      "PATCH",
-      { status },
-      token,
-    );
-    notifySuccess(`Order status updated to ${status}`);
-    await authedLoad();
+    if (status.toLowerCase() === "cancelled") {
+      const confirm = window.confirm("Would you like to move this status to Cancelled.");
+      if (!confirm) {
+        setOrders((prev) => [...prev]);
+        return;
+      }
+    }
+
+    try {
+      await apiRequest(
+        `/orders/${orderId}/status`,
+        "PATCH",
+        { status },
+        token,
+      );
+      notifySuccess(`Order status updated to ${status}`);
+      await authedLoad();
+    } catch (e) {
+      notifyError(parseError(e));
+      setOrders((prev) => [...prev]);
+    }
   };
 
   const updateOrderAddress = async (orderId: number, address: string) => {

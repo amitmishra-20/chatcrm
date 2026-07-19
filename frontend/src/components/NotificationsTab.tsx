@@ -1,6 +1,7 @@
 import { Badge as UiBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import Badge from "./Badge";
+import { formatToLocaleString } from "@/utils/timezone";
 
 type NotificationsTabProps = {
   notifications: any[];
@@ -52,9 +53,7 @@ export default function NotificationsTab({
           </div>
           <p className="text-xs text-[#74809F] mt-1">{n.message}</p>
           <p className="mt-1.5 text-[11px] text-[#98A0BC]">
-            {n.created_at
-              ? new Date(n.created_at).toLocaleString()
-              : ""}
+            {formatToLocaleString(n.created_at)}
           </p>
         </div>
       ))}

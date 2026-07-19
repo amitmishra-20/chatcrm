@@ -1,6 +1,8 @@
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { getActiveTimezone, setActiveTimezone, getAllTimezones } from "@/utils/timezone";
 
 type ProfileTabProps = {
   profileForm: any;
@@ -33,6 +35,20 @@ export default function ProfileTab({
   saveProfile,
   apiUrl,
 }: ProfileTabProps) {
+  const [timezone, setTimezone] = useState("");
+  const [allTimezones, setAllTimezones] = useState<string[]>([]);
+
+  useEffect(() => {
+    setTimezone(getActiveTimezone());
+    setAllTimezones(getAllTimezones());
+  }, []);
+
+  const handleTimezoneChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const tz = e.target.value;
+    setTimezone(tz);
+    setActiveTimezone(tz);
+  };
+
   return (
     <Card className="border-[#E8EAF5] bg-white animate-in fade-in duration-150">
       <CardHeader>
@@ -282,6 +298,31 @@ export default function ProfileTab({
             </>
           )}
         </div>
+
+        {/* TIMEZONE PREFERENCE */}
+        <div className="border-t pt-4 mt-4 space-y-4">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">System Preferences</h4>
+          <label className="space-y-1 text-sm font-medium text-[#4B5475] block max-w-md">
+            Preferred Timezone
+            <div className="relative">
+              <select
+                value={timezone}
+                onChange={handleTimezoneChange}
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring text-slate-800"
+              >
+                {allTimezones.map((tz) => (
+                  <option key={tz} value={tz} className="text-slate-850 bg-white">
+                    {tz}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p className="text-[10px] text-muted-foreground mt-1">
+              Select your timezone. Dates and times in the application will be adjusted to your preference.
+            </p>
+          </label>
+        </div>
+
         <Button className="w-full font-semibold py-4" onClick={saveProfile}>
           Save Profile Settings
         </Button>

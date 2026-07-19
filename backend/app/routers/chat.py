@@ -105,7 +105,6 @@ def list_conversations(db: Session = Depends(get_db), user: User = Depends(get_c
     data = (
         db.query(Conversation)
         .filter(or_(Conversation.participant_1_id == user.id, Conversation.participant_2_id == user.id))
-        .order_by(Conversation.id.desc())
         .all()
     )
 
@@ -113,6 +112,16 @@ def list_conversations(db: Session = Depends(get_db), user: User = Depends(get_c
     for c in data:
         peer_id = c.participant_2_id if c.participant_1_id == user.id else c.participant_1_id
         peer = db.query(User).filter(User.id == peer_id).first()
+        
+        # Get the last message in this conversation
+        last_msg = (
+            db.query(Message)
+            .filter(Message.conversation_id == c.id)
+            .order_by(Message.created_at.desc(), Message.id.desc())
+            .first()
+        )
+        last_message_time = last_msg.created_at.isoformat() if last_msg else c.created_at.isoformat()
+
         output.append(
             {
                 "conversation_id": c.id,
@@ -123,8 +132,12 @@ def list_conversations(db: Session = Depends(get_db), user: User = Depends(get_c
                 "peer_email": peer.email if peer else None,
                 "peer_business_name": peer.business_name if peer else None,
                 "peer_profile_photo_url": peer.profile_photo_url if peer else None,
+                "last_message_time": last_message_time,
             }
         )
+    
+    # Sort output by last_message_time in descending order (newest message first)
+    output.sort(key=lambda x: x["last_message_time"], reverse=True)
     return output
 
 

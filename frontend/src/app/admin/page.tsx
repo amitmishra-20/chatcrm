@@ -33,6 +33,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { formatToLocaleString, formatToLocaleTimeString } from "@/utils/timezone";
 import { Badge } from "@/components/ui/badge";
 import { toast, Toaster } from "sonner";
 
@@ -1406,7 +1407,7 @@ function ConversationsTab({ adminRequest }: { adminRequest: any }) {
                   >
                     <div className="flex justify-between items-center gap-4 text-[9px] text-slate-400 font-bold mb-1 uppercase tracking-wide">
                       <span>Sender ID: {msg.sender_id}</span>
-                      <span>{new Date(msg.created_at).toLocaleTimeString()}</span>
+                      <span>{formatToLocaleTimeString(msg.created_at)}</span>
                     </div>
                     <p className="text-[11px] whitespace-pre-wrap">{msg.content}</p>
                     
@@ -1776,7 +1777,7 @@ function SettingsTab({ adminRequest }: { adminRequest: any }) {
                 </div>
                 <div className="flex flex-col items-start sm:items-end shrink-0 text-slate-400 text-[9px] font-semibold">
                   <span>User: {log.user_email}</span>
-                  <span>{new Date(log.created_at).toLocaleString()} • IP: {log.ip_address}</span>
+                  <span>{formatToLocaleString(log.created_at)} • IP: {log.ip_address}</span>
                 </div>
               </div>
             ))
