@@ -217,10 +217,13 @@ function parseError(err: unknown): string {
   if (!(err instanceof Error)) return "Request failed";
   try {
     const parsed = JSON.parse(err.message);
-    if (parsed?.detail)
-      return typeof parsed.detail === "string"
-        ? parsed.detail
-        : JSON.stringify(parsed.detail);
+    if (parsed?.detail) {
+      if (typeof parsed.detail === "string") return parsed.detail;
+      if (Array.isArray(parsed.detail)) {
+        return parsed.detail.map((d: any) => d.msg || d.message || JSON.stringify(d)).join(", ");
+      }
+      return JSON.stringify(parsed.detail);
+    }
   } catch {
     // No-op
   }
@@ -2139,9 +2142,13 @@ export default function Home() {
   };
 
   const saveProfile = async () => {
-    await apiRequest("/profile/me", "PATCH", profileForm, token);
-    notifySuccess("Profile updated");
-    await authedLoad();
+    try {
+      await apiRequest("/profile/me", "PATCH", profileForm, token);
+      notifySuccess("Profile updated");
+      await authedLoad();
+    } catch (e) {
+      notifyError(parseError(e));
+    }
   };
 
   const markAllNotificationsAsRead = async () => {
