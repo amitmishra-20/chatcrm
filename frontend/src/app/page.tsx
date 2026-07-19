@@ -2131,7 +2131,7 @@ export default function Home() {
       if (!res.ok) throw new Error(await res.text() || "Upload failed");
       const data = await res.json();
       notifySuccess("Company logo uploaded!");
-      setProfileForm((prev: any) => ({ ...prev, company_logo_url: data.logo_url }));
+      setProfileForm((prev: any) => ({ ...prev, company_logo_url: data.company_logo_url }));
       setCompanyLogoFile(null);
       await authedLoad();
     } catch (err: any) {
