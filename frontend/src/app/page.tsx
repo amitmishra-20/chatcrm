@@ -432,6 +432,11 @@ export default function Home() {
   const [orders, setOrders] = useState<any[]>([]);
   const [invoices, setInvoices] = useState<any[]>([]);
   const [notifications, setNotifications] = useState<any[]>([]);
+
+  const [cancellationConfirm, setCancellationConfirm] = useState<{
+    orderId: number;
+    status: string;
+  } | null>(null);
   const updateNotifications = (latest: any[]) => {
     if (notifiedIdsRef.current.size > 0) {
       latest.forEach((n) => {
@@ -2120,13 +2125,29 @@ export default function Home() {
     await authedLoad();
   };
 
+  const handleConfirmCancellation = async () => {
+    if (!cancellationConfirm) return;
+    const { orderId, status } = cancellationConfirm;
+    setCancellationConfirm(null);
+    try {
+      await apiRequest(
+        `/orders/${orderId}/status`,
+        "PATCH",
+        { status },
+        token,
+      );
+      notifySuccess(`Order status updated to ${status}`);
+      await authedLoad();
+    } catch (e) {
+      notifyError(parseError(e));
+      setOrders((prev) => [...prev]);
+    }
+  };
+
   const updateOrderStatus = async (orderId: number, status: string) => {
     if (status.toLowerCase() === "cancelled") {
-      const confirm = window.confirm("Would you like to move this status to Cancelled.");
-      if (!confirm) {
-        setOrders((prev) => [...prev]);
-        return;
-      }
+      setCancellationConfirm({ orderId, status });
+      return;
     }
 
     try {
@@ -3768,8 +3789,58 @@ export default function Home() {
           </div>
         </div>
       )}
+
+      {/* UI Confirmation Modal for Order Cancellation */}
+      {cancellationConfirm && (
+        <div
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 animate-in fade-in duration-200"
+          onClick={() => {
+            setCancellationConfirm(null);
+            setOrders((prev) => [...prev]);
+          }}
+        >
+          <div
+            className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xl max-w-sm w-full animate-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-full bg-rose-50 flex items-center justify-center text-rose-600 shrink-0">
+                <CircleAlert className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Confirm Status Change</h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">Order Cancellation Check</p>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600 mt-4 leading-relaxed font-medium">
+              Would you like to move this status to Cancelled.
+            </p>
+
+            <div className="flex items-center justify-end gap-2.5 mt-6">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 hover:text-slate-800 transition-all cursor-pointer"
+                onClick={() => {
+                  setCancellationConfirm(null);
+                  setOrders((prev) => [...prev]);
+                }}
+              >
+                No, Keep
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                className="h-9 px-4 text-xs font-semibold text-white bg-rose-600 rounded-xl hover:bg-rose-700 transition-all shadow-xs cursor-pointer border-none"
+                onClick={handleConfirmCancellation}
+              >
+                Yes, Cancel
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
-
-
