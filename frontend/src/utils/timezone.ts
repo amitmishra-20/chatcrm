@@ -55,15 +55,38 @@ export function getAllTimezones(): string[] {
 }
 
 /**
+ * Parse a date string safely, ensuring naive ISO strings are treated as UTC.
+ */
+export function parseDateSafe(dateInput: string | Date | undefined | null): Date | null {
+  if (!dateInput) return null;
+  if (dateInput instanceof Date) return dateInput;
+
+  let str = String(dateInput).trim();
+  if (!str) return null;
+
+  // Replace space with 'T' if it's like 'YYYY-MM-DD HH:mm:ss'
+  if (/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(str)) {
+    str = str.replace(/\s+/, "T");
+  }
+
+  // If ISO-like date string without timezone indicator, treat as UTC by appending 'Z'
+  if (str.includes("T") && !str.endsWith("Z") && !/[+-]\d{2}:?\d{2}$/.test(str)) {
+    str += "Z";
+  }
+
+  const date = new Date(str);
+  return isNaN(date.getTime()) ? null : date;
+}
+
+/**
  * Format a date string using the active timezone
  */
 export function formatToLocaleString(
   dateInput: string | Date | undefined | null,
   options?: Intl.DateTimeFormatOptions
 ): string {
-  if (!dateInput) return "";
-  const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
-  if (isNaN(date.getTime())) return "";
+  const date = parseDateSafe(dateInput);
+  if (!date) return "";
 
   try {
     const timeZone = getActiveTimezone();
@@ -78,9 +101,8 @@ export function formatToLocaleDateString(
   dateInput: string | Date | undefined | null,
   options?: Intl.DateTimeFormatOptions
 ): string {
-  if (!dateInput) return "";
-  const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
-  if (isNaN(date.getTime())) return "";
+  const date = parseDateSafe(dateInput);
+  if (!date) return "";
 
   try {
     const timeZone = getActiveTimezone();
@@ -95,9 +117,8 @@ export function formatToLocaleTimeString(
   dateInput: string | Date | undefined | null,
   options?: Intl.DateTimeFormatOptions
 ): string {
-  if (!dateInput) return "";
-  const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
-  if (isNaN(date.getTime())) return "";
+  const date = parseDateSafe(dateInput);
+  if (!date) return "";
 
   try {
     const timeZone = getActiveTimezone();
