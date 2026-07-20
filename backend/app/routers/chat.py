@@ -26,45 +26,23 @@ class ConnectionManager:
     def __init__(self):
         self.connections: dict[int, list[WebSocket]] = defaultdict(list)
         self.online_users: dict[int, set[int]] = defaultdict(set)
-        self.user_last_seen: dict[int, datetime] = {}  # Track last seen for offline detection
 
-    async def connect(self, conversation_id: int, user_id: int, websocket: WebSocket, db: Session):
+    async def connect(self, conversation_id: int, user_id: int, websocket: WebSocket):
         await websocket.accept()
         self.connections[conversation_id].append(websocket)
         self.online_users[conversation_id].add(user_id)
-        self.user_last_seen[user_id] = datetime.utcnow()
-        
-        # Update user's last_seen_online in database
-        try:
-            user = db.query(User).filter(User.id == user_id).first()
-            if user:
-                user.last_seen_online = datetime.utcnow()
-                db.commit()
-        except Exception:
-            pass
-        
         await self.broadcast(conversation_id, {
             "type": "status",
             "user_id": user_id,
             "status": "online"
         })
 
-    async def disconnect(self, conversation_id: int, user_id: int, websocket: WebSocket, db: Session):
+    async def disconnect(self, conversation_id: int, user_id: int, websocket: WebSocket):
         conns = self.connections.get(conversation_id, [])
         if websocket in conns:
             conns.remove(websocket)
         if user_id in self.online_users[conversation_id]:
             self.online_users[conversation_id].remove(user_id)
-        
-        # Update last_seen_online in database
-        try:
-            user = db.query(User).filter(User.id == user_id).first()
-            if user:
-                user.last_seen_online = datetime.utcnow()
-                db.commit()
-        except Exception:
-            pass
-        
         await self.broadcast(conversation_id, {
             "type": "status",
             "user_id": user_id,
@@ -316,26 +294,7 @@ def get_messages(conversation_id: int, db: Session = Depends(get_db), user: User
         .order_by(Message.created_at.asc())
         .all()
     )
-    
-    # Format messages with delivery status
-    formatted_messages = []
-    for msg in messages:
-        formatted_messages.append({
-            "id": msg.id,
-            "conversation_id": msg.conversation_id,
-            "sender_id": msg.sender_id,
-            "receiver_id": msg.receiver_id,
-            "content": msg.content,
-            "message_type": msg.message_type,
-            "file_url": msg.file_url,
-            "created_at": msg.created_at.isoformat() if msg.created_at else None,
-            "sent_at": msg.sent_at.isoformat() if msg.sent_at else None,
-            "delivered_at": msg.delivered_at.isoformat() if msg.delivered_at else None,
-            "read_at": msg.read_at.isoformat() if msg.read_at else None,
-            "status": "read" if msg.read_at else ("delivered" if msg.delivered_at else "sent"),
-        })
-    
-    return formatted_messages
+    return messages
 
 
 @router.post("/messages/{conversation_id}")
@@ -358,7 +317,6 @@ async def send_message(
         content=content,
         message_type=str(payload.get("message_type") or "text"),
         created_at=datetime.utcnow(),
-        sent_at=datetime.utcnow(),  # Mark as sent immediately
     )
     db.add(msg)
     db.commit()
@@ -375,20 +333,8 @@ async def send_message(
             "content": content,
             "message_type": msg.message_type,
             "created_at": msg.created_at.isoformat(),
-            "sent_at": msg.sent_at.isoformat() if msg.sent_at else None,
-            "status": "sent",
         },
     )
-    
-    # Send push notification to offline user if they have data connectivity
-    receiver = db.query(User).filter(User.id == receiver_id).first()
-    if receiver and receiver_id not in manager.online_users.get(conversation_id, set()):
-        push_notification(
-            db,
-            receiver_id,
-            f"{user.first_name} {user.last_name}",
-            content[:100] + ("..." if len(content) > 100 else ""),
-        )
 
     if msg.message_type == "quotation_request":
         push_notification(
@@ -398,23 +344,6 @@ async def send_message(
             f"Customer {user.first_name} requested a quotation: {msg.content}"
         )
     return msg
-
-
-@router.post("/messages/{message_id}/delivered")
-def mark_message_delivered(message_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    """Mark a message as delivered (double tick)"""
-    msg = db.query(Message).filter(Message.id == message_id).first()
-    if not msg:
-        raise HTTPException(status_code=404, detail="Message not found")
-    
-    if msg.receiver_id != user.id:
-        raise HTTPException(status_code=403, detail="You can only mark your own received messages as delivered")
-    
-    if not msg.delivered_at:
-        msg.delivered_at = datetime.utcnow()
-        db.commit()
-    
-    return {"status": "delivered", "message_id": message_id}
 
 
 @router.get("/conversations/{conversation_id}/quotations")
@@ -525,7 +454,6 @@ async def create_quotation_in_chat(
         message_type="quotation",
         content=json.dumps(chat_payload),
         created_at=datetime.utcnow(),
-        sent_at=datetime.utcnow(),
     )
     db.add(message)
 
@@ -546,8 +474,6 @@ async def create_quotation_in_chat(
         "message_type": message.message_type,
         "content": message.content,
         "created_at": message.created_at.isoformat(),
-        "sent_at": message.sent_at.isoformat() if message.sent_at else None,
-        "status": "sent",
     }
 
     # Push quotation chat payload to all connected clients in this conversation immediately.
@@ -563,14 +489,15 @@ async def create_quotation_in_chat(
 
 
 @router.websocket("/ws/chat/{conversation_id}")
-async def websocket_chat(websocket: WebSocket, conversation_id: int, db_gen=Depends(get_db)):
+async def websocket_chat(websocket: WebSocket, conversation_id: int):
     token = websocket.query_params.get("token")
     payload = decode_token(token or "")
     if not payload:
         await websocket.close(code=1008)
         return
 
-    db = next(db_gen)
+    db_gen = get_db()
+    db: Session = next(db_gen)
 
     try:
         user = db.query(User).filter(User.user_id == payload["sub"], User.is_active.is_(True)).first()
@@ -580,7 +507,7 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int, db_gen=Depe
             await websocket.close(code=1008)
             return
 
-        await manager.connect(conversation_id, user.id, websocket, db)
+        await manager.connect(conversation_id, user.id, websocket)
 
         # Broadcast initial online status checklist
         await websocket.send_json({
@@ -689,7 +616,6 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int, db_gen=Depe
                 content=content,
                 message_type="text",
                 created_at=datetime.utcnow(),
-                sent_at=datetime.utcnow(),
             )
             db.add(msg)
             db.commit()
@@ -705,12 +631,10 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int, db_gen=Depe
                     "content": content,
                     "message_type": "text",
                     "created_at": msg.created_at.isoformat(),
-                    "sent_at": msg.sent_at.isoformat() if msg.sent_at else None,
-                    "status": "sent",
                 },
             )
     except WebSocketDisconnect:
-        await manager.disconnect(conversation_id, user.id, websocket, db)
+        await manager.disconnect(conversation_id, user.id, websocket)
     finally:
         db.close()
 
