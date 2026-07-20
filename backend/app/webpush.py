@@ -64,6 +64,7 @@ def send_web_push_payload(db: Session, user_id: int, payload: dict) -> int:
                 ttl=86400  # 24 hours Web Push Service TTL
             )
             success_count += 1
+            logger.info(f"Successfully sent Web Push notification to user {user_id} (sub_id={sub.id})")
         except WebPushException as ex:
             response_code = ex.response.status_code if ex.response else None
             logger.warning(f"Web Push delivery error for sub {sub.id} (status={response_code}): {ex}")

@@ -71,12 +71,20 @@ export async function subscribeToPushNotifications(): Promise<boolean> {
     const applicationServerKey = urlBase64ToUint8Array(vapidPublicKey);
     let subscription = await registration.pushManager.getSubscription();
 
-    if (!subscription) {
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: applicationServerKey as BufferSource,
-      });
+    // Re-subscribe if subscription exists to align with current server VAPID key
+    if (subscription) {
+      try {
+        await subscription.unsubscribe();
+      } catch (e) {
+        // Ignore unsubscribe error
+      }
+      subscription = null;
     }
+
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: applicationServerKey as BufferSource,
+    });
 
     const subscriptionJson = subscription.toJSON();
     if (!subscriptionJson.endpoint || !subscriptionJson.keys) {
