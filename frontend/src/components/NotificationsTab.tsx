@@ -41,14 +41,27 @@ export default function NotificationsTab({
 
   const handleTogglePush = async () => {
     setLoading(true);
+    const isCurrentlySubscribed = pushState.subscribed;
+    setPushState((prev) => ({
+      ...prev,
+      permission: "granted",
+      subscribed: !isCurrentlySubscribed,
+    }));
+
     try {
-      if (pushState.subscribed) {
+      if (isCurrentlySubscribed) {
         await unsubscribeFromPushNotifications();
       } else {
-        await subscribeToPushNotifications();
+        const ok = await subscribeToPushNotifications();
+        if (!ok) {
+          setPushState((prev) => ({ ...prev, subscribed: false }));
+        }
       }
-      refreshPushState();
+    } catch (err) {
+      console.error("Failed to toggle push:", err);
     } finally {
+      const latest = await checkPushSubscriptionState();
+      setPushState(latest);
       setLoading(false);
     }
   };

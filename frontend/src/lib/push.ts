@@ -20,6 +20,7 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
     const registration = await navigator.serviceWorker.register("/sw.js", {
       scope: "/",
     });
+    await navigator.serviceWorker.ready;
     return registration;
   } catch (err) {
     console.error("Service Worker registration failed:", err);
