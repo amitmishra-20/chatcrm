@@ -40,6 +40,7 @@ self.addEventListener('push', (event) => {
   const body = payload.body || 'New message received';
   const icon = payload.icon || data.sender_avatar || '/icon.png';
   const badge = payload.badge || '/icon.png';
+  const image = payload.image || null;
   const tag = payload.tag || (data.conversation_id ? `conv_${data.conversation_id}` : 'chatcrm_msg');
 
   const notificationOptions = {
@@ -48,10 +49,15 @@ self.addEventListener('push', (event) => {
     badge: badge,
     tag: tag,
     data: data,
-    vibrate: [200, 100, 200],
+    vibrate: [250, 100, 250],
     renotify: true,
     requireInteraction: false,
+    silent: false,
   };
+
+  if (image) {
+    notificationOptions.image = image;
+  }
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {

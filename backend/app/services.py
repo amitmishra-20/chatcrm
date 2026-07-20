@@ -121,12 +121,18 @@ def push_notification(
     icon_abs_url = make_abs_url(sender_avatar)
     badge_abs_url = make_abs_url("/icon.png")
 
+    # If message is an image attachment, provide rich expanded image notification
+    image_attachment_url = None
+    if message_type == "image" and message:
+        image_attachment_url = make_abs_url(message)
+
     # 4. Construct VAPID Web Push JSON payload with absolute URLs for mobile system bar
     push_payload = {
         "title": sender_name,
         "body": clean_msg,
         "icon": icon_abs_url,
         "badge": badge_abs_url,
+        "image": image_attachment_url,
         "tag": f"conv_{conversation_id}" if conversation_id else f"user_{user_id}",
         "timestamp": datetime.utcnow().isoformat(),
         "data": {
