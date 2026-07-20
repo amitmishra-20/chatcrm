@@ -1,4 +1,4 @@
-// ChatCRM Service Worker - Native Push Notifications & Offline Sync
+// ChatCRM Service Worker - Native System Push Notifications & Tab Visibility Sync
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -53,20 +53,41 @@ self.addEventListener('push', (event) => {
     requireInteraction: false,
   };
 
-  // Directly trigger native system notification bar alert on Android, iOS & Desktop
-  const showPromise = self.registration.showNotification(title, notificationOptions);
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      let isActivelyViewingSameChat = false;
 
-  // Broadcast payload to active window clients in parallel
-  const broadcastPromise = self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
-    windowClients.forEach((client) => {
-      client.postMessage({
-        type: 'PUSH_NOTIFICATION_RECEIVED',
-        payload: payload,
+      for (const client of windowClients) {
+        const isFocusedAndVisible = client.focused || client.visibilityState === 'visible';
+        if (isFocusedAndVisible) {
+          try {
+            const clientUrl = new URL(client.url);
+            const currentConvId = clientUrl.searchParams.get('conversation_id');
+            if (data.conversation_id && String(currentConvId) === String(data.conversation_id)) {
+              isActivelyViewingSameChat = true;
+              break;
+            }
+          } catch (e) {}
+        }
+      }
+
+      // Notify open window clients for in-app UI updates
+      windowClients.forEach((client) => {
+        client.postMessage({
+          type: 'PUSH_NOTIFICATION_RECEIVED',
+          payload: payload,
+        });
       });
-    });
-  });
 
-  event.waitUntil(Promise.all([showPromise, broadcastPromise]));
+      // If user is actively staring at this exact chat room in a focused, visible tab, suppress native OS bar notification
+      if (isActivelyViewingSameChat) {
+        return;
+      }
+
+      // If user is on another tab, another chat, backgrounded, phone locked, or PWA in background -> trigger native system bar notification
+      return self.registration.showNotification(title, notificationOptions);
+    })
+  );
 });
 
 // Handle notification tap / click event

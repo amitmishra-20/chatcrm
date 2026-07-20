@@ -8,6 +8,7 @@ from reportlab.pdfgen import canvas
 from reportlab.graphics.shapes import Drawing
 from reportlab.graphics.barcode.qr import QrCodeWidget
 from reportlab.graphics import renderPDF
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models import Invoice, Notification, Order, Quotation, QuotationItem, User, Message
