@@ -108,19 +108,31 @@ def push_notification(
         sender_name = (sender.business_name or f"{sender.first_name} {sender.last_name}").strip()
         sender_avatar = sender.profile_photo_url or sender.company_logo_url
 
-    # 4. Construct VAPID Web Push JSON payload
+    base_domain = os.getenv("CHATCRM_ALLOWED_ORIGIN", "https://chatcrm.hokoriam.com").rstrip("/")
+    def make_abs_url(path: str | None) -> str:
+        if not path:
+            return f"{base_domain}/icon.png"
+        if path.startswith("http://") or path.startswith("https://"):
+            return path
+        clean_p = path if path.startswith("/") else f"/{path}"
+        return f"{base_domain}{clean_p}"
+
+    icon_abs_url = make_abs_url(sender_avatar)
+    badge_abs_url = make_abs_url("/icon.png")
+
+    # 4. Construct VAPID Web Push JSON payload with absolute URLs for mobile system bar
     push_payload = {
         "title": sender_name,
         "body": clean_msg,
-        "icon": sender_avatar or "/icon.png",
-        "badge": "/icon.png",
+        "icon": icon_abs_url,
+        "badge": badge_abs_url,
         "tag": f"conv_{conversation_id}" if conversation_id else f"user_{user_id}",
         "timestamp": datetime.utcnow().isoformat(),
         "data": {
             "conversation_id": conversation_id,
             "sender_id": sender.id if sender else None,
             "sender_name": sender_name,
-            "sender_avatar": sender_avatar,
+            "sender_avatar": icon_abs_url,
             "unread_count": unread_count,
             "url": f"/?conversation_id={conversation_id}" if conversation_id else "/",
             "action": "new_message",
