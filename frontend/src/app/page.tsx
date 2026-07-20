@@ -570,6 +570,18 @@ export default function Home() {
   const [selectedConversation, setSelectedConversation] = useState<
     number | null
   >(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (selectedConversation) {
+        url.searchParams.set("conversation_id", String(selectedConversation));
+      } else {
+        url.searchParams.delete("conversation_id");
+      }
+      window.history.replaceState(null, "", url.toString());
+    }
+  }, [selectedConversation]);
   const [zoomedDp, setZoomedDp] = useState<{ url: string; name: string } | null>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [socket, setSocket] = useState<WebSocket | null>(null);

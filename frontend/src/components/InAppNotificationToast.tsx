@@ -51,16 +51,21 @@ export const InAppNotificationToast: React.FC<Props> = ({
   onClose,
 }) => {
   const [visible, setVisible] = useState(false);
+  const playedNotificationIdsRef = React.useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (notification) {
       setVisible(true);
-      playNotificationChime();
 
-      if ("vibrate" in navigator) {
-        try {
-          navigator.vibrate([100, 50, 100]);
-        } catch (e) {}
+      if (!playedNotificationIdsRef.current.has(notification.id)) {
+        playedNotificationIdsRef.current.add(notification.id);
+        playNotificationChime();
+
+        if ("vibrate" in navigator) {
+          try {
+            navigator.vibrate([100, 50, 100]);
+          } catch (e) {}
+        }
       }
 
       const timer = setTimeout(() => {
