@@ -66,6 +66,7 @@ class User(Base):
     failed_login_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     lockout_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     is_email_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    last_seen_online: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 
@@ -107,7 +108,10 @@ class Message(Base):
     message_type: Mapped[str] = mapped_column(String(40), default="text")
     content: Mapped[str] = mapped_column(Text)
     file_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
-    read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Message delivery status tracking
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # Single tick - message sent to server
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # Double tick - message received by client
+    read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # Read by receiver
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     deleted_content: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
