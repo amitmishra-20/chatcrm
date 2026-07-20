@@ -14,7 +14,7 @@ from app.database import get_db
 from app.deps import get_current_user
 from app.models import Conversation, Message, Product, Quotation, QuotationItem, QuotationStatus, User, UserRole, Notification
 from app.security import decode_token
-from app.services import generate_code, push_notification
+from app.services import generate_code, push_notification, push_clear_notification
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
@@ -198,39 +198,43 @@ def mark_conversation_as_read(conversation_id: int, db: Session = Depends(get_db
         ).update({Notification.is_read: True}, synchronize_session=False)
 
     db.commit()
+
+    # Clear active push notifications for this conversation across user's devices
+    try:
+        push_clear_notification(db, user.id, conversation_id)
+    except Exception:
+        pass
+
     return {"message": "Conversation marked as read"}
 
 
 @router.get("/users/search")
-def search_chat_users(q: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    query_text = q.strip()
-    if len(query_text) < 2:
-        return []
-
-    like = f"%{query_text}%"
+def search_chat_users(q: str = "", db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    query_text = (q or "").strip()
 
     filters = [
         User.is_active.is_(True),
         User.id != user.id,
-        or_(
-            User.user_id.ilike(like),
-            User.first_name.ilike(like),
-            User.last_name.ilike(like),
-            User.email.ilike(like),
-            User.business_name.ilike(like),
-        ),
     ]
 
-    if user.role == "business":
-        filters.append(User.role == "customer")
-    elif user.role == "customer":
-        filters.append(User.role == "business")
+    if query_text:
+        like = f"%{query_text}%"
+        filters.append(
+            or_(
+                User.user_id.ilike(like),
+                User.first_name.ilike(like),
+                User.last_name.ilike(like),
+                User.email.ilike(like),
+                User.business_name.ilike(like),
+                User.mobile_number.ilike(like),
+            )
+        )
 
     users = (
         db.query(User)
         .filter(*filters)
         .order_by(User.first_name.asc(), User.last_name.asc())
-        .limit(20)
+        .limit(30)
         .all()
     )
 
@@ -281,6 +285,12 @@ def get_messages(conversation_id: int, db: Session = Depends(get_db), user: User
         ).update({Notification.is_read: True}, synchronize_session=False)
 
     db.commit()
+
+    # Clear active push notifications for this conversation across user's devices
+    try:
+        push_clear_notification(db, user.id, conversation_id)
+    except Exception:
+        pass
 
     messages = (
         db.query(Message)
@@ -336,13 +346,20 @@ async def send_message(
         },
     )
 
-    if msg.message_type == "quotation_request":
+    # Trigger Web Push notification with sender details, avatar, clean preview & unread count
+    try:
         push_notification(
-            db,
-            receiver_id,
-            "Quotation Requested",
-            f"Customer {user.first_name} requested a quotation: {msg.content}"
+            db=db,
+            user_id=receiver_id,
+            title=f"{user.first_name} {user.last_name}".strip(),
+            message=content,
+            sender=user,
+            conversation_id=conversation_id,
+            message_type=msg.message_type,
         )
+    except Exception:
+        pass
+
     return msg
 
 
@@ -457,12 +474,18 @@ async def create_quotation_in_chat(
     )
     db.add(message)
 
-    push_notification(
-        db,
-        customer.id,
-        "New Quotation",
-        f"Quotation {quotation.quotation_number} received from {user.business_name or user.first_name}",
-    )
+    try:
+        push_notification(
+            db=db,
+            user_id=customer.id,
+            title="New Quotation",
+            message=message.content,
+            sender=user,
+            conversation_id=conversation.id,
+            message_type="quotation",
+        )
+    except Exception:
+        pass
     db.commit()
     db.refresh(message)
 
@@ -532,6 +555,10 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int):
                             Message.read_at.is_(None)
                         ).update({Message.read_at: datetime.utcnow()}, synchronize_session=False)
                         db.commit()
+                        try:
+                            push_clear_notification(db, user.id, conversation_id)
+                        except Exception:
+                            pass
                     except Exception:
                         pass
                 
@@ -620,6 +647,20 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int):
             db.add(msg)
             db.commit()
             db.refresh(msg)
+
+            # Trigger Web Push notification for offline/background recipient
+            try:
+                push_notification(
+                    db=db,
+                    user_id=receiver_id,
+                    title=f"{user.first_name} {user.last_name}".strip(),
+                    message=content,
+                    sender=user,
+                    conversation_id=conversation_id,
+                    message_type="text",
+                )
+            except Exception:
+                pass
 
             await manager.broadcast(
                 conversation_id,

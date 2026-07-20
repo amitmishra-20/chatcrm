@@ -16,9 +16,16 @@ const playfair = Playfair_Display({
 export const metadata: Metadata = {
   title: "ChatCRM",
   description: "Conversational CRM and Order Management Platform",
+  manifest: "/manifest.json",
   icons: {
     icon: "/icon.png",
     shortcut: "/favicon.ico",
+    apple: "/icon.png",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "ChatCRM",
   },
 };
 

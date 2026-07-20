@@ -1,6 +1,7 @@
 from datetime import datetime
 from pathlib import Path
 import os
+import json
 
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
@@ -9,7 +10,8 @@ from reportlab.graphics.barcode.qr import QrCodeWidget
 from reportlab.graphics import renderPDF
 from sqlalchemy.orm import Session
 
-from app.models import Invoice, Notification, Order, Quotation, QuotationItem, User
+from app.models import Invoice, Notification, Order, Quotation, QuotationItem, User, Message
+from app.webpush import send_web_push_payload, flush_offline_push_queue
 
 
 def generate_code(prefix: str, entity_id: int) -> str:
@@ -22,9 +24,128 @@ def generate_tracking(entity_id: int) -> str:
     return f"ORD-{date}-{entity_id:06d}"
 
 
-def push_notification(db: Session, user_id: int, title: str, message: str) -> None:
-    db.add(Notification(user_id=user_id, title=title, message=message))
+def format_clean_preview(content: str, message_type: str = "text") -> str:
+    """
+    Format raw content or JSON string into a clean, human-readable notification preview.
+    Prevents raw JSON string leakage in notifications.
+    """
+    if not content:
+        return ""
+
+    raw_text = content.strip()
+    parsed_json = None
+    if raw_text.startswith("{") and raw_text.endswith("}"):
+        try:
+            parsed_json = json.loads(raw_text)
+            if isinstance(parsed_json, dict):
+                if "quotation_number" in parsed_json:
+                    total_val = float(parsed_json.get("total_value") or 0)
+                    return f"📄 Quotation {parsed_json['quotation_number']} (Total: ₹{total_val:.2f})"
+                elif "text" in parsed_json and parsed_json["text"]:
+                    raw_text = str(parsed_json["text"])
+                elif "content" in parsed_json and parsed_json["content"]:
+                    raw_text = str(parsed_json["content"])
+                elif "message" in parsed_json and parsed_json["message"]:
+                    raw_text = str(parsed_json["message"])
+        except Exception:
+            pass
+
+    if message_type == "quotation":
+        if parsed_json and isinstance(parsed_json, dict) and "quotation_number" in parsed_json:
+            return f"📄 Quotation {parsed_json['quotation_number']}"
+        return "📄 New Quotation received"
+    elif message_type == "quotation_request":
+        return f"📋 Quotation Request: {raw_text}"
+    elif message_type == "image":
+        return "📷 Photo"
+    elif message_type in ("audio", "voice"):
+        return "🎤 Voice message"
+    elif message_type in ("file", "document"):
+        return "📎 Attachment"
+
+    clean_str = " ".join(raw_text.split())
+    if len(clean_str) > 120:
+        return clean_str[:117] + "..."
+    return clean_str
+
+
+def push_notification(
+    db: Session,
+    user_id: int,
+    title: str,
+    message: str,
+    sender: User | None = None,
+    conversation_id: int | None = None,
+    message_type: str = "text",
+) -> None:
+    # 1. Save in-app notification DB record
+    clean_msg = format_clean_preview(message, message_type)
+    db.add(Notification(user_id=user_id, title=title, message=clean_msg))
     db.commit()
+
+    # 2. Calculate unread count for user in this conversation
+    unread_count = 1
+    if conversation_id:
+        unread_count = (
+            db.query(func.count(Message.id))
+            .filter(
+                Message.conversation_id == conversation_id,
+                Message.receiver_id == user_id,
+                Message.read_at.is_(None),
+                ~Message.content.in_(["__typing__", "__stop_typing__"]),
+                ~Message.content.like("__seen__:%"),
+                ~Message.content.like("__delete__:%"),
+                ~Message.content.like("__reaction__:%")
+            )
+            .scalar()
+            or 1
+        )
+
+    # 3. Resolve sender avatar & name
+    sender_name = title
+    sender_avatar = None
+    if sender:
+        sender_name = (sender.business_name or f"{sender.first_name} {sender.last_name}").strip()
+        sender_avatar = sender.profile_photo_url or sender.company_logo_url
+
+    # 4. Construct VAPID Web Push JSON payload
+    push_payload = {
+        "title": sender_name,
+        "body": clean_msg,
+        "icon": sender_avatar or "/icon.png",
+        "badge": "/icon.png",
+        "tag": f"conv_{conversation_id}" if conversation_id else f"user_{user_id}",
+        "timestamp": datetime.utcnow().isoformat(),
+        "data": {
+            "conversation_id": conversation_id,
+            "sender_id": sender.id if sender else None,
+            "sender_name": sender_name,
+            "sender_avatar": sender_avatar,
+            "unread_count": unread_count,
+            "url": f"/?conversation_id={conversation_id}" if conversation_id else "/",
+            "action": "new_message",
+        },
+    }
+
+    # 5. Dispatch Web Push payload to active user subscriptions
+    send_web_push_payload(db, user_id, push_payload)
+
+
+def push_clear_notification(db: Session, user_id: int, conversation_id: int) -> None:
+    """
+    Sends a silent push notification to all devices of user_id instructing the Service Worker
+    to automatically clear/close notifications matching tag `conv_{conversation_id}`.
+    """
+    push_payload = {
+        "action": "clear_notification",
+        "tag": f"conv_{conversation_id}",
+        "data": {
+            "conversation_id": conversation_id,
+            "action": "clear_notification",
+        },
+    }
+    send_web_push_payload(db, user_id, push_payload)
+
 
 
 def draw_wrapped_string(c, text, x, y, max_width, line_height=14):

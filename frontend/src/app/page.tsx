@@ -58,6 +58,15 @@ import NotificationsTab from "@/components/NotificationsTab";
 import AdminTab from "@/components/AdminTab";
 import * as db from "@/utils/db";
 import { getActiveTimezone, formatToLocaleTimeString } from "@/utils/timezone";
+import {
+  subscribeToPushNotifications,
+  initOfflineQueueSyncListener,
+  checkPushSubscriptionState,
+} from "@/lib/push";
+import {
+  InAppNotificationToast,
+  ToastNotificationItem,
+} from "@/components/InAppNotificationToast";
 
 type Role = "customer" | "business" | "admin";
 type MainTab =
@@ -419,10 +428,64 @@ export default function Home() {
 
   const notifiedIdsRef = useRef<Set<number>>(new Set());
 
+  const [activeToast, setActiveToast] = useState<ToastNotificationItem | null>(null);
+
   useEffect(() => {
     if (typeof window !== "undefined" && "Notification" in window) {
       if (Notification.permission === "default") {
         Notification.requestPermission();
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (token) {
+      initOfflineQueueSyncListener();
+
+      subscribeToPushNotifications().catch(() => {});
+
+      if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+        const handleSwMessage = (event: MessageEvent) => {
+          if (event.data?.type === "PUSH_NOTIFICATION_RECEIVED") {
+            const payload = event.data.payload;
+            if (payload && payload.data) {
+              setActiveToast({
+                id: String(Date.now()),
+                conversation_id: Number(payload.data.conversation_id || 0),
+                sender_name: payload.title || payload.data.sender_name || "New Message",
+                sender_avatar: payload.icon || payload.data.sender_avatar,
+                message_preview: payload.body || "New message received",
+                timestamp: payload.timestamp || new Date().toISOString(),
+                unread_count: payload.data.unread_count,
+              });
+            }
+          } else if (event.data?.type === "NAVIGATE_CONVERSATION") {
+            const convId = Number(event.data.conversation_id);
+            if (convId) {
+              setSelectedConversation(convId);
+              setActiveTab("chat");
+            }
+          }
+        };
+
+        navigator.serviceWorker.addEventListener("message", handleSwMessage);
+        return () => {
+          navigator.serviceWorker.removeEventListener("message", handleSwMessage);
+        };
+      }
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const urlParams = new URLSearchParams(window.location.search);
+      const convParam = urlParams.get("conversation_id");
+      if (convParam) {
+        const convId = parseInt(convParam, 10);
+        if (!isNaN(convId) && convId > 0) {
+          setSelectedConversation(convId);
+          setActiveTab("chat");
+        }
       }
     }
   }, []);
@@ -441,7 +504,13 @@ export default function Home() {
     if (notifiedIdsRef.current.size > 0) {
       latest.forEach((n) => {
         if (!notifiedIdsRef.current.has(n.id)) {
-          notifyBrowser(n.title, n.message);
+          setActiveToast({
+            id: String(n.id),
+            conversation_id: n.conversation_id || 0,
+            sender_name: n.title || "New Notification",
+            message_preview: n.message || "You have a new update.",
+            timestamp: n.created_at || new Date().toISOString(),
+          });
         }
       });
     }
@@ -1678,17 +1747,17 @@ export default function Home() {
   };
 
   const searchUsers = async (q: string) => {
-    if (q.trim().length < 2) return [] as ChatSearchUser[];
     return apiRequest<ChatSearchUser[]>(
-      `/chat/users/search?q=${encodeURIComponent(q.trim())}`,
+      `/chat/users/search?q=${encodeURIComponent((q || "").trim())}`,
       "GET",
       undefined,
       token,
     );
   };
 
-  const searchChatUsers = async () => {
-    const result = await searchUsers(chatQuery);
+  const searchChatUsers = async (customQuery?: string) => {
+    const q = customQuery !== undefined ? customQuery : (chatListQuery || chatQuery);
+    const result = await searchUsers(q);
     const filtered = result.filter((u) => u.id !== currentUser?.id);
     setChatResults(filtered);
     if (filtered.length) notifyInfo(`Found ${filtered.length} user(s)`);
@@ -3142,7 +3211,7 @@ export default function Home() {
                       <h2 className="text-md font-bold text-slate-800 tracking-tight">Conversations</h2>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer" onClick={searchChatUsers}>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer" onClick={() => searchChatUsers()}>
                         <Search className="h-4 w-4" />
                       </Button>
                       <Button
@@ -3219,29 +3288,33 @@ export default function Home() {
                     <div className="relative flex-1">
                       <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
                       <Input
-                        placeholder="Search context.."
+                        placeholder="Search & add new users..."
                         value={chatListQuery}
                         onChange={(e) => {
-                          setChatListQuery(e.target.value);
-                          setChatQuery(e.target.value);
+                          const val = e.target.value;
+                          setChatListQuery(val);
+                          setChatQuery(val);
+                          if (val.trim()) {
+                            searchChatUsers(val);
+                          } else {
+                            setChatResults([]);
+                          }
                         }}
                         onKeyDown={(e) => {
-                          if (e.key === "Enter" && chatListQuery.trim()) {
-                            searchChatUsers();
+                          if (e.key === "Enter") {
+                            searchChatUsers(chatListQuery);
                           }
                         }}
                         className="text-xs h-9 pl-9 bg-white border-slate-200 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 w-full"
                       />
                     </div>
-                    {chatListQuery.trim() && (
-                      <Button
-                        size="sm"
-                        className="h-9 px-3 rounded-xl bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white font-semibold cursor-pointer shadow-xs hover:shadow-md transition-all border-none shrink-0"
-                        onClick={searchChatUsers}
-                      >
-                        Add
-                      </Button>
-                    )}
+                    <Button
+                      size="sm"
+                      className="h-9 px-3 rounded-xl bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white font-semibold cursor-pointer shadow-xs hover:shadow-md transition-all border-none shrink-0"
+                      onClick={() => searchChatUsers(chatListQuery)}
+                    >
+                      Find Users
+                    </Button>
                   </div>
                 </div>
 
@@ -3841,6 +3914,14 @@ export default function Home() {
           </div>
         </div>
       )}
+      <InAppNotificationToast
+        notification={activeToast}
+        onOpenConversation={(convId) => {
+          setSelectedConversation(convId);
+          setActiveTab("chat");
+        }}
+        onClose={() => setActiveToast(null)}
+      />
     </main>
   );
 }
