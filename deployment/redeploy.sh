@@ -32,7 +32,13 @@ echo ""
 echo "Step 2: Updating Python Backend..."
 cd "$WORKDIR/backend"
 # Install dependencies in venv
-.venv/bin/pip install -r requirements.txt
+if [ -d ".venv" ]; then
+  .venv/bin/pip install -r requirements.txt
+elif [ -d "venv" ]; then
+  venv/bin/pip install -r requirements.txt
+else
+  pip install -r requirements.txt
+fi
 
 # Restart backend service
 echo "Restarting FastAPI Backend service..."

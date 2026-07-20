@@ -28,6 +28,10 @@ def send_web_push_payload(db: Session, user_id: int, payload: dict) -> int:
     the payload is stored in PendingPushNotification for automatic offline retry.
     Returns the number of successfully delivered push messages.
     """
+    if not HAS_PYWEBPUSH:
+        logger.warning("pywebpush package is not installed. Skipping push payload delivery.")
+        return 0
+
     subscriptions = db.query(PushSubscription).filter(PushSubscription.user_id == user_id).all()
     payload_str = json.dumps(payload)
 
