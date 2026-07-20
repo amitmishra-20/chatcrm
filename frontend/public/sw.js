@@ -1,4 +1,4 @@
-// ChatCRM Service Worker - Push Notifications & Offline Sync
+// ChatCRM Service Worker - Native Push Notifications & Offline Sync
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -12,73 +12,61 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('push', (event) => {
   if (!event.data) return;
 
+  let payload = {};
   try {
-    const payload = event.data.json();
-    const { title, body, icon, badge, tag, data } = payload;
-
-    // Handle silent notification clear event sent when conversation is read on another device
-    if (payload.action === 'clear_notification' || (data && data.action === 'clear_notification')) {
-      const targetTag = payload.tag || (data && data.tag);
-      event.waitUntil(
-        self.registration.getNotifications({ tag: targetTag }).then((notifications) => {
-          notifications.forEach((notification) => notification.close());
-        })
-      );
-      return;
+    payload = event.data.json();
+  } catch (e) {
+    try {
+      payload = { title: 'ChatCRM', body: event.data.text() };
+    } catch (e2) {
+      payload = { title: 'ChatCRM', body: 'New message received' };
     }
+  }
 
-    // Check if the user is actively viewing this specific conversation in a focused window
+  const data = payload.data || {};
+
+  // Handle silent notification clear event sent when conversation is read on another device
+  if (payload.action === 'clear_notification' || data.action === 'clear_notification') {
+    const targetTag = payload.tag || data.tag;
     event.waitUntil(
-      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
-        let isFocusedInSameRoom = false;
-
-        for (const client of windowClients) {
-          if (client.focused) {
-            const clientUrl = new URL(client.url);
-            const currentConvId = clientUrl.searchParams.get('conversation_id');
-            if (data && data.conversation_id && String(currentConvId) === String(data.conversation_id)) {
-              isFocusedInSameRoom = true;
-              break;
-            }
-          }
-        }
-
-        // Send message to active clients for in-app sync / audio cue
-        windowClients.forEach((client) => {
-          client.postMessage({
-            type: 'PUSH_NOTIFICATION_RECEIVED',
-            payload: payload,
-          });
-        });
-
-        // If user is actively viewing this room, suppress native OS push notification
-        if (isFocusedInSameRoom) {
-          return;
-        }
-
-        const notificationOptions = {
-          body: body || 'New message received',
-          icon: icon || '/icon.png',
-          badge: badge || '/icon.png',
-          tag: tag || (data && data.conversation_id ? `conv_${data.conversation_id}` : 'chatcrm_msg'),
-          data: data || {},
-          vibrate: [100, 50, 100],
-          renotify: true,
-          requireInteraction: false,
-          actions: [
-            {
-              action: 'open',
-              title: 'Open Chat',
-            },
-          ],
-        };
-
-        return self.registration.showNotification(title || 'ChatCRM', notificationOptions);
+      self.registration.getNotifications({ tag: targetTag }).then((notifications) => {
+        notifications.forEach((notification) => notification.close());
       })
     );
-  } catch (err) {
-    console.error('[SW] Error parsing push event payload:', err);
+    return;
   }
+
+  const title = payload.title || data.sender_name || 'ChatCRM';
+  const body = payload.body || 'New message received';
+  const icon = payload.icon || data.sender_avatar || '/icon.png';
+  const badge = payload.badge || '/icon.png';
+  const tag = payload.tag || (data.conversation_id ? `conv_${data.conversation_id}` : 'chatcrm_msg');
+
+  const notificationOptions = {
+    body: body,
+    icon: icon,
+    badge: badge,
+    tag: tag,
+    data: data,
+    vibrate: [200, 100, 200],
+    renotify: true,
+    requireInteraction: false,
+  };
+
+  // Directly trigger native system notification bar alert on Android, iOS & Desktop
+  const showPromise = self.registration.showNotification(title, notificationOptions);
+
+  // Broadcast payload to active window clients in parallel
+  const broadcastPromise = self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+    windowClients.forEach((client) => {
+      client.postMessage({
+        type: 'PUSH_NOTIFICATION_RECEIVED',
+        payload: payload,
+      });
+    });
+  });
+
+  event.waitUntil(Promise.all([showPromise, broadcastPromise]));
 });
 
 // Handle notification tap / click event
@@ -90,7 +78,6 @@ self.addEventListener('notificationclick', (event) => {
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
-      // If a matching window client is already open, focus it and navigate
       for (const client of windowClients) {
         if ('focus' in client) {
           client.focus();
@@ -105,7 +92,6 @@ self.addEventListener('notificationclick', (event) => {
           return;
         }
       }
-      // If no window is open, open a new window
       if (self.clients.openWindow) {
         return self.clients.openWindow(targetUrl);
       }

@@ -145,3 +145,28 @@ export function initOfflineQueueSyncListener() {
     syncQueue();
   }
 }
+
+export async function triggerTestSystemNotification(): Promise<boolean> {
+  if (typeof window === "undefined" || !("Notification" in window)) return false;
+
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") return false;
+
+    const reg = await registerServiceWorker();
+    if (reg) {
+      await reg.showNotification("ChatCRM Mobile Alert", {
+        body: "System mobile bar notification is working perfectly!",
+        icon: "/icon.png",
+        badge: "/icon.png",
+        tag: "test_notification",
+        vibrate: [200, 100, 200],
+      } as any);
+      return true;
+    }
+  } catch (err) {
+    console.error("Test notification failed:", err);
+  }
+  return false;
+}
+

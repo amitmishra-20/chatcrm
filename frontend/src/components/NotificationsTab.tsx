@@ -8,6 +8,7 @@ import {
   checkPushSubscriptionState,
   subscribeToPushNotifications,
   unsubscribeFromPushNotifications,
+  triggerTestSystemNotification,
 } from "@/lib/push";
 
 type NotificationsTabProps = {
@@ -105,23 +106,37 @@ export default function NotificationsTab({
           </div>
         </div>
 
-        <div className="self-end sm:self-center shrink-0">
+        <div className="self-end sm:self-center shrink-0 flex flex-wrap items-center gap-2">
           {pushState.permission === "denied" ? (
             <p className="text-[11px] text-rose-300 bg-rose-950/60 border border-rose-500/30 p-2 rounded-lg">
               Notifications blocked in browser settings. Enable permissions to receive push alerts.
             </p>
           ) : (
-            <Button
-              disabled={loading}
-              onClick={handleTogglePush}
-              size="sm"
-              className={pushState.subscribed
-                ? "bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs h-9 px-4 rounded-xl cursor-pointer"
-                : "bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs h-9 px-4 rounded-xl shadow-md cursor-pointer"
-              }
-            >
-              {loading ? "Updating..." : pushState.subscribed ? "Disable Push" : "Enable Push Notifications"}
-            </Button>
+            <>
+              {pushState.subscribed && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={async () => {
+                    await triggerTestSystemNotification();
+                  }}
+                  className="bg-indigo-950/80 hover:bg-indigo-900/80 text-indigo-200 border border-indigo-500/40 text-xs h-9 px-3 rounded-xl cursor-pointer"
+                >
+                  Test System Bar
+                </Button>
+              )}
+              <Button
+                disabled={loading}
+                onClick={handleTogglePush}
+                size="sm"
+                className={pushState.subscribed
+                  ? "bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs h-9 px-4 rounded-xl cursor-pointer"
+                  : "bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs h-9 px-4 rounded-xl shadow-md cursor-pointer"
+                }
+              >
+                {loading ? "Updating..." : pushState.subscribed ? "Disable Push" : "Enable Push Notifications"}
+              </Button>
+            </>
           )}
         </div>
       </div>
