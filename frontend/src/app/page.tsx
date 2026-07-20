@@ -449,9 +449,13 @@ export default function Home() {
           if (event.data?.type === "PUSH_NOTIFICATION_RECEIVED") {
             const payload = event.data.payload;
             if (payload && payload.data) {
+              const convId = Number(payload.data.conversation_id || 0);
+              if (selectedConversation && convId === selectedConversation) {
+                return;
+              }
               setActiveToast({
-                id: String(Date.now()),
-                conversation_id: Number(payload.data.conversation_id || 0),
+                id: String(payload.data.message_id || Date.now()),
+                conversation_id: convId,
                 sender_name: payload.title || payload.data.sender_name || "New Message",
                 sender_avatar: payload.icon || payload.data.sender_avatar,
                 message_preview: payload.body || "New message received",
@@ -504,13 +508,16 @@ export default function Home() {
     if (notifiedIdsRef.current.size > 0) {
       latest.forEach((n) => {
         if (!notifiedIdsRef.current.has(n.id)) {
-          setActiveToast({
-            id: String(n.id),
-            conversation_id: n.conversation_id || 0,
-            sender_name: n.title || "New Notification",
-            message_preview: n.message || "You have a new update.",
-            timestamp: n.created_at || new Date().toISOString(),
-          });
+          const isCurrentRoom = selectedConversation && n.conversation_id && Number(n.conversation_id) === Number(selectedConversation);
+          if (!n.is_read && !isCurrentRoom) {
+            setActiveToast({
+              id: String(n.id),
+              conversation_id: n.conversation_id || 0,
+              sender_name: n.title || "New Notification",
+              message_preview: n.message || "You have a new update.",
+              timestamp: n.created_at || new Date().toISOString(),
+            });
+          }
         }
       });
     }
