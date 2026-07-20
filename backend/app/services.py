@@ -154,7 +154,17 @@ def push_clear_notification(db: Session, user_id: int, conversation_id: int) -> 
     """
     Sends a silent push notification to all devices of user_id instructing the Service Worker
     to automatically clear/close notifications matching tag `conv_{conversation_id}`.
+    Also marks in-app Notifications as read in DB.
     """
+    try:
+        db.query(Notification).filter(
+            Notification.user_id == user_id,
+            Notification.is_read.is_(False)
+        ).update({"is_read": True}, synchronize_session=False)
+        db.commit()
+    except Exception:
+        db.rollback()
+
     push_payload = {
         "action": "clear_notification",
         "tag": f"conv_{conversation_id}",

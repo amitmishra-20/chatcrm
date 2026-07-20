@@ -576,12 +576,15 @@ export default function Home() {
       const url = new URL(window.location.href);
       if (selectedConversation) {
         url.searchParams.set("conversation_id", String(selectedConversation));
+        if (activeToast && (activeToast.conversation_id === selectedConversation || !activeToast.conversation_id)) {
+          setActiveToast(null);
+        }
       } else {
         url.searchParams.delete("conversation_id");
       }
       window.history.replaceState(null, "", url.toString());
     }
-  }, [selectedConversation]);
+  }, [selectedConversation, activeToast]);
   const [zoomedDp, setZoomedDp] = useState<{ url: string; name: string } | null>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [socket, setSocket] = useState<WebSocket | null>(null);
