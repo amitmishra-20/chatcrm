@@ -31,16 +31,19 @@ def send_web_push_payload(db: Session, user_id: int, payload: dict) -> int:
     subscriptions = db.query(PushSubscription).filter(PushSubscription.user_id == user_id).all()
     payload_str = json.dumps(payload)
 
+    is_clear_action = payload.get("action") == "clear_notification" or (isinstance(payload.get("data"), dict) and payload.get("data", {}).get("action") == "clear_notification")
+
     if not subscriptions:
-        logger.info(f"No push subscriptions found for user {user_id}. Queuing for offline retry.")
-        pending = PendingPushNotification(
-            user_id=user_id,
-            payload_json=payload_str,
-            status="pending",
-            attempts=0
-        )
-        db.add(pending)
-        db.commit()
+        logger.info(f"No push subscriptions found for user {user_id}.")
+        if not is_clear_action:
+            pending = PendingPushNotification(
+                user_id=user_id,
+                payload_json=payload_str,
+                status="pending",
+                attempts=0
+            )
+            db.add(pending)
+            db.commit()
         return 0
 
     success_count = 0
@@ -69,11 +72,9 @@ def send_web_push_payload(db: Session, user_id: int, payload: dict) -> int:
             response_code = ex.response.status_code if ex.response else None
             logger.warning(f"Web Push delivery error for sub {sub.id} (status={response_code}): {ex}")
 
-            # 404 Not Found or 410 Gone means the user unsubscribed or endpoint expired
             if response_code in (404, 410):
                 failed_subs.append(sub)
-            else:
-                # Transient failure -> Queue in database for retry
+            elif not is_clear_action:
                 pending = PendingPushNotification(
                     user_id=user_id,
                     subscription_id=sub.id,
@@ -86,15 +87,16 @@ def send_web_push_payload(db: Session, user_id: int, payload: dict) -> int:
 
         except Exception as ex:
             logger.error(f"Unexpected Web Push error for sub {sub.id}: {ex}")
-            pending = PendingPushNotification(
-                user_id=user_id,
-                subscription_id=sub.id,
-                payload_json=payload_str,
-                status="pending",
-                attempts=1,
-                last_error=str(ex)
-            )
-            db.add(pending)
+            if not is_clear_action:
+                pending = PendingPushNotification(
+                    user_id=user_id,
+                    subscription_id=sub.id,
+                    payload_json=payload_str,
+                    status="pending",
+                    attempts=1,
+                    last_error=str(ex)
+                )
+                db.add(pending)
 
     # Clean up expired subscriptions
     for sub in failed_subs:
