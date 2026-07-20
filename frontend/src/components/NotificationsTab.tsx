@@ -113,9 +113,6 @@ export default function NotificationsTab({
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-300 mt-1 leading-relaxed max-w-xl">
-              Receive real-time push alerts for new chat messages even when the app is in the background, locked, or closed.
-            </p>
           </div>
         </div>
 
