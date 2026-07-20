@@ -6,7 +6,7 @@ from sqlalchemy import text
 from app.config import settings
 from app.database import Base, SessionLocal, engine
 from app.models import User, UserRole
-from app.routers import auth, chat, dashboard, invoices, notifications, orders, products, profile, quotations, search_admin, admin
+from app.routers import auth, chat, dashboard, invoices, notifications, orders, products, profile, quotations, search_admin, admin, contacts
 from app.security import hash_password
 from app.middleware import SecurityHeadersMiddleware, RequestLoggingMiddleware
 
@@ -49,6 +49,7 @@ app.include_router(dashboard.router)
 app.include_router(search_admin.router)
 app.include_router(profile.router)
 app.include_router(admin.router)
+app.include_router(contacts.router)
 
 
 @app.get("/")
@@ -76,6 +77,7 @@ def seed_admin_user():
             "lockout_until": "ALTER TABLE users ADD COLUMN lockout_until TIMESTAMP",
             "is_email_verified": "ALTER TABLE users ADD COLUMN is_email_verified BOOLEAN DEFAULT 0",
             "permissions": "ALTER TABLE users ADD COLUMN permissions TEXT DEFAULT ''",
+            "last_seen_online": "ALTER TABLE users ADD COLUMN last_seen_online TIMESTAMP",
         }
         for col, stmt in user_alters.items():
             if col not in existing_user_cols:
@@ -96,6 +98,10 @@ def seed_admin_user():
             conn.execute(text("ALTER TABLE messages ADD COLUMN is_deleted BOOLEAN DEFAULT 0"))
         if "deleted_content" not in existing_message_cols:
             conn.execute(text("ALTER TABLE messages ADD COLUMN deleted_content TEXT"))
+        if "sent_at" not in existing_message_cols:
+            conn.execute(text("ALTER TABLE messages ADD COLUMN sent_at TIMESTAMP"))
+        if "delivered_at" not in existing_message_cols:
+            conn.execute(text("ALTER TABLE messages ADD COLUMN delivered_at TIMESTAMP"))
 
         conn.commit()
 
