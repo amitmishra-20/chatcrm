@@ -324,11 +324,11 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4 py-12 bg-slate-50/50 dark:bg-slate-950 font-sans">
-      <Card className="w-full max-w-md border-border/40 bg-white/95 dark:bg-slate-900/90 backdrop-blur-md shadow-2xl rise-in rounded-3xl overflow-hidden">
+    <div className="flex min-h-screen items-center justify-center px-4 py-12 bg-[#F8F9FD] font-sans">
+      <Card className="w-full max-w-md border border-slate-200/80 bg-white shadow-[0_20px_48px_rgba(15,23,42,0.08)] rise-in rounded-3xl overflow-hidden">
         <CardHeader className="text-center pb-4 pt-8">
-          <CardTitle className="text-3xl font-extrabold tracking-tight text-primary">ChatCRM</CardTitle>
-          <CardDescription className="text-sm text-muted-foreground mt-1">
+          <CardTitle className="text-3xl font-extrabold tracking-tight text-[#5A52F4]">ChatCRM</CardTitle>
+          <CardDescription className="text-sm text-slate-500 mt-1">
             {mode === "login" && "Welcome back! Access your CRM control center."}
             {mode === "register" && "Get started. Open your premium workspace today."}
             {mode === "verify_email" && "Verify your email address to complete setup."}
@@ -338,29 +338,29 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
         </CardHeader>
         <CardContent className="space-y-4 px-6 pb-8">
           {error && (
-            <div className="flex flex-col gap-2 rounded-2xl border border-rose-200 bg-rose-50/80 dark:bg-rose-950/40 p-3.5 text-xs text-rose-700 dark:text-rose-300">
+            <div className="flex flex-col gap-2 rounded-2xl border border-rose-200 bg-rose-50/80 p-3.5 text-xs text-rose-700">
               <div className="flex items-center gap-2">
-                <CircleAlert className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                <CircleAlert className="h-4 w-4 shrink-0 text-rose-600" />
                 <span className="font-semibold">{error}</span>
               </div>
               {(error.includes("Invalid credentials") || error.includes("does not exist")) && (
-                <div className="pt-2 border-t border-rose-200/70 dark:border-rose-900/50 flex items-center justify-between">
-                  <span className="text-rose-700/80 dark:text-rose-400">Don't have an account yet?</span>
+                <div className="pt-2 border-t border-rose-200/70 flex items-center justify-between">
+                  <span className="text-rose-700/80">Don't have an account yet?</span>
                   <button
                     type="button"
                     onClick={() => {
                       setError("");
                       setMode("register");
                     }}
-                    className="font-semibold text-primary underline hover:text-primary/80 transition-colors cursor-pointer"
+                    className="font-semibold text-[#5A52F4] underline hover:text-indigo-700 transition-colors cursor-pointer"
                   >
                     Create Account
                   </button>
                 </div>
               )}
               {error.includes("verify your email") && (
-                <div className="pt-2 border-t border-rose-200/70 dark:border-rose-900/50 flex items-center justify-between">
-                  <span className="text-rose-700/80 dark:text-rose-400">Need a new verification code?</span>
+                <div className="pt-2 border-t border-rose-200/70 flex items-center justify-between">
+                  <span className="text-rose-700/80">Need a new verification code?</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -369,7 +369,7 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
                       setMode("verify_email");
                       handleResendVerification();
                     }}
-                    className="font-semibold text-primary underline hover:text-primary/80 transition-colors cursor-pointer"
+                    className="font-semibold text-[#5A52F4] underline hover:text-indigo-700 transition-colors cursor-pointer"
                   >
                     Resend Verification Code
                   </button>
@@ -378,8 +378,8 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
             </div>
           )}
           {info && (
-            <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/80 dark:bg-emerald-950/40 p-3.5 text-xs text-emerald-700 dark:text-emerald-300">
-              <CircleAlert className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-3.5 text-xs text-emerald-700">
+              <CircleAlert className="h-4 w-4 shrink-0 text-emerald-600" />
               <span className="font-medium">{info}</span>
             </div>
           )}
@@ -387,14 +387,14 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
           {mode === "login" && (
             <form onSubmit={handleLoginSubmit} className="space-y-4">
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-muted-foreground">User ID or Email</label>
+                <label className="text-xs font-semibold text-slate-500">User ID or Email</label>
                 <Input
                   required
                   type="text"
                   placeholder="admin"
                   value={loginUsername}
                   onChange={(e) => setLoginUsername(e.target.value)}
-                  className="bg-slate-50/50 dark:bg-slate-800/50 rounded-xl"
+                  className="bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30"
                 />
               </div>
               <div className="space-y-1">
@@ -586,15 +586,15 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
 
           {mode === "verify_email" && (
             <form onSubmit={handleVerifyEmailSubmit} className="space-y-5 animate-in fade-in zoom-in-95 duration-200">
-              <div className="bg-indigo-50/60 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/50 rounded-2xl p-4 text-center">
-                <div className="h-12 w-12 rounded-full bg-indigo-100 dark:bg-indigo-900/80 text-indigo-600 dark:text-indigo-300 flex items-center justify-center mx-auto mb-2">
+              <div className="bg-white border border-slate-200/80 rounded-2xl p-4 text-center shadow-xs">
+                <div className="h-12 w-12 rounded-full bg-indigo-50 text-[#5A52F4] flex items-center justify-center mx-auto mb-2 border border-indigo-100">
                   <Mail className="h-6 w-6" />
                 </div>
-                <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">Verify Your Email</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                <h3 className="text-base font-bold text-slate-800">Verify Your Email</h3>
+                <p className="text-xs text-slate-500 mt-1">
                   We have sent a 6-digit verification code to
                 </p>
-                <p className="text-xs font-bold text-indigo-600 dark:text-indigo-400 mt-0.5 truncate px-2">
+                <p className="text-xs font-bold text-[#5A52F4] mt-0.5 truncate px-2">
                   {unverifiedEmail || registerData.email}
                 </p>
               </div>
@@ -619,10 +619,10 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
                       onKeyDown={(e) => handleOtpKeyDown(idx, e)}
                       onPaste={handleOtpPaste}
                       className={cn(
-                        "w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-bold rounded-xl border bg-slate-50/70 dark:bg-slate-800/70 transition-all outline-none shadow-xs",
+                        "w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-bold rounded-xl border bg-white transition-all outline-none shadow-xs",
                         digit
-                          ? "border-indigo-600 bg-indigo-50/30 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-extrabold ring-2 ring-indigo-500/20"
-                          : "border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/20"
+                          ? "border-indigo-600 bg-indigo-50/30 text-[#5A52F4] font-extrabold ring-2 ring-indigo-500/20"
+                          : "border-slate-200 text-slate-800 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/20"
                       )}
                     />
                   ))}
@@ -630,10 +630,10 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
               </div>
 
               {/* Expiry Timer & Resend Button */}
-              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 px-1">
+              <div className="flex items-center justify-between text-xs text-slate-500 px-1">
                 <span className="font-medium">
                   Expires in:{" "}
-                  <span className={cn("font-bold font-mono", timerSeconds < 60 ? "text-rose-600" : "text-indigo-600 dark:text-indigo-400")}>
+                  <span className={cn("font-bold font-mono", timerSeconds < 60 ? "text-rose-600" : "text-[#5A52F4]")}>
                     {formatTimer(timerSeconds)}
                   </span>
                 </span>
@@ -641,7 +641,7 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
                   type="button"
                   onClick={handleResendVerification}
                   disabled={resendCooldown > 0 || loading}
-                  className="font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors flex items-center gap-1"
+                  className="font-semibold text-[#5A52F4] hover:text-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors flex items-center gap-1"
                 >
                   <RefreshCw className={cn("h-3 w-3", loading ? "animate-spin" : "")} />
                   {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend Code"}
@@ -669,7 +669,7 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
                     setError("");
                     setMode("register");
                   }}
-                  className="flex items-center justify-center gap-1.5 w-full py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                  className="flex items-center justify-center gap-1.5 w-full py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Back to Registration
