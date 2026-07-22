@@ -3,8 +3,9 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.deps import require_roles
-from app.models import Invoice, Notification, Order, Product, Quotation, User, UserRole
+from app.deps import get_current_user, require_roles
+from app.models import Conversation, Invoice, Notification, Order, Product, Quotation, User, UserRole
+from sqlalchemy import or_
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
@@ -220,3 +221,69 @@ def customer_dashboard(db: Session = Depends(get_db), user: User = Depends(requi
             for item in recent_quotations_raw
         ],
     }
+
+
+@router.get("/due-reminders")
+def get_due_reminders(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user)
+):
+    query = db.query(Invoice, Order).join(Order, Invoice.order_id == Order.id).filter(Invoice.balance_due > 0)
+
+    if user.role == UserRole.BUSINESS.value:
+        query = query.filter(Order.business_id == user.id)
+    elif user.role == UserRole.CUSTOMER.value:
+        query = query.filter(Order.customer_id == user.id)
+
+    invoices_and_orders = query.all()
+
+    customer_dues = {}
+
+    for invoice, order in invoices_and_orders:
+        target_user_id = order.customer_id if user.role != UserRole.CUSTOMER.value else order.business_id
+
+        if target_user_id not in customer_dues:
+            target_user = db.query(User).filter(User.id == target_user_id).first()
+            if not target_user:
+                continue
+
+            customer_name = (
+                f"{target_user.first_name} {target_user.last_name}".strip()
+                or target_user.business_name
+                or target_user.user_id
+            )
+
+            conv = (
+                db.query(Conversation)
+                .filter(
+                    or_(
+                        (Conversation.participant_1_id == user.id) & (Conversation.participant_2_id == target_user.id),
+                        (Conversation.participant_1_id == target_user.id) & (Conversation.participant_2_id == user.id),
+                    )
+                )
+                .first()
+            )
+
+            customer_dues[target_user_id] = {
+                "customer_id": target_user.id,
+                "peer_id": target_user.id,
+                "customer_name": customer_name,
+                "mobile_number": target_user.mobile_number or "",
+                "due_amount": 0.0,
+                "total_amount": 0.0,
+                "oldest_due_date": invoice.created_at.isoformat() if invoice.created_at else "",
+                "invoice_count": 0,
+                "conversation_id": conv.id if conv else None,
+            }
+
+        item = customer_dues[target_user_id]
+        item["due_amount"] += float(invoice.balance_due or 0.0)
+        item["total_amount"] += float(invoice.grand_total or 0.0)
+        item["invoice_count"] += 1
+        if invoice.created_at and invoice.created_at.isoformat() < item["oldest_due_date"]:
+            item["oldest_due_date"] = invoice.created_at.isoformat()
+
+    results = list(customer_dues.values())
+    results.sort(key=lambda x: x["due_amount"], reverse=True)
+    return results
+

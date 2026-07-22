@@ -53,11 +53,18 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
     if (err instanceof Error) {
       try {
         const parsed = JSON.parse(err.message);
-        msg = parsed.detail || err.message;
+        msg = typeof parsed.detail === "string" ? parsed.detail : err.message;
       } catch {
         msg = err.message;
       }
+    } else if (typeof err === "string") {
+      msg = err;
     }
+
+    if (msg.toLowerCase().includes("invalid credentials")) {
+      msg = "Invalid credentials. Account does not exist or password is incorrect.";
+    }
+
     setError(msg);
   };
 
@@ -174,9 +181,26 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
         </CardHeader>
         <CardContent className="space-y-4">
           {error && (
-            <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700 animate-pulse">
-              <CircleAlert className="h-4 w-4 shrink-0" />
-              <span>{error}</span>
+            <div className="flex flex-col gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              <div className="flex items-center gap-2">
+                <CircleAlert className="h-4 w-4 shrink-0 text-red-600" />
+                <span className="font-medium">{error}</span>
+              </div>
+              {(error.includes("Invalid credentials") || error.includes("does not exist")) && (
+                <div className="pt-2 border-t border-red-200/70 flex items-center justify-between">
+                  <span className="text-red-700/80">Don't have an account yet?</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError("");
+                      setMode("register");
+                    }}
+                    className="font-semibold text-primary underline hover:text-primary/80 transition-colors cursor-pointer"
+                  >
+                    Create Account
+                  </button>
+                </div>
+              )}
             </div>
           )}
           {info && (

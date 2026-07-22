@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import DuePaymentRemindersMatrix, { DueReminderItem } from "@/components/DuePaymentRemindersMatrix";
 
 type BusinessDashboardProps = {
   dashboard: any; // revenue, order_count, customer_count, etc.
@@ -23,11 +24,13 @@ type BusinessDashboardProps = {
   products: any[];
   notifications: any[];
   quotations: any[];
+  dueReminders?: DueReminderItem[];
   formatCurrency: (value: number) => string;
   formatStatusLabel: (value: string) => string;
   statusTone: (status: string) => "success" | "warning" | "danger" | "secondary";
   setSelectedTab: (tab: any) => void;
   onSelectConversation: (id: number) => void;
+  onOpenChatReminder?: (customer: DueReminderItem, reminderMessage: string) => void;
 };
 
 export default function BusinessDashboard({
@@ -37,11 +40,13 @@ export default function BusinessDashboard({
   products,
   notifications,
   quotations,
+  dueReminders = [],
   formatCurrency,
   formatStatusLabel,
   statusTone,
   setSelectedTab,
   onSelectConversation,
+  onOpenChatReminder = () => {},
 }: BusinessDashboardProps) {
   // SVG Chart interactive states
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -344,6 +349,13 @@ export default function BusinessDashboard({
           </CardContent>
         </Card>
       </div>
+
+      {/* Due Payment Reminders Matrix Section */}
+      <DuePaymentRemindersMatrix
+        dueReminders={dueReminders}
+        formatCurrency={formatCurrency}
+        onOpenChatReminder={onOpenChatReminder}
+      />
 
       {/* 4. Recent Orders & Notifications Split Panel */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

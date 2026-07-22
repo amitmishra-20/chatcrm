@@ -56,6 +56,7 @@ import ProfileTab from "@/components/ProfileTab";
 import SearchTab from "@/components/SearchTab";
 import NotificationsTab from "@/components/NotificationsTab";
 import AdminTab from "@/components/AdminTab";
+import DuePaymentRemindersMatrix, { DueReminderItem } from "@/components/DuePaymentRemindersMatrix";
 import * as db from "@/utils/db";
 import { getActiveTimezone, formatToLocaleTimeString } from "@/utils/timezone";
 import {
@@ -527,6 +528,7 @@ export default function Home() {
     setNotifications(latest);
   };
   const [dashboard, setDashboard] = useState<any>({});
+  const [dueReminders, setDueReminders] = useState<DueReminderItem[]>([]);
   const [searchResult, setSearchResult] = useState<any>(null);
   const [adminOverview, setAdminOverview] = useState<any>(null);
   const [orderStatuses, setOrderStatuses] = useState<string[]>([]);
@@ -1213,7 +1215,7 @@ export default function Home() {
       setCurrentUser(me);
       setProfileForm((prev: any) => ({ ...prev, ...profileData }));
 
-      const [q, o, inv, notif, conv, prod, dashOrAdmin, statusResp] =
+      const [q, o, inv, notif, conv, prod, dashOrAdmin, statusResp, dueRemindersData] =
         await Promise.all([
           apiRequest<Quotation[]>("/quotations", "GET", undefined, token),
           apiRequest<any[]>("/orders", "GET", undefined, token),
@@ -1246,6 +1248,7 @@ export default function Home() {
             undefined,
             token,
           ),
+          apiRequest<DueReminderItem[]>("/dashboard/due-reminders", "GET", undefined, token).catch(() => []),
         ]);
 
       setQuotations(q);
@@ -1256,6 +1259,7 @@ export default function Home() {
       preloadMessages(conv);
       setProducts(prod);
       setOrderStatuses(statusResp.statuses || []);
+      setDueReminders(dueRemindersData || []);
 
       if (me.role === "admin") setAdminOverview(dashOrAdmin);
       else setDashboard(dashOrAdmin);
@@ -2538,6 +2542,36 @@ export default function Home() {
     }
   };
 
+  const handleOpenChatReminder = async (
+    customer: DueReminderItem,
+    reminderMessage: string
+  ) => {
+    let convId = customer.conversation_id;
+
+    if (!convId) {
+      try {
+        const created = await apiRequest<{ conversation_id: number }>(
+          "/chat/conversations/create",
+          "POST",
+          { peer_id: customer.peer_id },
+          token
+        );
+        convId = created.conversation_id;
+      } catch {
+        notifyError("Could not start chat with customer");
+        return;
+      }
+    }
+
+    if (convId) {
+      draftsCache.current[convId] = reminderMessage;
+      db.saveOfflineMeta(`draft_${convId}`, reminderMessage).catch(() => {});
+      setSelectedConversation(convId);
+      setActiveTab("chat");
+      notifySuccess(`Opened chat with ${customer.customer_name}. Reminder message ready in input!`);
+    }
+  };
+
   const manageUser = async (action: "suspend" | "activate") => {
     await apiRequest(
       `/admin/users/${Number(manageUserId)}/${action}`,
@@ -3171,6 +3205,7 @@ export default function Home() {
                   quotations={quotations}
                   orders={orders}
                   invoices={invoices}
+                  dueReminders={dueReminders}
                   formatCurrency={formatCurrency}
                   formatStatusLabel={formatStatusLabel}
                   statusTone={statusTone}
@@ -3181,6 +3216,7 @@ export default function Home() {
                     setSearchText(text);
                     runSearch();
                   }}
+                  onOpenChatReminder={handleOpenChatReminder}
                 />
               ) : (
                 <BusinessDashboard
@@ -3190,11 +3226,13 @@ export default function Home() {
                   products={products}
                   notifications={notifications}
                   quotations={quotations}
+                  dueReminders={dueReminders}
                   formatCurrency={formatCurrency}
                   formatStatusLabel={formatStatusLabel}
                   statusTone={statusTone}
                   setSelectedTab={setActiveTab}
                   onSelectConversation={setSelectedConversation}
+                  onOpenChatReminder={handleOpenChatReminder}
                 />
               )}
             </div>

@@ -5,6 +5,7 @@ import { Search, MessageSquare, FileText, ShoppingCart, ChevronRight, Download }
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import DuePaymentRemindersMatrix, { DueReminderItem } from "@/components/DuePaymentRemindersMatrix";
 
 type CustomerDashboardProps = {
   conversations: any[];
@@ -12,6 +13,7 @@ type CustomerDashboardProps = {
   quotations: any[];
   orders: any[];
   invoices: any[];
+  dueReminders?: DueReminderItem[];
   formatCurrency: (value: number) => string;
   formatStatusLabel: (value: string) => string;
   statusTone: (status: string) => "success" | "warning" | "danger" | "secondary";
@@ -19,6 +21,7 @@ type CustomerDashboardProps = {
   shareInvoice: (invoiceNumber: string) => void;
   setSelectedTab: (tab: any) => void;
   onSearch: (text: string) => void;
+  onOpenChatReminder?: (customer: DueReminderItem, reminderMessage: string) => void;
 };
 
 export default function CustomerDashboard({
@@ -27,6 +30,7 @@ export default function CustomerDashboard({
   quotations,
   orders,
   invoices,
+  dueReminders = [],
   formatCurrency,
   formatStatusLabel,
   statusTone,
@@ -34,6 +38,7 @@ export default function CustomerDashboard({
   shareInvoice,
   setSelectedTab,
   onSearch,
+  onOpenChatReminder = () => {},
 }: CustomerDashboardProps) {
   const [purchaseTab, setPurchaseTab] = useState<"quotations" | "orders" | "invoices">("quotations");
   const [searchText, setSearchText] = useState("");
@@ -306,6 +311,13 @@ export default function CustomerDashboard({
           </Card>
         </div>
       )}
+
+      {/* Due Payment Reminders Matrix Section */}
+      <DuePaymentRemindersMatrix
+        dueReminders={dueReminders}
+        formatCurrency={formatCurrency}
+        onOpenChatReminder={onOpenChatReminder}
+      />
     </div>
   );
 }

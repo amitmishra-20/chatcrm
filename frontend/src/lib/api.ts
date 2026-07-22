@@ -122,7 +122,18 @@ export async function apiRequest<T>(
 
   if (!response.ok) {
     const text = await response.text();
-    throw new Error(text || `Request failed: ${response.status}`);
+    let message = text;
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed && parsed.detail) {
+        message = typeof parsed.detail === "string" ? parsed.detail : JSON.stringify(parsed.detail);
+      } else if (parsed && parsed.message) {
+        message = typeof parsed.message === "string" ? parsed.message : JSON.stringify(parsed.message);
+      }
+    } catch {
+      // Fallback to raw text if not valid JSON
+    }
+    throw new Error(message || `Request failed: ${response.status}`);
   }
 
   return (await response.json()) as T;
