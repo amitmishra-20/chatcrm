@@ -155,6 +155,7 @@ def list_conversations(db: Session = Depends(get_db), user: User = Depends(get_c
                 "peer_email": peer.email if peer else None,
                 "peer_business_name": peer.business_name if peer else None,
                 "peer_profile_photo_url": peer.profile_photo_url if peer else None,
+                "peer_mobile_number": (peer.whatsapp_number or peer.mobile_number) if peer else None,
                 "last_message_time": last_message_time,
                 "last_message_content": last_message_content,
                 "last_message_sender_id": last_message_sender_id,

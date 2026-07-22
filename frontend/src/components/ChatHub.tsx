@@ -34,6 +34,16 @@ import { apiUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { formatToLocaleTimeString } from "@/utils/timezone";
 
+const WhatsAppIcon = ({ className = "h-4 w-4" }: { className?: string }) => (
+  <svg
+    className={className}
+    fill="currentColor"
+    viewBox="0 0 24 24"
+  >
+    <path d="M12.031 0C5.385 0 0 5.385 0 12.031c0 2.124.553 4.197 1.603 6.018L.069 23.931l6.046-1.585a11.97 11.97 0 005.916 1.547h.005c6.645 0 12.03-5.385 12.03-12.03C24.062 5.385 18.676 0 12.031 0zM12.03 21.895a9.92 9.92 0 01-5.06-1.393l-.363-.216-3.76.986.999-3.667-.237-.378A9.9 9.9 0 012.03 12.03c0-5.513 4.487-10 10.001-10 5.514 0 10 4.487 10 10.001 0 5.513-4.486 10-10.001 10zm5.485-7.495c-.301-.15-1.782-.879-2.057-.979-.275-.1-.475-.15-.675.15-.2.301-.776.979-.951 1.18-.175.201-.351.226-.652.076-.301-.15-1.272-.469-2.423-1.496-.895-.798-1.5-1.784-1.675-2.084-.175-.301-.019-.464.131-.613.136-.135.301-.351.451-.526.15-.175.201-.301.301-.501.1-.201.05-.376-.025-.526-.075-.15-.675-1.628-.925-2.229-.244-.585-.494-.506-.675-.515-.175-.009-.376-.009-.576-.009s-.526.075-.802.376c-.275.301-1.052 1.028-1.052 2.508 0 1.48 1.077 2.909 1.227 3.109.15.201 2.119 3.235 5.134 4.538.717.31 1.277.495 1.713.634.72.229 1.376.197 1.895.12.578-.086 1.782-.727 2.033-1.428.251-.701.251-1.302.175-1.428-.075-.125-.275-.225-.576-.375z" />
+  </svg>
+);
+
 type ChatHubProps = {
   token: string;
   currentUser: any;
@@ -637,11 +647,43 @@ export default function ChatHub({
         </div>
 
         <div className="flex items-center gap-1.5">
+          {/* WhatsApp Action Button */}
+          {(() => {
+            const conv = conversations.find((c) => c.conversation_id === selectedConversation);
+            const rawMobile = conv ? (conv.peer_mobile_number || conv.peer_mobile || conv.peer_phone || conv.mobile_number || "") : "";
+            const cleanMobile = rawMobile ? String(rawMobile).replace(/\D/g, "") : "";
+            const hasValidMobile = cleanMobile.length >= 7;
+
+            return (
+              <Button
+                variant="ghost"
+                size="icon"
+                disabled={!hasValidMobile}
+                title={hasValidMobile ? "Continue on WhatsApp" : "WhatsApp number not available."}
+                onClick={() => {
+                  if (hasValidMobile) {
+                    const url = `https://api.whatsapp.com/send?phone=${encodeURIComponent(cleanMobile)}`;
+                    window.open(url, "_blank");
+                  }
+                }}
+                className={cn(
+                  "h-8.5 w-8.5 rounded-xl transition-all cursor-pointer",
+                  hasValidMobile
+                    ? "bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white shadow-xs border border-emerald-200/70"
+                    : "bg-slate-100 text-slate-300 opacity-60 cursor-not-allowed border border-slate-200/50"
+                )}
+              >
+                <WhatsAppIcon className="h-4 w-4" />
+              </Button>
+            );
+          })()}
+
           <Button
             variant="ghost"
             size="icon"
             onClick={() => setSearchOpen(!searchOpen)}
             className={searchOpen ? "bg-slate-200/50" : ""}
+            title="Search Chat History"
           >
             <Search className="h-4 w-4" />
           </Button>
