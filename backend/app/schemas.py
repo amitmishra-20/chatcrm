@@ -77,6 +77,30 @@ class UserRegister(BaseModel):
             raise ValueError("business_name is required for business role")
         return self
 
+
+class RegisterInitiateResponse(BaseModel):
+    status: str = "otp_sent"
+    email: str
+    message: str
+
+
+class VerifyEmailInput(BaseModel):
+    email: EmailStr
+    otp: str = Field(..., min_length=6, max_length=6)
+    user_id: str = Field(..., min_length=3, max_length=64)
+    first_name: str = Field(..., min_length=1, max_length=100)
+    last_name: str = Field(..., min_length=1, max_length=100)
+    mobile_number: str = Field(..., min_length=8, max_length=30)
+    password: str = Field(..., min_length=8, max_length=64)
+    role: str = Field(..., pattern="^(customer|business)$")
+    business_name: str | None = None
+    gst_number: str | None = None
+
+
+class ResendVerificationInput(BaseModel):
+    email: EmailStr
+
+
 class LoginInput(BaseModel):
     username: str = Field(..., max_length=255)
     password: str = Field(..., max_length=128)

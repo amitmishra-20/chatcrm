@@ -11,8 +11,12 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.deps import get_current_user, require_roles
-from app.models import User, UserRole, UserSession, UserOTP
-from app.schemas import UserRegister, ForgotPasswordInput, ResetPasswordInput, Token, UserOut
+from app.models import User, UserRole, UserSession, UserOTP, EmailOTP
+from app.schemas import (
+    UserRegister, ForgotPasswordInput, ResetPasswordInput, Token, UserOut,
+    RegisterInitiateResponse, VerifyEmailInput, ResendVerificationInput
+)
+from app.services import create_and_send_email_otp, verify_email_otp
 from app.security import (
     create_access_token,
     hash_password,
@@ -46,70 +50,145 @@ def me(user: User = Depends(get_current_user)):
     return user
 
 
-@router.post("/register", response_model=Token, dependencies=[Depends(rate_limiter(limit=3, window_seconds=60, key_prefix="register"))])
+@router.post("/register", response_model=RegisterInitiateResponse, dependencies=[Depends(rate_limiter(limit=5, window_seconds=60, key_prefix="register"))])
 def register(
     payload: UserRegister,
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    normalized_user_id = sanitize_input(payload.user_id).strip()
+    normalized_email = sanitize_input(payload.email).strip().lower()
+    normalized_mobile = sanitize_input(payload.mobile_number).strip()
+
+    # 1. Check duplicate User ID
+    if db.query(User).filter(func.lower(User.user_id) == normalized_user_id.lower()).first():
+        logger.warning("Registration failed: User ID '%s' already exists", normalized_user_id)
+        raise HTTPException(status_code=400, detail="User ID already exists")
+
+    # 2. Check duplicate Email
+    if db.query(User).filter(func.lower(User.email) == normalized_email).first():
+        logger.warning("Registration failed: Email '%s' already exists", normalized_email)
+        raise HTTPException(status_code=400, detail="Email already exists")
+
+    # 3. Check duplicate Mobile Number
+    if db.query(User).filter(User.mobile_number == normalized_mobile).first():
+        logger.warning("Registration failed: Mobile number '%s' already exists", normalized_mobile)
+        raise HTTPException(status_code=400, detail="Mobile number already exists")
+
+    # 4. Generate 6-digit OTP, save to DB, and send Hostinger SMTP email
+    recipient_name = f"{payload.first_name} {payload.last_name}"
+    create_and_send_email_otp(db, normalized_email, recipient_name)
+
+    logger.info("Registration initiated for email: %s (OTP sent)", normalized_email)
+
+    return RegisterInitiateResponse(
+        status="otp_sent",
+        email=normalized_email,
+        message="Verification code sent to your email. Please enter the 6-digit OTP to complete registration."
+    )
+
+
+@router.post("/verify-email", response_model=Token, dependencies=[Depends(rate_limiter(limit=10, window_seconds=60, key_prefix="verify_email"))])
+def verify_email(
+    payload: VerifyEmailInput,
     request: Request,
     response: Response,
     db: Session = Depends(get_db)
 ):
-    normalized_user_id = sanitize_input(payload.user_id)
-    normalized_email = sanitize_input(payload.email).lower()
+    normalized_user_id = sanitize_input(payload.user_id).strip()
+    normalized_email = sanitize_input(payload.email).strip().lower()
+    normalized_mobile = sanitize_input(payload.mobile_number).strip()
 
-    existing = (
-        db.query(User)
-        .filter(
-            or_(
-                func.lower(User.user_id) == normalized_user_id.lower(),
-                func.lower(User.email) == normalized_email,
-            )
+    # 1. Final duplicate checks before account creation
+    if db.query(User).filter(func.lower(User.user_id) == normalized_user_id.lower()).first():
+        raise HTTPException(status_code=400, detail="User ID already exists")
+
+    if db.query(User).filter(func.lower(User.email) == normalized_email).first():
+        raise HTTPException(status_code=400, detail="Email already exists")
+
+    if db.query(User).filter(User.mobile_number == normalized_mobile).first():
+        raise HTTPException(status_code=400, detail="Mobile number already exists")
+
+    # 2. Verify OTP code against EmailOTP database record
+    verify_email_otp(db, normalized_email, payload.otp)
+
+    # 3. Create active verified User account
+    try:
+        user = User(
+            user_id=normalized_user_id,
+            first_name=sanitize_input(payload.first_name),
+            last_name=sanitize_input(payload.last_name),
+            mobile_number=normalized_mobile,
+            email=normalized_email,
+            address="",
+            password_hash=hash_password(payload.password),
+            role=payload.role,
+            business_name=sanitize_input(getattr(payload, "business_name", None)) or None,
+            gst_number=sanitize_input(getattr(payload, "gst_number", None)) or None,
+            is_email_verified=True,
+            is_active=True
         )
-        .first()
-    )
-    if existing:
-        raise HTTPException(status_code=400, detail="User ID or email already exists")
+        db.add(user)
+        db.flush()  # obtain user.id
 
-    user = User(
-        user_id=normalized_user_id,
-        first_name=sanitize_input(payload.first_name),
-        last_name=sanitize_input(payload.last_name),
-        mobile_number=sanitize_input(payload.mobile_number),
-        email=normalized_email,
-        address="",
-        password_hash=hash_password(payload.password),
-        role=payload.role,
-        business_name=sanitize_input(getattr(payload, "business_name", None)) or None,
-        gst_number=sanitize_input(getattr(payload, "gst_number", None)) or None,
-        is_email_verified=False  # initially false, verify via OTP
-    )
-    db.add(user)
-    db.flush()  # get user.id
+        # 4. Issue active user session & JWT auth tokens
+        sid = str(uuid.uuid4())
+        ref_token = generate_refresh_token()
+        ref_hash = hash_refresh_token(ref_token)
+        
+        expires_at = datetime.now(UTC) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+        user_agent = request.headers.get("User-Agent", "unknown")[:500]
+        client_ip = request.client.host if request.client else "unknown"
 
-    # Create session
-    sid = str(uuid.uuid4())
-    ref_token = generate_refresh_token()
-    ref_hash = hash_refresh_token(ref_token)
+        session = UserSession(
+            id=sid,
+            user_id=user.id,
+            refresh_token_hash=ref_hash,
+            user_agent=user_agent,
+            ip_address=client_ip,
+            is_active=True,
+            expires_at=expires_at
+        )
+        db.add(session)
+        db.commit()
+
+        token = create_access_token(user.user_id, user.role, sid=sid)
+        _set_refresh_cookie(response, ref_token, remember_me=False)
+
+        logger.info("Registration completed & email verified for user %s (%s)", user.user_id, user.email)
+        return Token(access_token=token, role=user.role, refresh_token=ref_token)
+    except Exception as e:
+        db.rollback()
+        logger.error("Database transaction rollback during user creation for %s: %s", normalized_email, str(e))
+        raise HTTPException(status_code=500, detail="Failed to create user account. Please try again.")
+
+
+@router.post("/resend-verification", dependencies=[Depends(rate_limiter(limit=5, window_seconds=60, key_prefix="resend_verification"))])
+def resend_verification(
+    payload: ResendVerificationInput,
+    db: Session = Depends(get_db)
+):
+    normalized_email = payload.email.strip().lower()
     
-    expires_at = datetime.now(UTC) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
-    user_agent = request.headers.get("User-Agent", "unknown")[:500]
-    client_ip = request.client.host if request.client else "unknown"
+    existing_user = db.query(User).filter(func.lower(User.email) == normalized_email).first()
+    if existing_user:
+        if existing_user.is_email_verified:
+            return {
+                "status": "already_verified",
+                "email": normalized_email,
+                "message": "Your email is already verified. Please sign in."
+            }
+        recipient_name = f"{existing_user.first_name} {existing_user.last_name}"
+    else:
+        recipient_name = "User"
 
-    session = UserSession(
-        id=sid,
-        user_id=user.id,
-        refresh_token_hash=ref_hash,
-        user_agent=user_agent,
-        ip_address=client_ip,
-        is_active=True,
-        expires_at=expires_at
-    )
-    db.add(session)
-    db.commit()
-
-    token = create_access_token(user.user_id, user.role, sid=sid)
-    _set_refresh_cookie(response, ref_token, remember_me=False)
-
-    return Token(access_token=token, role=user.role, refresh_token=ref_token)
+    create_and_send_email_otp(db, normalized_email, recipient_name)
+    
+    return {
+        "status": "otp_sent",
+        "email": normalized_email,
+        "message": "Verification code sent to your email."
+    }
 
 
 @router.post("/login", response_model=Token, dependencies=[Depends(rate_limiter(limit=5, window_seconds=60, key_prefix="login"))])
@@ -165,6 +244,13 @@ def login(
     # Check if active
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Account is deactivated")
+
+    # Check if email is verified
+    if not user.is_email_verified:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please verify your email before signing in."
+        )
 
     # Create new session
     sid = str(uuid.uuid4())

@@ -1,8 +1,18 @@
-from datetime import datetime
+from datetime import datetime, UTC, timedelta
 from pathlib import Path
 import os
 import json
+import smtplib
+import secrets
+import string
+import hashlib
+import logging
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+from email.header import Header
+from email.utils import formataddr
 
+from fastapi import HTTPException, status
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 from reportlab.graphics.shapes import Drawing
@@ -11,8 +21,11 @@ from reportlab.graphics import renderPDF
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models import Invoice, Notification, Order, Quotation, QuotationItem, User, Message
+from app.config import settings
+from app.models import Invoice, Notification, Order, Quotation, QuotationItem, User, Message, EmailOTP
 from app.webpush import send_web_push_payload, flush_offline_push_queue
+
+logger = logging.getLogger("chatcrm.services")
 
 
 def generate_code(prefix: str, entity_id: int) -> str:
@@ -646,3 +659,255 @@ def render_quotation_pdf(
 
     c.save()
     return str(file_path)
+
+
+# ==========================================
+# Hostinger SMTP & Email OTP Verification Services
+# ==========================================
+
+def send_email_via_smtp(to_email: str, subject: str, body_text: str, body_html: str | None = None) -> bool:
+    """
+    Sends an email using Hostinger SMTP settings configured in Settings.
+    Supports SSL (Port 465) and STARTTLS (Port 587).
+    """
+    if not settings.SMTP_USERNAME or not settings.SMTP_PASSWORD:
+        logger.warning("SMTP credentials not configured. Email to %s skipped.", to_email)
+        return False
+
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = Header(subject, "utf-8")
+    msg["From"] = formataddr((str(Header(settings.SMTP_FROM_NAME, "utf-8")), settings.SMTP_FROM_EMAIL))
+    msg["To"] = to_email
+
+    msg.attach(MIMEText(body_text, "plain", "utf-8"))
+    if body_html:
+        msg.attach(MIMEText(body_html, "html", "utf-8"))
+
+    try:
+        if settings.SMTP_PORT == 465:
+            with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
+                server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+                server.sendmail(settings.SMTP_FROM_EMAIL, [to_email], msg.as_string())
+        else:
+            with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
+                server.ehlo()
+                server.starttls()
+                server.ehlo()
+                server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+                server.sendmail(settings.SMTP_FROM_EMAIL, [to_email], msg.as_string())
+
+        logger.info("OTP verification email sent successfully to %s", to_email)
+        return True
+    except Exception as e:
+        logger.error("Failed to send SMTP email to %s: %s", to_email, str(e))
+        return False
+
+
+def send_verification_otp_email(to_email: str, recipient_name: str, otp_code: str) -> bool:
+    """
+    Sends the 6-digit OTP verification email for ChatCRM registration.
+    """
+    subject = "Verify your ChatCRM Account"
+    full_name = recipient_name.strip() if recipient_name else "User"
+
+    body_text = (
+        f"Hello {full_name},\n\n"
+        "Welcome to ChatCRM.\n\n"
+        "Your email verification code is:\n\n"
+        f"{otp_code}\n\n"
+        "This code will expire in 5 minutes.\n\n"
+        "If you did not request this account, simply ignore this email.\n\n"
+        "Thank you,\n\n"
+        "The ChatCRM Team"
+    )
+
+    body_html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <style>
+        body {{ font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7fc; margin: 0; padding: 20px; color: #1e293b; }}
+        .container {{ max-width: 520px; margin: 0 auto; background: #ffffff; border-radius: 16px; padding: 32px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); border: 1px solid #e2e8f0; }}
+        .logo {{ font-size: 24px; font-weight: 800; color: #4f46e5; margin-bottom: 24px; display: inline-block; }}
+        .title {{ font-size: 20px; font-weight: 700; color: #0f172a; margin-bottom: 12px; }}
+        .text {{ font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 20px; }}
+        .otp-box {{ background: #f8fafc; border: 2px dashed #6366f1; border-radius: 12px; padding: 18px; text-align: center; margin: 24px 0; }}
+        .otp-code {{ font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #4f46e5; font-family: monospace; }}
+        .footer {{ font-size: 12px; color: #94a3b8; margin-top: 32px; border-top: 1px solid #f1f5f9; padding-top: 16px; text-align: center; }}
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <div class="logo">ChatCRM</div>
+        <div class="title">Verify your ChatCRM Account</div>
+        <div class="text">Hello <strong>{full_name}</strong>,</div>
+        <div class="text">Welcome to ChatCRM. Your email verification code is:</div>
+        
+        <div class="otp-box">
+          <div class="otp-code">{otp_code}</div>
+        </div>
+
+        <div class="text">This code will expire in <strong>5 minutes</strong>.</div>
+        <div class="text">If you did not request this account, simply ignore this email.</div>
+
+        <div class="text" style="margin-top: 24px;">Thank you,<br><strong>The ChatCRM Team</strong></div>
+
+        <div class="footer">
+          &copy; ChatCRM Operations. Secure Automated System.
+        </div>
+      </div>
+    </body>
+    </html>
+    """
+
+    return send_email_via_smtp(to_email, subject, body_text, body_html)
+
+
+def generate_secure_6digit_otp() -> str:
+    """Generates a cryptographically secure 6-digit OTP string."""
+    digits = string.digits
+    return "".join(secrets.choice(digits) for _ in range(6))
+
+
+def hash_otp(otp: str) -> str:
+    """Hashes a 6-digit OTP string using SHA-256."""
+    return hashlib.sha256(otp.encode("utf-8")).hexdigest()
+
+
+def create_and_send_email_otp(db: Session, email: str, full_name: str) -> str:
+    """
+    Creates a new 6-digit OTP, stores its SHA256 hash in email_otps table,
+    and dispatches the verification email via Hostinger SMTP.
+    Applies rate limits: 30s cooldown between requests, max 5 resends per hour.
+    """
+    normalized_email = email.strip().lower()
+    now = datetime.now(UTC)
+
+    # 1. Rate Limit Check: 30 seconds cooldown
+    last_otp = (
+        db.query(EmailOTP)
+        .filter(func.lower(EmailOTP.email) == normalized_email)
+        .order_by(EmailOTP.created_at.desc())
+        .first()
+    )
+
+    if last_otp and last_otp.created_at:
+        created_at_utc = last_otp.created_at if last_otp.created_at.tzinfo else last_otp.created_at.replace(tzinfo=UTC)
+        time_since_last = (now - created_at_utc).total_seconds()
+        if time_since_last < settings.OTP_RESEND_COOLDOWN_SECONDS:
+            cooldown_left = int(settings.OTP_RESEND_COOLDOWN_SECONDS - time_since_last)
+            logger.warning("OTP resend rate limit hit for %s (cooldown left: %ds)", normalized_email, cooldown_left)
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Please wait {cooldown_left} seconds before requesting a new verification code."
+            )
+
+    # 2. Rate Limit Check: Max 5 per hour
+    one_hour_ago = now - timedelta(hours=1)
+    resends_last_hour = (
+        db.query(EmailOTP)
+        .filter(
+            func.lower(EmailOTP.email) == normalized_email,
+            EmailOTP.created_at >= one_hour_ago
+        )
+        .count()
+    )
+    if resends_last_hour >= settings.OTP_MAX_RESENDS_PER_HOUR:
+        logger.warning("Hourly OTP limit exceeded for %s", normalized_email)
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many verification attempts. Please try again in an hour."
+        )
+
+    # 3. Generate new 6-digit OTP
+    otp_code = generate_secure_6digit_otp()
+    hashed = hash_otp(otp_code)
+    expires_at = now + timedelta(minutes=settings.OTP_EXPIRE_MINUTES)
+
+    # Invalidate old unverified OTP records for this email
+    db.query(EmailOTP).filter(
+        func.lower(EmailOTP.email) == normalized_email,
+        EmailOTP.verified == False
+    ).delete(synchronize_session=False)
+
+    otp_record = EmailOTP(
+        email=normalized_email,
+        otp_hash=hashed,
+        created_at=now.replace(tzinfo=None),
+        expires_at=expires_at.replace(tzinfo=None),
+        attempts=0,
+        verified=False
+    )
+    db.add(otp_record)
+    db.commit()
+
+    logger.info("OTP generated for %s (Expires in %d mins)", normalized_email, settings.OTP_EXPIRE_MINUTES)
+
+    # 4. Send email via Hostinger SMTP
+    send_verification_otp_email(normalized_email, full_name, otp_code)
+    
+    return otp_code
+
+
+def verify_email_otp(db: Session, email: str, user_otp: str) -> bool:
+    """
+    Verifies the user-submitted 6-digit OTP.
+    Enforces expiration (5 mins), attempt limit (max 5), and hash match.
+    """
+    normalized_email = email.strip().lower()
+    cleaned_otp = user_otp.strip()
+
+    otp_record = (
+        db.query(EmailOTP)
+        .filter(
+            func.lower(EmailOTP.email) == normalized_email,
+            EmailOTP.verified == False
+        )
+        .order_by(EmailOTP.created_at.desc())
+        .first()
+    )
+
+    if not otp_record:
+        logger.warning("OTP verification failed: No pending OTP found for %s", normalized_email)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No verification code found. Please request a new code."
+        )
+
+    now = datetime.now(UTC)
+    expires_at_utc = otp_record.expires_at if otp_record.expires_at.tzinfo else otp_record.expires_at.replace(tzinfo=UTC)
+
+    # 1. Expiration check
+    if now > expires_at_utc:
+        logger.warning("OTP expired for %s", normalized_email)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Verification code has expired. Please request a new code."
+        )
+
+    # 2. Maximum attempts check
+    if otp_record.attempts >= settings.OTP_MAX_ATTEMPTS:
+        logger.warning("OTP max attempts reached for %s", normalized_email)
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed attempts. Please request a new verification code."
+        )
+
+    # 3. Hash matching check
+    input_hash = hash_otp(cleaned_otp)
+    if input_hash != otp_record.otp_hash:
+        otp_record.attempts += 1
+        db.commit()
+        remaining = settings.OTP_MAX_ATTEMPTS - otp_record.attempts
+        logger.warning("Invalid OTP entered for %s (%d attempts left)", normalized_email, remaining)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid verification code. {remaining} attempt(s) remaining."
+        )
+
+    # Mark as verified
+    otp_record.verified = True
+    db.commit()
+    logger.info("Email OTP successfully verified for %s", normalized_email)
+    return True
