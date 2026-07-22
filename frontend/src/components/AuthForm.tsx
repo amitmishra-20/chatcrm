@@ -1,11 +1,30 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { ArrowLeft, CheckCircle2, CircleAlert, Eye, EyeOff, Loader2, Mail, RefreshCw } from "lucide-react";
+import {
+  ArrowLeft,
+  Building2,
+  CheckCircle2,
+  CircleAlert,
+  Eye,
+  EyeOff,
+  FileText,
+  Lock,
+  Loader2,
+  Mail,
+  Phone,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  User,
+  Zap,
+  MessageSquare,
+  FileSpreadsheet
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 type Role = "customer" | "business" | "admin";
@@ -139,7 +158,7 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
         payload.gst_number = registerData.gst_number.trim() || null;
       }
 
-      const res = await apiRequest<{ status: string; email: string; message: string }>(
+      await apiRequest<{ status: string; email: string; message: string }>(
         "/auth/register",
         "POST",
         payload
@@ -324,21 +343,124 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4 py-12 bg-[#F8F9FD] font-sans">
-      <Card className="w-full max-w-md border border-slate-200/80 bg-white shadow-[0_20px_48px_rgba(15,23,42,0.08)] rise-in rounded-3xl overflow-hidden">
-        <CardHeader className="text-center pb-4 pt-8">
-          <CardTitle className="text-3xl font-extrabold tracking-tight text-[#5A52F4]">ChatCRM</CardTitle>
-          <CardDescription className="text-sm text-slate-500 mt-1">
-            {mode === "login" && "Welcome back! Access your CRM control center."}
-            {mode === "register" && "Get started. Open your premium workspace today."}
-            {mode === "verify_email" && "Verify your email address to complete setup."}
-            {mode === "forgot" && "Reset your portal access key via email."}
-            {mode === "reset" && "Verify OTP and configure your new secure key."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4 px-6 pb-8">
+    <div className="min-h-screen bg-[#F8F9FD] flex items-center justify-center p-3 sm:p-6 lg:p-10 font-sans relative overflow-hidden">
+      {/* Background Ambient Glow Accents */}
+      <div className="absolute -top-24 -right-24 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
+
+      {/* Main Container Card */}
+      <Card className="max-w-5xl w-full bg-white rounded-3xl border border-slate-200/80 shadow-[0_24px_70px_rgba(15,23,42,0.09)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 rise-in z-10">
+        
+        {/* Left Panel: High-Impact Brand Showcase (Desktop only) */}
+        <div className="lg:col-span-5 bg-gradient-to-br from-[#4F46E5] via-[#5A52F4] to-[#3B82F6] p-8 lg:p-10 text-white flex-col justify-between relative overflow-hidden hidden lg:flex select-none">
+          {/* Subtle background overlay shapes */}
+          <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full blur-2xl pointer-events-none" />
+          <div className="absolute bottom-0 left-0 w-64 h-64 bg-black/10 rounded-full blur-2xl pointer-events-none" />
+
+          {/* Top Logo & Tag */}
+          <div className="relative z-10">
+            <div className="flex items-center gap-3">
+              <div className="h-11 w-11 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center p-2 shadow-inner">
+                <img src="/icon.png" alt="ChatCRM Logo" className="h-full w-full object-contain" />
+              </div>
+              <div>
+                <span className="font-extrabold text-xl tracking-tight text-white block">ChatCRM</span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-indigo-200">Operations Suite</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Center Feature Highlights */}
+          <div className="relative z-10 space-y-6 my-8">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 backdrop-blur-md text-xs font-bold tracking-wide text-indigo-100 border border-white/20 shadow-xs">
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Enterprise-Grade Platform
+            </div>
+
+            <h2 className="text-3xl font-extrabold tracking-tight leading-snug">
+              Empower Your Sales & Customer Operations
+            </h2>
+
+            <p className="text-xs text-indigo-100/90 leading-relaxed font-medium">
+              Experience seamless real-time chat, automated quotation negotiation, verified email security, and multi-tenant CRM workflows.
+            </p>
+
+            <div className="space-y-3 pt-2">
+              <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm p-3 rounded-2xl border border-white/15">
+                <div className="h-8 w-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                  <MessageSquare className="h-4 w-4 text-white" />
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-white">Live Customer Chat Hub</p>
+                  <p className="text-[10px] text-indigo-100/80">Real-time sync & attachment vault</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm p-3 rounded-2xl border border-white/15">
+                <div className="h-8 w-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                  <FileSpreadsheet className="h-4 w-4 text-white" />
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-white">Instant Quotation Engine</p>
+                  <p className="text-[10px] text-indigo-100/80">PDF generator & negotiation workflows</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm p-3 rounded-2xl border border-white/15">
+                <div className="h-8 w-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="h-4 w-4 text-emerald-300" />
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-white">Hostinger Verified Security</p>
+                  <p className="text-[10px] text-indigo-100/80">Encrypted OTP authentication</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Footer Badge */}
+          <div className="relative z-10 pt-4 border-t border-white/15 flex items-center justify-between text-[11px] text-indigo-200">
+            <span className="flex items-center gap-1.5 font-semibold">
+              <Zap className="h-3.5 w-3.5 text-amber-300" /> 99.9% Operational Uptime
+            </span>
+            <span>v2.4 Secured</span>
+          </div>
+        </div>
+
+        {/* Right Panel: Interactive Form Shell */}
+        <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-center bg-white">
+          
+          {/* Mobile Top Brand Header */}
+          <div className="lg:hidden flex items-center justify-between pb-6 mb-6 border-b border-slate-100">
+            <div className="flex items-center gap-2.5">
+              <img src="/icon.png" alt="ChatCRM Logo" className="h-8 w-8 object-contain rounded-xl" />
+              <span className="font-extrabold text-lg text-slate-800 tracking-tight">ChatCRM</span>
+            </div>
+            <div className="inline-flex items-center gap-1 text-[11px] font-bold text-[#5A52F4] bg-indigo-50 px-2.5 py-1 rounded-full border border-indigo-100">
+              <Sparkles className="h-3 w-3 text-amber-500" /> Operational Suite
+            </div>
+          </div>
+
+          {/* Header Title & Subtitle */}
+          <div className="mb-6">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+              {mode === "login" && "Welcome back!"}
+              {mode === "register" && "Create your workspace"}
+              {mode === "verify_email" && "Email Verification"}
+              {mode === "forgot" && "Reset Password"}
+              {mode === "reset" && "Configure New Password"}
+            </h1>
+            <p className="text-xs text-slate-500 mt-1 font-medium">
+              {mode === "login" && "Sign in to access your CRM command center."}
+              {mode === "register" && "Set up your customer & business operations portal."}
+              {mode === "verify_email" && "Enter the 6-digit code sent to your email."}
+              {mode === "forgot" && "Enter your email or User ID to receive an OTP."}
+              {mode === "reset" && "Verify OTP and set a new password."}
+            </p>
+          </div>
+
+          {/* Error & Info Alerts */}
           {error && (
-            <div className="flex flex-col gap-2 rounded-2xl border border-rose-200 bg-rose-50/80 p-3.5 text-xs text-rose-700">
+            <div className="mb-5 flex flex-col gap-2 rounded-2xl border border-rose-200 bg-rose-50/90 p-3.5 text-xs text-rose-700 animate-in fade-in duration-200">
               <div className="flex items-center gap-2">
                 <CircleAlert className="h-4 w-4 shrink-0 text-rose-600" />
                 <span className="font-semibold">{error}</span>
@@ -352,7 +474,7 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
                       setError("");
                       setMode("register");
                     }}
-                    className="font-semibold text-[#5A52F4] underline hover:text-indigo-700 transition-colors cursor-pointer"
+                    className="font-bold text-[#5A52F4] underline hover:text-indigo-800 transition-colors cursor-pointer"
                   >
                     Create Account
                   </button>
@@ -369,214 +491,266 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
                       setMode("verify_email");
                       handleResendVerification();
                     }}
-                    className="font-semibold text-[#5A52F4] underline hover:text-indigo-700 transition-colors cursor-pointer"
+                    className="font-bold text-[#5A52F4] underline hover:text-indigo-800 transition-colors cursor-pointer"
                   >
-                    Resend Verification Code
+                    Resend Code
                   </button>
                 </div>
               )}
             </div>
           )}
+
           {info && (
-            <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-3.5 text-xs text-emerald-700">
+            <div className="mb-5 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/90 p-3.5 text-xs text-emerald-700 animate-in fade-in duration-200">
               <CircleAlert className="h-4 w-4 shrink-0 text-emerald-600" />
               <span className="font-medium">{info}</span>
             </div>
           )}
 
+          {/* MODE: LOGIN */}
           {mode === "login" && (
             <form onSubmit={handleLoginSubmit} className="space-y-4">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-500">User ID or Email</label>
-                <Input
-                  required
-                  type="text"
-                  placeholder="admin"
-                  value={loginUsername}
-                  onChange={(e) => setLoginUsername(e.target.value)}
-                  className="bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30"
-                />
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600">User ID or Email</label>
+                <div className="relative">
+                  <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                  <Input
+                    required
+                    type="text"
+                    placeholder="admin@example.com or username"
+                    value={loginUsername}
+                    onChange={(e) => setLoginUsername(e.target.value)}
+                    className="pl-10 h-11 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
+                  />
+                </div>
               </div>
-              <div className="space-y-1">
+
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-semibold text-muted-foreground">Password</label>
+                  <label className="text-xs font-semibold text-slate-600">Password</label>
                   <button
                     type="button"
                     onClick={() => setMode("forgot")}
-                    className="text-xs font-medium text-primary hover:underline cursor-pointer"
+                    className="text-xs font-semibold text-[#5A52F4] hover:underline cursor-pointer"
                   >
                     Forgot Password?
                   </button>
                 </div>
                 <div className="relative">
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
                   <Input
                     required
                     type={showPassword ? "text" : "password"}
                     placeholder="••••••••"
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
-                    className="pr-10 bg-slate-50/50 dark:bg-slate-800/50 rounded-xl"
+                    className="pl-10 pr-10 h-11 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
               </div>
+
               <div className="flex items-center justify-between py-1">
-                <label className="flex items-center gap-2 text-xs font-medium text-muted-foreground cursor-pointer select-none">
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="rounded border-border text-primary focus:ring-primary h-4 w-4 cursor-pointer"
+                    className="rounded border-slate-300 text-[#5A52F4] focus:ring-[#5A52F4] h-4 w-4 cursor-pointer"
                   />
-                  Remember Me
+                  Remember Me for 30 Days
                 </label>
               </div>
 
-              <Button type="submit" className="w-full font-bold py-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer shadow-md transition-all" disabled={loading}>
+              <Button
+                type="submit"
+                className="w-full font-bold h-12 rounded-xl bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white cursor-pointer shadow-md hover:shadow-lg transition-all duration-200 border-none shrink-0"
+                disabled={loading}
+              >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                Login to CRM
+                Login to Workspace
               </Button>
               
-              <div className="text-center text-xs text-muted-foreground mt-4">
+              <div className="text-center text-xs text-slate-500 pt-3">
                 Don't have an account?{" "}
                 <button
                   type="button"
                   onClick={() => setMode("register")}
-                  className="font-semibold text-primary hover:underline cursor-pointer"
+                  className="font-bold text-[#5A52F4] hover:underline cursor-pointer"
                 >
-                  Create Workspace
+                  Create Account
                 </button>
               </div>
             </form>
           )}
 
+          {/* MODE: REGISTER */}
           {mode === "register" && (
             <form onSubmit={handleRegisterSubmit} className="space-y-4">
-              <div className="flex justify-center mb-2">
-                <div className="segmented">
+              {/* Account Role Selector */}
+              <div className="flex justify-center mb-1">
+                <div className="bg-slate-100 p-1 rounded-2xl flex border border-slate-200/60 w-full max-w-xs shadow-inner">
                   <button
                     type="button"
-                    className={accountType === "customer" ? "seg-active cursor-pointer" : "seg cursor-pointer"}
+                    className={cn(
+                      "flex-1 py-1.5 text-xs font-bold rounded-xl transition-all cursor-pointer text-center",
+                      accountType === "customer"
+                        ? "bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white shadow-sm"
+                        : "text-slate-600 hover:text-slate-900"
+                    )}
                     onClick={() => setAccountType("customer")}
                   >
-                    Customer
+                    Customer Account
                   </button>
                   <button
                     type="button"
-                    className={accountType === "business" ? "seg-active cursor-pointer" : "seg cursor-pointer"}
+                    className={cn(
+                      "flex-1 py-1.5 text-xs font-bold rounded-xl transition-all cursor-pointer text-center",
+                      accountType === "business"
+                        ? "bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white shadow-sm"
+                        : "text-slate-600 hover:text-slate-900"
+                    )}
                     onClick={() => setAccountType("business")}
                   >
-                    Business
+                    Business Account
                   </button>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="space-y-1 col-span-2">
-                  <label className="text-xs font-semibold text-muted-foreground">User ID (URL slug friendly)</label>
-                  <Input
-                    required
-                    placeholder="mybrand"
-                    value={registerData.user_id}
-                    onChange={(e) => setRegisterData({ ...registerData, user_id: e.target.value })}
-                    className="rounded-xl"
-                  />
+                  <label className="text-xs font-semibold text-slate-600">User ID (URL slug friendly)</label>
+                  <div className="relative">
+                    <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                    <Input
+                      required
+                      placeholder="mybrand"
+                      value={registerData.user_id}
+                      onChange={(e) => setRegisterData({ ...registerData, user_id: e.target.value })}
+                      className="pl-10 h-10.5 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
+                    />
+                  </div>
                 </div>
+
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-muted-foreground">First Name</label>
+                  <label className="text-xs font-semibold text-slate-600">First Name</label>
                   <Input
                     required
                     placeholder="John"
                     value={registerData.first_name}
                     onChange={(e) => setRegisterData({ ...registerData, first_name: e.target.value })}
-                    className="rounded-xl"
+                    className="h-10.5 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
                   />
                 </div>
+
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-muted-foreground">Last Name</label>
+                  <label className="text-xs font-semibold text-slate-600">Last Name</label>
                   <Input
                     required
                     placeholder="Doe"
                     value={registerData.last_name}
                     onChange={(e) => setRegisterData({ ...registerData, last_name: e.target.value })}
-                    className="rounded-xl"
+                    className="h-10.5 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
                   />
                 </div>
+
                 <div className="space-y-1 col-span-2">
-                  <label className="text-xs font-semibold text-muted-foreground">Mobile Number</label>
-                  <Input
-                    required
-                    placeholder="9999988888"
-                    value={registerData.mobile_number}
-                    onChange={(e) => setRegisterData({ ...registerData, mobile_number: e.target.value })}
-                    className="rounded-xl"
-                  />
+                  <label className="text-xs font-semibold text-slate-600">Mobile Number</label>
+                  <div className="relative">
+                    <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                    <Input
+                      required
+                      placeholder="9999988888"
+                      value={registerData.mobile_number}
+                      onChange={(e) => setRegisterData({ ...registerData, mobile_number: e.target.value })}
+                      className="pl-10 h-10.5 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
+                    />
+                  </div>
                 </div>
+
                 <div className="space-y-1 col-span-2">
-                  <label className="text-xs font-semibold text-muted-foreground">Email Address</label>
-                  <Input
-                    required
-                    type="email"
-                    placeholder="john@example.com"
-                    value={registerData.email}
-                    onChange={(e) => setRegisterData({ ...registerData, email: e.target.value })}
-                    className="rounded-xl"
-                  />
+                  <label className="text-xs font-semibold text-slate-600">Email Address</label>
+                  <div className="relative">
+                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                    <Input
+                      required
+                      type="email"
+                      placeholder="john@example.com"
+                      value={registerData.email}
+                      onChange={(e) => setRegisterData({ ...registerData, email: e.target.value })}
+                      className="pl-10 h-10.5 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
+                    />
+                  </div>
                 </div>
+
                 <div className="space-y-1 col-span-2">
-                  <label className="text-xs font-semibold text-muted-foreground">Password</label>
-                  <Input
-                    required
-                    type="password"
-                    placeholder="••••••••"
-                    value={registerData.password}
-                    onChange={(e) => setRegisterData({ ...registerData, password: e.target.value })}
-                    className="rounded-xl"
-                  />
+                  <label className="text-xs font-semibold text-slate-600">Password</label>
+                  <div className="relative">
+                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                    <Input
+                      required
+                      type="password"
+                      placeholder="••••••••"
+                      value={registerData.password}
+                      onChange={(e) => setRegisterData({ ...registerData, password: e.target.value })}
+                      className="pl-10 h-10.5 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
+                    />
+                  </div>
                 </div>
 
                 {accountType === "business" && (
                   <>
                     <div className="space-y-1 col-span-2">
-                      <label className="text-xs font-semibold text-muted-foreground">Business Name</label>
-                      <Input
-                        required={accountType === "business"}
-                        placeholder="My Corp"
-                        value={registerData.business_name}
-                        onChange={(e) => setRegisterData({ ...registerData, business_name: e.target.value })}
-                        className="rounded-xl"
-                      />
+                      <label className="text-xs font-semibold text-slate-600">Business Name</label>
+                      <div className="relative">
+                        <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                        <Input
+                          required={accountType === "business"}
+                          placeholder="My Corp Pvt Ltd"
+                          value={registerData.business_name}
+                          onChange={(e) => setRegisterData({ ...registerData, business_name: e.target.value })}
+                          className="pl-10 h-10.5 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
+                        />
+                      </div>
                     </div>
+
                     <div className="space-y-1 col-span-2">
-                      <label className="text-xs font-semibold text-muted-foreground">GSTIN (Optional)</label>
-                      <Input
-                        placeholder="22AAAAA1111A1Z1"
-                        value={registerData.gst_number}
-                        onChange={(e) => setRegisterData({ ...registerData, gst_number: e.target.value })}
-                        className="rounded-xl"
-                      />
+                      <label className="text-xs font-semibold text-slate-600">GSTIN (Optional)</label>
+                      <div className="relative">
+                        <FileText className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                        <Input
+                          placeholder="22AAAAA1111A1Z1"
+                          value={registerData.gst_number}
+                          onChange={(e) => setRegisterData({ ...registerData, gst_number: e.target.value })}
+                          className="pl-10 h-10.5 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
+                        />
+                      </div>
                     </div>
                   </>
                 )}
               </div>
 
-              <Button type="submit" className="w-full font-bold py-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer shadow-md transition-all mt-2" disabled={loading}>
+              <Button
+                type="submit"
+                className="w-full font-bold h-12 rounded-xl bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white cursor-pointer shadow-md hover:shadow-lg transition-all duration-200 border-none shrink-0 mt-2"
+                disabled={loading}
+              >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                Create Account
+                Create Account & Send Verification Code
               </Button>
               
-              <div className="text-center text-xs text-muted-foreground mt-4">
+              <div className="text-center text-xs text-slate-500 pt-2">
                 Already have an account?{" "}
                 <button
                   type="button"
                   onClick={() => setMode("login")}
-                  className="font-semibold text-primary hover:underline cursor-pointer"
+                  className="font-bold text-[#5A52F4] hover:underline cursor-pointer"
                 >
                   Sign In
                 </button>
@@ -584,25 +758,26 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
             </form>
           )}
 
+          {/* MODE: VERIFY EMAIL OTP */}
           {mode === "verify_email" && (
             <form onSubmit={handleVerifyEmailSubmit} className="space-y-5 animate-in fade-in zoom-in-95 duration-200">
-              <div className="bg-white border border-slate-200/80 rounded-2xl p-4 text-center shadow-xs">
-                <div className="h-12 w-12 rounded-full bg-indigo-50 text-[#5A52F4] flex items-center justify-center mx-auto mb-2 border border-indigo-100">
+              <div className="bg-gradient-to-br from-indigo-50/80 to-blue-50/50 border border-indigo-100 rounded-2xl p-4 text-center shadow-xs">
+                <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white flex items-center justify-center mx-auto mb-2 shadow-md">
                   <Mail className="h-6 w-6" />
                 </div>
                 <h3 className="text-base font-bold text-slate-800">Verify Your Email</h3>
                 <p className="text-xs text-slate-500 mt-1">
                   We have sent a 6-digit verification code to
                 </p>
-                <p className="text-xs font-bold text-[#5A52F4] mt-0.5 truncate px-2">
+                <p className="text-xs font-extrabold text-[#5A52F4] mt-0.5 truncate px-2">
                   {unverifiedEmail || registerData.email}
                 </p>
               </div>
 
               {/* 6 OTP Input Boxes */}
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block text-center">
-                  Enter 6-Digit Code
+                  Enter 6-Digit Verification Code
                 </label>
                 <div className="flex justify-between items-center gap-1.5 py-2">
                   {otpDigits.map((digit, idx) => (
@@ -621,7 +796,7 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
                       className={cn(
                         "w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-bold rounded-xl border bg-white transition-all outline-none shadow-xs",
                         digit
-                          ? "border-indigo-600 bg-indigo-50/30 text-[#5A52F4] font-extrabold ring-2 ring-indigo-500/20"
+                          ? "border-indigo-600 bg-indigo-50/40 text-[#5A52F4] font-extrabold ring-2 ring-indigo-500/20"
                           : "border-slate-200 text-slate-800 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/20"
                       )}
                     />
@@ -641,7 +816,7 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
                   type="button"
                   onClick={handleResendVerification}
                   disabled={resendCooldown > 0 || loading}
-                  className="font-semibold text-[#5A52F4] hover:text-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors flex items-center gap-1"
+                  className="font-bold text-[#5A52F4] hover:text-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors flex items-center gap-1"
                 >
                   <RefreshCw className={cn("h-3 w-3", loading ? "animate-spin" : "")} />
                   {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend Code"}
@@ -652,7 +827,7 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
               <div className="space-y-2 pt-1">
                 <Button
                   type="submit"
-                  className="w-full font-bold py-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer shadow-md transition-all"
+                  className="w-full font-bold h-12 rounded-xl bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white cursor-pointer shadow-md hover:shadow-lg transition-all border-none"
                   disabled={loading || verifyingSuccess}
                 >
                   {loading ? (
@@ -660,7 +835,7 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
                   ) : verifyingSuccess ? (
                     <CheckCircle2 className="h-5 w-5 text-emerald-300 mr-2 animate-bounce" />
                   ) : null}
-                  {verifyingSuccess ? "Verified! Signing in..." : "Verify & Create Account"}
+                  {verifyingSuccess ? "Verified! Signing in..." : "Verify Code & Access CRM"}
                 </Button>
 
                 <button
@@ -678,27 +853,35 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
             </form>
           )}
 
+          {/* MODE: FORGOT PASSWORD */}
           {mode === "forgot" && (
             <form onSubmit={handleForgotSubmit} className="space-y-4">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-muted-foreground">User ID or Email</label>
-                <Input
-                  required
-                  placeholder="admin"
-                  value={forgotInput}
-                  onChange={(e) => setForgotInput(e.target.value)}
-                  className="rounded-xl"
-                />
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600">User ID or Email</label>
+                <div className="relative">
+                  <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                  <Input
+                    required
+                    placeholder="admin@example.com or username"
+                    value={forgotInput}
+                    onChange={(e) => setForgotInput(e.target.value)}
+                    className="pl-10 h-11 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
+                  />
+                </div>
               </div>
-              <Button type="submit" className="w-full font-bold py-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer shadow-md transition-all" disabled={loading}>
+              <Button
+                type="submit"
+                className="w-full font-bold h-12 rounded-xl bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white cursor-pointer shadow-md hover:shadow-lg transition-all border-none shrink-0"
+                disabled={loading}
+              >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                Generate Password Reset OTP
+                Generate Reset Code
               </Button>
-              <div className="text-center text-xs">
+              <div className="text-center text-xs pt-2">
                 <button
                   type="button"
                   onClick={() => setMode("login")}
-                  className="font-semibold text-primary hover:underline cursor-pointer"
+                  className="font-bold text-[#5A52F4] hover:underline cursor-pointer"
                 >
                   Back to Sign In
                 </button>
@@ -706,45 +889,57 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
             </form>
           )}
 
+          {/* MODE: RESET PASSWORD */}
           {mode === "reset" && (
             <form onSubmit={handleResetSubmit} className="space-y-4">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-muted-foreground">User ID or Email</label>
-                <Input
-                  required
-                  value={resetData.user_id_or_email}
-                  onChange={(e) => setResetData({ ...resetData, user_id_or_email: e.target.value })}
-                  className="rounded-xl"
-                />
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600">User ID or Email</label>
+                <div className="relative">
+                  <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                  <Input
+                    required
+                    value={resetData.user_id_or_email}
+                    onChange={(e) => setResetData({ ...resetData, user_id_or_email: e.target.value })}
+                    className="pl-10 h-11 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
+                  />
+                </div>
               </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-muted-foreground">OTP</label>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600">OTP Verification Code</label>
                 <Input
                   required
                   placeholder="123456"
                   value={resetData.otp}
                   onChange={(e) => setResetData({ ...resetData, otp: e.target.value })}
-                  className="rounded-xl"
+                  className="h-11 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
                 />
               </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-muted-foreground">New Password</label>
-                <Input
-                  required
-                  type="password"
-                  placeholder="••••••••"
-                  value={resetData.new_password}
-                  onChange={(e) => setResetData({ ...resetData, new_password: e.target.value })}
-                  className="rounded-xl"
-                />
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-600">New Password</label>
+                <div className="relative">
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                  <Input
+                    required
+                    type="password"
+                    placeholder="••••••••"
+                    value={resetData.new_password}
+                    onChange={(e) => setResetData({ ...resetData, new_password: e.target.value })}
+                    className="pl-10 h-11 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
+                  />
+                </div>
               </div>
-              <Button type="submit" className="w-full font-bold py-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer shadow-md transition-all" disabled={loading}>
+              <Button
+                type="submit"
+                className="w-full font-bold h-12 rounded-xl bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white cursor-pointer shadow-md hover:shadow-lg transition-all border-none shrink-0"
+                disabled={loading}
+              >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                 Verify & Reset Password
               </Button>
             </form>
           )}
-        </CardContent>
+
+        </div>
       </Card>
     </div>
   );
