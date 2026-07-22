@@ -279,7 +279,8 @@ h4 {
   border: 1px solid hsl(var(--input));
   background: hsl(var(--background));
   border-radius: 12px;
-  padding: 0.6rem 0.8rem;
+  padding-block: 0.6rem;
+  padding-inline: 0.8rem;
   color: hsl(var(--foreground));
 }
 

@@ -57,16 +57,16 @@ export default function CustomerDashboard({
       {/* 1. Global Search */}
       <form onSubmit={handleSearchSubmit} className="flex gap-2">
         <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-muted-foreground" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-slate-400 z-10 pointer-events-none" />
           <input
             type="text"
             placeholder="Search items, invoices, order numbers..."
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
-            className="soft-input pl-10"
+            className="soft-input !pl-11"
           />
         </div>
-        <button type="submit" className="soft-button px-6">
+        <button type="submit" className="soft-button px-5 sm:px-6 shrink-0 cursor-pointer">
           Search
         </button>
       </form>
