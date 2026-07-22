@@ -525,6 +525,15 @@ export default function ChatHub({
     setShowAddrBox((prev) => ({ ...prev, [qId]: false }));
   };
 
+  if (!currentUser) {
+    return (
+      <div className="flex flex-col flex-1 min-h-0 bg-white items-center justify-center p-8 text-slate-400">
+        <Loader2 className="h-8 w-8 animate-spin text-indigo-500 mb-2" />
+        <p className="text-xs font-semibold">Loading chat...</p>
+      </div>
+    );
+  }
+
   return (
     <div
       onDragEnter={handleDrag}
