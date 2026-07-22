@@ -169,14 +169,14 @@ export default function DuePaymentRemindersMatrix({
   return (
     <Card className="border-border/50 bg-white/90 backdrop-blur-md shadow-sm rounded-2xl overflow-hidden">
       <CardHeader className="pb-4 border-b border-slate-100/80">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 font-bold">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 font-bold shrink-0">
                 <Wallet className="h-5 w-5" />
               </div>
               <div>
-                <CardTitle className="text-xl font-bold text-slate-800">
+                <CardTitle className="text-lg md:text-xl font-bold text-slate-800">
                   Due Payment Reminders
                 </CardTitle>
                 <CardDescription className="text-xs text-muted-foreground">
@@ -187,7 +187,7 @@ export default function DuePaymentRemindersMatrix({
           </div>
 
           {/* Aggregate Badges */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <Badge variant="outline" className="bg-slate-50 text-slate-700 border-slate-200 px-3 py-1.5 text-xs font-semibold flex items-center gap-1.5 rounded-xl">
               <Users className="h-3.5 w-3.5 text-slate-500" />
               Pending Dues: <span className="font-bold text-slate-900">{totalCustomersCount} Customers</span>
@@ -200,9 +200,9 @@ export default function DuePaymentRemindersMatrix({
         </div>
 
         {/* Controls Bar: Search & Sort */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 pt-2">
+        <div className="mt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
           {/* Search Box */}
-          <div className="relative flex-1 min-w-[240px] max-w-md">
+          <div className="relative flex-1 min-w-[200px]">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <Input
               placeholder="Search by customer name or mobile..."
@@ -211,7 +211,7 @@ export default function DuePaymentRemindersMatrix({
                 setSearchQuery(e.target.value);
                 setCurrentPage(1);
               }}
-              className="pl-9 h-9 text-xs bg-slate-50/70 border-slate-200 rounded-xl focus:bg-white transition-all"
+              className="pl-9 h-9 text-xs bg-slate-50/70 border-slate-200 rounded-xl focus:bg-white transition-all w-full"
             />
             {searchQuery && (
               <button
@@ -224,8 +224,8 @@ export default function DuePaymentRemindersMatrix({
           </div>
 
           {/* Sort Dropdown */}
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-slate-500 flex items-center gap-1">
+          <div className="flex items-center gap-2 self-end sm:self-auto">
+            <span className="text-xs font-medium text-slate-500 flex items-center gap-1 shrink-0">
               <ArrowUpDown className="h-3.5 w-3.5" /> Sort:
             </span>
             <select
@@ -234,7 +234,7 @@ export default function DuePaymentRemindersMatrix({
                 setSortBy(e.target.value as any);
                 setCurrentPage(1);
               }}
-              className="h-9 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-700 focus:bg-white focus:outline-none focus:ring-1 focus:ring-primary"
+              className="h-9 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-700 focus:bg-white focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
             >
               <option value="due_high">Highest Due Amount</option>
               <option value="due_old">Oldest Due Date</option>
@@ -258,91 +258,156 @@ export default function DuePaymentRemindersMatrix({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50/80 border-b border-slate-100 text-slate-500 uppercase tracking-wider font-semibold">
-                <tr>
-                  <th className="py-3 px-4">Customer Name</th>
-                  <th className="py-3 px-4">Mobile Number</th>
-                  <th className="py-3 px-4">Due Amount</th>
-                  <th className="py-3 px-4">Total Amount</th>
-                  <th className="py-3 px-4 text-right">Reminder Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {paginatedItems.map((item) => {
-                  const risk = getRiskIndicator(item.due_amount);
+          <>
+            {/* 1. Mobile Card List View (Visible on small screens) */}
+            <div className="block md:hidden divide-y divide-slate-100">
+              {paginatedItems.map((item) => {
+                const risk = getRiskIndicator(item.due_amount);
 
-                  return (
-                    <tr key={item.customer_id} className="hover:bg-slate-50/60 transition-colors group">
-                      {/* Customer Name + Risk Badge */}
-                      <td className="py-3.5 px-4 font-semibold text-slate-800">
-                        <div className="flex items-center gap-2">
-                          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-50 text-indigo-700 font-bold text-xs uppercase shrink-0">
-                            {item.customer_name.charAt(0)}
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-bold text-slate-900 group-hover:text-primary transition-colors">
-                                {item.customer_name}
-                              </span>
-                              <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${risk.badgeClass}`}>
-                                <span className={`h-1.5 w-1.5 rounded-full ${risk.dotClass}`} />
-                                {risk.label}
-                              </span>
-                            </div>
-                            {item.oldest_due_date && (
-                              <span className="text-[10px] text-slate-400 font-normal">
-                                Oldest due: {formatToLocaleDateString(item.oldest_due_date)} ({item.invoice_count} invoice{item.invoice_count > 1 ? "s" : ""})
-                              </span>
-                            )}
-                          </div>
+                return (
+                  <div key={item.customer_id} className="p-4 space-y-3 hover:bg-slate-50/50 transition-colors">
+                    {/* Header: Avatar, Name, Risk */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-50 text-indigo-700 font-bold text-xs uppercase shrink-0">
+                          {item.customer_name.charAt(0)}
                         </div>
-                      </td>
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-slate-900 text-sm">
+                              {item.customer_name}
+                            </span>
+                            <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${risk.badgeClass}`}>
+                              <span className={`h-1.5 w-1.5 rounded-full ${risk.dotClass}`} />
+                              {risk.label}
+                            </span>
+                          </div>
+                          {item.oldest_due_date && (
+                            <p className="text-[10px] text-slate-400 font-normal mt-0.5">
+                              Oldest due: {formatToLocaleDateString(item.oldest_due_date)} ({item.invoice_count} invoice{item.invoice_count > 1 ? "s" : ""})
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
 
-                      {/* Mobile Number */}
-                      <td className="py-3.5 px-4 font-medium text-slate-600">
-                        {item.mobile_number ? (
-                          <span className="font-mono">{item.mobile_number}</span>
-                        ) : (
-                          <span className="text-slate-400 italic">Not provided</span>
-                        )}
-                      </td>
-
-                      {/* Due Amount */}
-                      <td className="py-3.5 px-4 font-bold text-amber-700">
-                        <span className="bg-amber-50 px-2 py-1 rounded-lg border border-amber-200/60">
+                    {/* Details Box */}
+                    <div className="grid grid-cols-2 gap-2 p-2.5 bg-slate-50/80 rounded-xl border border-slate-100 text-xs">
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Mobile Contact</span>
+                        <span className="font-mono font-semibold text-slate-700">
+                          {item.mobile_number || "N/A"}
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-[10px] uppercase font-bold text-slate-400 block">Due Balance</span>
+                        <span className="font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200/50 inline-block">
                           {formatCurrency(item.due_amount)}
                         </span>
-                      </td>
+                      </div>
+                    </div>
 
-                      {/* Total Amount */}
-                      <td className="py-3.5 px-4 font-medium text-slate-600">
-                        {formatCurrency(item.total_amount)}
-                      </td>
+                    {/* Send Reminder Action Button */}
+                    <Button
+                      size="sm"
+                      className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold h-9 rounded-xl gap-2 shadow-xs text-xs cursor-pointer"
+                      onClick={() => handleOpenReminderModal(item)}
+                    >
+                      <Send className="h-4 w-4" />
+                      Send Reminder
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
 
-                      {/* Reminder Action */}
-                      <td className="py-3.5 px-4 text-right">
-                        <Button
-                          size="sm"
-                          className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold h-8 px-3 rounded-xl gap-1.5 shadow-xs text-xs cursor-pointer"
-                          onClick={() => handleOpenReminderModal(item)}
-                        >
-                          <Send className="h-3.5 w-3.5" />
-                          Send Reminder
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+            {/* 2. Desktop Data Table View (Visible on tablet & desktop) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50/80 border-b border-slate-100 text-slate-500 uppercase tracking-wider font-semibold">
+                  <tr>
+                    <th className="py-3 px-4">Customer Name</th>
+                    <th className="py-3 px-4">Mobile Number</th>
+                    <th className="py-3 px-4">Due Amount</th>
+                    <th className="py-3 px-4">Total Amount</th>
+                    <th className="py-3 px-4 text-right">Reminder Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {paginatedItems.map((item) => {
+                    const risk = getRiskIndicator(item.due_amount);
+
+                    return (
+                      <tr key={item.customer_id} className="hover:bg-slate-50/60 transition-colors group">
+                        {/* Customer Name + Risk Badge */}
+                        <td className="py-3.5 px-4 font-semibold text-slate-800">
+                          <div className="flex items-center gap-2">
+                            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-50 text-indigo-700 font-bold text-xs uppercase shrink-0">
+                              {item.customer_name.charAt(0)}
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-bold text-slate-900 group-hover:text-primary transition-colors">
+                                  {item.customer_name}
+                                </span>
+                                <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${risk.badgeClass}`}>
+                                  <span className={`h-1.5 w-1.5 rounded-full ${risk.dotClass}`} />
+                                  {risk.label}
+                                </span>
+                              </div>
+                              {item.oldest_due_date && (
+                                <span className="text-[10px] text-slate-400 font-normal">
+                                  Oldest due: {formatToLocaleDateString(item.oldest_due_date)} ({item.invoice_count} invoice{item.invoice_count > 1 ? "s" : ""})
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* Mobile Number */}
+                        <td className="py-3.5 px-4 font-medium text-slate-600">
+                          {item.mobile_number ? (
+                            <span className="font-mono">{item.mobile_number}</span>
+                          ) : (
+                            <span className="text-slate-400 italic">Not provided</span>
+                          )}
+                        </td>
+
+                        {/* Due Amount */}
+                        <td className="py-3.5 px-4 font-bold text-amber-700">
+                          <span className="bg-amber-50 px-2 py-1 rounded-lg border border-amber-200/60">
+                            {formatCurrency(item.due_amount)}
+                          </span>
+                        </td>
+
+                        {/* Total Amount */}
+                        <td className="py-3.5 px-4 font-medium text-slate-600">
+                          {formatCurrency(item.total_amount)}
+                        </td>
+
+                        {/* Reminder Action */}
+                        <td className="py-3.5 px-4 text-right">
+                          <Button
+                            size="sm"
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold h-8 px-3 rounded-xl gap-1.5 shadow-xs text-xs cursor-pointer"
+                            onClick={() => handleOpenReminderModal(item)}
+                          >
+                            <Send className="h-3.5 w-3.5" />
+                            Send Reminder
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
 
         {/* Pagination Bar */}
         {filteredAndSortedItems.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-slate-50/60 border-t border-slate-100 text-xs text-slate-500">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 bg-slate-50/60 border-t border-slate-100 text-xs text-slate-500">
             <div className="flex items-center gap-2">
               <span>Rows per page:</span>
               <select
@@ -351,7 +416,7 @@ export default function DuePaymentRemindersMatrix({
                   setPageSize(Number(e.target.value));
                   setCurrentPage(1);
                 }}
-                className="h-7 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold focus:outline-none"
+                className="h-7 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold focus:outline-none cursor-pointer"
               >
                 <option value={5}>5</option>
                 <option value={10}>10</option>
@@ -368,7 +433,7 @@ export default function DuePaymentRemindersMatrix({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 px-2.5 rounded-xl bg-white"
+                className="h-8 px-2.5 rounded-xl bg-white cursor-pointer"
                 disabled={currentPage <= 1}
                 onClick={() => setCurrentPage((prev) => prev - 1)}
               >
@@ -381,7 +446,7 @@ export default function DuePaymentRemindersMatrix({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 px-2.5 rounded-xl bg-white"
+                className="h-8 px-2.5 rounded-xl bg-white cursor-pointer"
                 disabled={currentPage >= totalPages}
                 onClick={() => setCurrentPage((prev) => prev + 1)}
               >
