@@ -343,16 +343,16 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F9FD] flex items-center justify-center p-3 sm:p-6 lg:p-10 font-sans relative overflow-hidden">
+    <div className="min-h-screen sm:h-screen bg-[#F8F9FD] flex items-center justify-center p-2 sm:p-4 lg:p-6 font-sans relative overflow-hidden">
       {/* Background Ambient Glow Accents */}
       <div className="absolute -top-24 -right-24 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
 
       {/* Main Container Card */}
-      <Card className="max-w-5xl w-full bg-white rounded-3xl border border-slate-200/80 shadow-[0_24px_70px_rgba(15,23,42,0.09)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 rise-in z-10">
+      <Card className="max-w-5xl w-full max-h-[98vh] sm:max-h-[94vh] bg-white rounded-3xl border border-slate-200/80 shadow-[0_24px_70px_rgba(15,23,42,0.09)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 rise-in z-10 my-auto">
         
         {/* Left Panel: High-Impact Brand Showcase (Desktop only) */}
-        <div className="lg:col-span-5 bg-gradient-to-br from-[#4F46E5] via-[#5A52F4] to-[#3B82F6] p-8 lg:p-10 text-white flex-col justify-between relative overflow-hidden hidden lg:flex select-none">
+        <div className="lg:col-span-5 bg-gradient-to-br from-[#4F46E5] via-[#5A52F4] to-[#3B82F6] p-6 lg:p-8 text-white flex-col justify-between relative overflow-hidden hidden lg:flex select-none">
           {/* Subtle background overlay shapes */}
           <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full blur-2xl pointer-events-none" />
           <div className="absolute bottom-0 left-0 w-64 h-64 bg-black/10 rounded-full blur-2xl pointer-events-none" />
@@ -360,23 +360,23 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
           {/* Top Logo & Tag */}
           <div className="relative z-10">
             <div className="flex items-center gap-3">
-              <div className="h-11 w-11 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center p-2 shadow-inner">
+              <div className="h-10 w-10 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center p-2 shadow-inner">
                 <img src="/icon.png" alt="ChatCRM Logo" className="h-full w-full object-contain" />
               </div>
               <div>
-                <span className="font-extrabold text-xl tracking-tight text-white block">ChatCRM</span>
+                <span className="font-extrabold text-lg tracking-tight text-white block">ChatCRM</span>
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-indigo-200">Customer Platform</span>
               </div>
             </div>
           </div>
 
           {/* Center Feature Highlights */}
-          <div className="relative z-10 space-y-6 my-8">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 backdrop-blur-md text-xs font-bold tracking-wide text-indigo-100 border border-white/20 shadow-xs">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Enterprise-Grade CRM
+          <div className="relative z-10 space-y-4 my-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[11px] font-bold tracking-wide text-indigo-100 border border-white/20 shadow-xs">
+              <Sparkles className="h-3 w-3 text-amber-300" /> Enterprise-Grade CRM
             </div>
 
-            <h2 className="text-3xl font-extrabold tracking-tight leading-snug">
+            <h2 className="text-2xl font-extrabold tracking-tight leading-snug">
               Empower Your Sales & Customer Operations
             </h2>
 
@@ -384,10 +384,10 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
               Experience seamless customer communication, instant quotation management, and secure multi-tenant CRM workflows.
             </p>
 
-            <div className="space-y-3 pt-2">
-              <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm p-3 rounded-2xl border border-white/15">
-                <div className="h-8 w-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                  <MessageSquare className="h-4 w-4 text-white" />
+            <div className="space-y-2.5 pt-1">
+              <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm p-2.5 rounded-2xl border border-white/15">
+                <div className="h-7 w-7 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                  <MessageSquare className="h-3.5 w-3.5 text-white" />
                 </div>
                 <div>
                   <p className="text-xs font-bold text-white">Live Customer Messaging</p>
@@ -395,9 +395,9 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm p-3 rounded-2xl border border-white/15">
-                <div className="h-8 w-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                  <FileSpreadsheet className="h-4 w-4 text-white" />
+              <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm p-2.5 rounded-2xl border border-white/15">
+                <div className="h-7 w-7 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-white" />
                 </div>
                 <div>
                   <p className="text-xs font-bold text-white">Automated Quotations</p>
@@ -405,9 +405,9 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
                 </div>
               </div>
 
-              <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm p-3 rounded-2xl border border-white/15">
-                <div className="h-8 w-8 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                  <ShieldCheck className="h-4 w-4 text-emerald-300" />
+              <div className="flex items-center gap-3 bg-white/10 backdrop-blur-sm p-2.5 rounded-2xl border border-white/15">
+                <div className="h-7 w-7 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" />
                 </div>
                 <div>
                   <p className="text-xs font-bold text-white">Bank-Grade Account Security</p>
@@ -418,38 +418,38 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
           </div>
 
           {/* Bottom Footer Badge */}
-          <div className="relative z-10 pt-4 border-t border-white/15 flex items-center justify-between text-[11px] text-indigo-200">
+          <div className="relative z-10 pt-3 border-t border-white/15 flex items-center justify-between text-[10px] text-indigo-200">
             <span className="flex items-center gap-1.5 font-semibold">
-              <Zap className="h-3.5 w-3.5 text-amber-300" /> 99.9% Operational Uptime
+              <Zap className="h-3 w-3 text-amber-300" /> 99.9% Operational Uptime
             </span>
             <span>256-Bit SSL Encrypted</span>
           </div>
         </div>
 
         {/* Right Panel: Interactive Form Shell */}
-        <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-center bg-white">
+        <div className="lg:col-span-7 p-4 sm:p-5 lg:p-6 flex flex-col justify-center bg-white">
           
           {/* Mobile Top Brand Header */}
-          <div className="lg:hidden flex items-center justify-between pb-6 mb-6 border-b border-slate-100">
-            <div className="flex items-center gap-2.5">
-              <img src="/icon.png" alt="ChatCRM Logo" className="h-8 w-8 object-contain rounded-xl" />
-              <span className="font-extrabold text-lg text-slate-800 tracking-tight">ChatCRM</span>
+          <div className="lg:hidden flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+            <div className="flex items-center gap-2">
+              <img src="/icon.png" alt="ChatCRM Logo" className="h-6 w-6 object-contain rounded-xl" />
+              <span className="font-extrabold text-sm text-slate-800 tracking-tight">ChatCRM</span>
             </div>
-            <div className="inline-flex items-center gap-1 text-[11px] font-bold text-[#5A52F4] bg-indigo-50 px-2.5 py-1 rounded-full border border-indigo-100">
-              <Sparkles className="h-3 w-3 text-amber-500" /> Enterprise Workspace
+            <div className="inline-flex items-center gap-1 text-[10px] font-bold text-[#5A52F4] bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-100">
+              <Sparkles className="h-2.5 w-2.5 text-amber-500" /> Enterprise Workspace
             </div>
           </div>
 
           {/* Header Title & Subtitle */}
-          <div className="mb-6">
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <div className="mb-2.5 sm:mb-3.5">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
               {mode === "login" && "Welcome back!"}
               {mode === "register" && "Create your workspace"}
               {mode === "verify_email" && "Email Verification"}
               {mode === "forgot" && "Reset Password"}
               {mode === "reset" && "Configure New Password"}
             </h1>
-            <p className="text-xs text-slate-500 mt-1 font-medium">
+            <p className="text-[11px] text-slate-500 mt-0.5 font-medium">
               {mode === "login" && "Sign in to access your CRM command center."}
               {mode === "register" && "Set up your customer & business operations portal."}
               {mode === "verify_email" && "Enter the 6-digit code sent to your email."}
@@ -592,143 +592,143 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
 
           {/* MODE: REGISTER */}
           {mode === "register" && (
-            <form onSubmit={handleRegisterSubmit} className="space-y-4">
+            <form onSubmit={handleRegisterSubmit} className="space-y-2 animate-in fade-in duration-200">
               {/* Account Role Selector */}
-              <div className="flex justify-center mb-1">
-                <div className="bg-slate-100 p-1 rounded-2xl flex border border-slate-200/60 w-full max-w-xs shadow-inner">
+              <div className="flex justify-center">
+                <div className="bg-slate-100 p-0.5 rounded-xl flex border border-slate-200/60 w-full max-w-xs shadow-inner">
                   <button
                     type="button"
                     className={cn(
-                      "flex-1 py-1.5 text-xs font-bold rounded-xl transition-all cursor-pointer text-center",
+                      "flex-1 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer text-center",
                       accountType === "customer"
-                        ? "bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white shadow-sm"
+                        ? "bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white shadow-xs"
                         : "text-slate-600 hover:text-slate-900"
                     )}
                     onClick={() => setAccountType("customer")}
                   >
-                    Customer Account
+                    Customer
                   </button>
                   <button
                     type="button"
                     className={cn(
-                      "flex-1 py-1.5 text-xs font-bold rounded-xl transition-all cursor-pointer text-center",
+                      "flex-1 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer text-center",
                       accountType === "business"
-                        ? "bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white shadow-sm"
+                        ? "bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white shadow-xs"
                         : "text-slate-600 hover:text-slate-900"
                     )}
                     onClick={() => setAccountType("business")}
                   >
-                    Business Account
+                    Business
                   </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="space-y-1 col-span-2">
-                  <label className="text-xs font-semibold text-slate-600">User ID (URL slug friendly)</label>
+              <div className="grid grid-cols-2 gap-x-2.5 gap-y-1.5">
+                <div className="space-y-0.5 col-span-2">
+                  <label className="text-[11px] font-semibold text-slate-600">User ID</label>
                   <div className="relative">
-                    <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                    <User className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                     <Input
                       required
                       placeholder="mybrand"
                       value={registerData.user_id}
                       onChange={(e) => setRegisterData({ ...registerData, user_id: e.target.value })}
-                      className="pl-10 h-10.5 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
+                      className="pl-9 h-9 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
                     />
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-600">First Name</label>
+                <div className="space-y-0.5">
+                  <label className="text-[11px] font-semibold text-slate-600">First Name</label>
                   <Input
                     required
                     placeholder="John"
                     value={registerData.first_name}
                     onChange={(e) => setRegisterData({ ...registerData, first_name: e.target.value })}
-                    className="h-10.5 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
+                    className="h-9 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
                   />
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-600">Last Name</label>
+                <div className="space-y-0.5">
+                  <label className="text-[11px] font-semibold text-slate-600">Last Name</label>
                   <Input
                     required
                     placeholder="Doe"
                     value={registerData.last_name}
                     onChange={(e) => setRegisterData({ ...registerData, last_name: e.target.value })}
-                    className="h-10.5 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
+                    className="h-9 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
                   />
                 </div>
 
-                <div className="space-y-1 col-span-2">
-                  <label className="text-xs font-semibold text-slate-600">Mobile Number</label>
+                <div className="space-y-0.5 col-span-2 sm:col-span-1">
+                  <label className="text-[11px] font-semibold text-slate-600">Mobile Number</label>
                   <div className="relative">
-                    <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                     <Input
                       required
                       placeholder="9999988888"
                       value={registerData.mobile_number}
                       onChange={(e) => setRegisterData({ ...registerData, mobile_number: e.target.value })}
-                      className="pl-10 h-10.5 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
+                      className="pl-9 h-9 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
                     />
                   </div>
                 </div>
 
-                <div className="space-y-1 col-span-2">
-                  <label className="text-xs font-semibold text-slate-600">Email Address</label>
+                <div className="space-y-0.5 col-span-2 sm:col-span-1">
+                  <label className="text-[11px] font-semibold text-slate-600">Password</label>
                   <div className="relative">
-                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
-                    <Input
-                      required
-                      type="email"
-                      placeholder="john@example.com"
-                      value={registerData.email}
-                      onChange={(e) => setRegisterData({ ...registerData, email: e.target.value })}
-                      className="pl-10 h-10.5 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1 col-span-2">
-                  <label className="text-xs font-semibold text-slate-600">Password</label>
-                  <div className="relative">
-                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                     <Input
                       required
                       type="password"
                       placeholder="••••••••"
                       value={registerData.password}
                       onChange={(e) => setRegisterData({ ...registerData, password: e.target.value })}
-                      className="pl-10 h-10.5 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
+                      className="pl-9 h-9 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-0.5 col-span-2">
+                  <label className="text-[11px] font-semibold text-slate-600">Email Address</label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
+                    <Input
+                      required
+                      type="email"
+                      placeholder="john@example.com"
+                      value={registerData.email}
+                      onChange={(e) => setRegisterData({ ...registerData, email: e.target.value })}
+                      className="pl-9 h-9 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
                     />
                   </div>
                 </div>
 
                 {accountType === "business" && (
                   <>
-                    <div className="space-y-1 col-span-2">
-                      <label className="text-xs font-semibold text-slate-600">Business Name</label>
+                    <div className="space-y-0.5 col-span-2 sm:col-span-1">
+                      <label className="text-[11px] font-semibold text-slate-600">Business Name</label>
                       <div className="relative">
-                        <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                        <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                         <Input
                           required={accountType === "business"}
                           placeholder="My Corp Pvt Ltd"
                           value={registerData.business_name}
                           onChange={(e) => setRegisterData({ ...registerData, business_name: e.target.value })}
-                          className="pl-10 h-10.5 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
+                          className="pl-9 h-9 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
                         />
                       </div>
                     </div>
 
-                    <div className="space-y-1 col-span-2">
-                      <label className="text-xs font-semibold text-slate-600">GSTIN (Optional)</label>
+                    <div className="space-y-0.5 col-span-2 sm:col-span-1">
+                      <label className="text-[11px] font-semibold text-slate-600">GSTIN (Optional)</label>
                       <div className="relative">
-                        <FileText className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                        <FileText className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 pointer-events-none" />
                         <Input
                           placeholder="22AAAAA1111A1Z1"
                           value={registerData.gst_number}
                           onChange={(e) => setRegisterData({ ...registerData, gst_number: e.target.value })}
-                          className="pl-10 h-10.5 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
+                          className="pl-9 h-9 bg-white border-slate-200 text-slate-800 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 text-xs font-medium"
                         />
                       </div>
                     </div>
@@ -738,14 +738,14 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
 
               <Button
                 type="submit"
-                className="w-full font-bold h-12 rounded-xl bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white cursor-pointer shadow-md hover:shadow-lg transition-all duration-200 border-none shrink-0 mt-2"
+                className="w-full font-bold h-9.5 rounded-xl bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white cursor-pointer shadow-md hover:shadow-lg transition-all duration-200 border-none shrink-0 mt-1 text-xs"
                 disabled={loading}
               >
-                {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" /> : null}
                 Create Account & Send Verification Code
               </Button>
               
-              <div className="text-center text-xs text-slate-500 pt-2">
+              <div className="text-center text-xs text-slate-500 pt-1">
                 Already have an account?{" "}
                 <button
                   type="button"
