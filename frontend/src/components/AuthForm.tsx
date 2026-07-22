@@ -365,7 +365,7 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
               </div>
               <div>
                 <span className="font-extrabold text-xl tracking-tight text-white block">ChatCRM</span>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-indigo-200">Operations Suite</span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-indigo-200">Customer Platform</span>
               </div>
             </div>
           </div>
@@ -373,7 +373,7 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
           {/* Center Feature Highlights */}
           <div className="relative z-10 space-y-6 my-8">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 backdrop-blur-md text-xs font-bold tracking-wide text-indigo-100 border border-white/20 shadow-xs">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Enterprise-Grade Platform
+              <Sparkles className="h-3.5 w-3.5 text-amber-300" /> Enterprise-Grade CRM
             </div>
 
             <h2 className="text-3xl font-extrabold tracking-tight leading-snug">
@@ -381,7 +381,7 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
             </h2>
 
             <p className="text-xs text-indigo-100/90 leading-relaxed font-medium">
-              Experience seamless real-time chat, automated quotation negotiation, verified email security, and multi-tenant CRM workflows.
+              Experience seamless customer communication, instant quotation management, and secure multi-tenant CRM workflows.
             </p>
 
             <div className="space-y-3 pt-2">
@@ -390,8 +390,8 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
                   <MessageSquare className="h-4 w-4 text-white" />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-white">Live Customer Chat Hub</p>
-                  <p className="text-[10px] text-indigo-100/80">Real-time sync & attachment vault</p>
+                  <p className="text-xs font-bold text-white">Live Customer Messaging</p>
+                  <p className="text-[10px] text-indigo-100/80">Real-time chat & file vault</p>
                 </div>
               </div>
 
@@ -400,8 +400,8 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
                   <FileSpreadsheet className="h-4 w-4 text-white" />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-white">Instant Quotation Engine</p>
-                  <p className="text-[10px] text-indigo-100/80">PDF generator & negotiation workflows</p>
+                  <p className="text-xs font-bold text-white">Automated Quotations</p>
+                  <p className="text-[10px] text-indigo-100/80">Instant PDF proposals & deal tracking</p>
                 </div>
               </div>
 
@@ -410,8 +410,8 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
                   <ShieldCheck className="h-4 w-4 text-emerald-300" />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-white">Hostinger Verified Security</p>
-                  <p className="text-[10px] text-indigo-100/80">Encrypted OTP authentication</p>
+                  <p className="text-xs font-bold text-white">Bank-Grade Account Security</p>
+                  <p className="text-[10px] text-indigo-100/80">Encrypted 2-factor OTP verification</p>
                 </div>
               </div>
             </div>
@@ -422,7 +422,7 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
             <span className="flex items-center gap-1.5 font-semibold">
               <Zap className="h-3.5 w-3.5 text-amber-300" /> 99.9% Operational Uptime
             </span>
-            <span>v2.4 Secured</span>
+            <span>256-Bit SSL Encrypted</span>
           </div>
         </div>
 
@@ -436,7 +436,7 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
               <span className="font-extrabold text-lg text-slate-800 tracking-tight">ChatCRM</span>
             </div>
             <div className="inline-flex items-center gap-1 text-[11px] font-bold text-[#5A52F4] bg-indigo-50 px-2.5 py-1 rounded-full border border-indigo-100">
-              <Sparkles className="h-3 w-3 text-amber-500" /> Operational Suite
+              <Sparkles className="h-3 w-3 text-amber-500" /> Enterprise Workspace
             </div>
           </div>
 
