@@ -1784,13 +1784,26 @@ export default function Home() {
     );
   };
 
-  const searchChatUsers = async (customQuery?: string) => {
+  const searchDebounceRef = useRef<NodeJS.Timeout | null>(null);
+
+  const searchChatUsers = async (customQuery?: string, showToast: boolean = false) => {
     const q = customQuery !== undefined ? customQuery : (chatListQuery || chatQuery);
-    const result = await searchUsers(q);
-    const filtered = result.filter((u) => u.id !== currentUser?.id);
-    setChatResults(filtered);
-    if (filtered.length) notifyInfo(`Found ${filtered.length} user(s)`);
-    else notifyWarning("No users found");
+    if (!q || !q.trim()) {
+      setChatResults([]);
+      return;
+    }
+    try {
+      const result = await searchUsers(q);
+      const filtered = result.filter((u) => u.id !== currentUser?.id);
+      setChatResults(filtered);
+      if (showToast) {
+        if (filtered.length) notifyInfo(`Found ${filtered.length} user(s)`);
+        else notifyWarning("No users found");
+      }
+    } catch {
+      setChatResults([]);
+      if (showToast) notifyWarning("Failed to search users");
+    }
   };
 
   const searchQuotationCustomers = async () => {
@@ -3357,24 +3370,31 @@ export default function Home() {
                           const val = e.target.value;
                           setChatListQuery(val);
                           setChatQuery(val);
+                          if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
                           if (val.trim()) {
-                            searchChatUsers(val);
+                            searchDebounceRef.current = setTimeout(() => {
+                              searchChatUsers(val, false);
+                            }, 300);
                           } else {
                             setChatResults([]);
                           }
                         }}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
-                            searchChatUsers(chatListQuery);
+                            if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+                            searchChatUsers(chatListQuery, true);
                           }
                         }}
-                        className="text-xs h-9 pl-9 bg-white border-slate-200 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 w-full"
+                        className="text-xs h-9 pl-9 bg-[#FBFBFF] border-slate-200/80 rounded-xl focus-visible:ring-1 focus-visible:ring-indigo-500/30 w-full"
                       />
                     </div>
                     <Button
                       size="sm"
                       className="h-9 px-3 rounded-xl bg-gradient-to-br from-[#6456F1] to-[#4A8DFF] text-white font-semibold cursor-pointer shadow-xs hover:shadow-md transition-all border-none shrink-0"
-                      onClick={() => searchChatUsers(chatListQuery)}
+                      onClick={() => {
+                        if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+                        searchChatUsers(chatListQuery, true);
+                      }}
                     >
                       Find Users
                     </Button>
