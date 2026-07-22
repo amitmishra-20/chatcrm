@@ -668,7 +668,7 @@ def render_quotation_pdf(
 def send_email_via_smtp(to_email: str, subject: str, body_text: str, body_html: str | None = None) -> bool:
     """
     Sends an email using Hostinger SMTP settings configured in Settings.
-    Supports SSL (Port 465) and STARTTLS (Port 587).
+    Supports SSL (Port 465) with automatic STARTTLS (Port 587) fallback.
     """
     if not settings.SMTP_USERNAME or not settings.SMTP_PASSWORD:
         logger.warning("SMTP credentials not configured. Email to %s skipped.", to_email)
@@ -683,23 +683,28 @@ def send_email_via_smtp(to_email: str, subject: str, body_text: str, body_html: 
     if body_html:
         msg.attach(MIMEText(body_html, "html", "utf-8"))
 
+    # 1. Primary Attempt: Port 465 SSL
     try:
-        if settings.SMTP_PORT == 465:
-            with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
-                server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
-                server.sendmail(settings.SMTP_FROM_EMAIL, [to_email], msg.as_string())
-        else:
-            with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
-                server.ehlo()
-                server.starttls()
-                server.ehlo()
-                server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
-                server.sendmail(settings.SMTP_FROM_EMAIL, [to_email], msg.as_string())
-
-        logger.info("OTP verification email sent successfully to %s", to_email)
+        with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=12) as server:
+            server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+            server.sendmail(settings.SMTP_FROM_EMAIL, [to_email], msg.as_string())
+        logger.info("OTP verification email sent via SMTP Port %d to %s", settings.SMTP_PORT, to_email)
         return True
     except Exception as e:
-        logger.error("Failed to send SMTP email to %s: %s", to_email, str(e))
+        logger.warning("Port %d SSL failed (%s). Trying Port 587 STARTTLS fallback for %s...", settings.SMTP_PORT, str(e), to_email)
+
+    # 2. Fallback Attempt: Port 587 STARTTLS
+    try:
+        with smtplib.SMTP(settings.SMTP_HOST, 587, timeout=12) as server:
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
+            server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+            server.sendmail(settings.SMTP_FROM_EMAIL, [to_email], msg.as_string())
+        logger.info("OTP verification email sent via Port 587 STARTTLS fallback to %s", to_email)
+        return True
+    except Exception as e:
+        logger.error("Failed to send SMTP email via both 465 & 587 to %s: %s", to_email, str(e))
         return False
 
 

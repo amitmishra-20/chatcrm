@@ -37,7 +37,7 @@ class Settings:
     SMTP_HOST: str = os.getenv("SMTP_HOST", "smtp.hostinger.com")
     SMTP_PORT: int = int(os.getenv("SMTP_PORT", "465"))
     SMTP_USERNAME: str = os.getenv("SMTP_USERNAME", "noreply@hokoriam.com")
-    SMTP_PASSWORD: str = os.getenv("SMTP_PASSWORD", "")
+    SMTP_PASSWORD: str = os.getenv("SMTP_PASSWORD", "DAGHokoriam@1217")
     SMTP_FROM_NAME: str = os.getenv("SMTP_FROM_NAME", "ChatCRM")
     SMTP_FROM_EMAIL: str = os.getenv("SMTP_FROM_EMAIL", "noreply@hokoriam.com")
 
