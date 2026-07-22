@@ -33,6 +33,9 @@ import {
   Menu,
   ChevronLeft,
   ChevronRight,
+  LogOut,
+  User,
+  Settings,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -3085,32 +3088,83 @@ export default function Home() {
             {/* Spacer to push profile to bottom */}
             <div className="flex-1" />
 
-            {/* Profile Section */}
-            <div className="relative mt-4 pt-4 border-t border-slate-100 w-full shrink-0">
-              <button
-                onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
-                className={cn(
-                  "flex items-center gap-3 w-full rounded-xl hover:bg-slate-50 transition-all cursor-pointer",
-                  sidebarCollapsed ? "justify-center p-1" : "p-2"
-                )}
-              >
-                <div className="relative shrink-0">
-                  <div className="h-9 w-9 rounded-full overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center">
-                    {currentUser?.profile_photo_url ? (
-                      <img
-                        src={currentUser.profile_photo_url.startsWith("http") ? currentUser.profile_photo_url : apiUrl(currentUser.profile_photo_url)}
-                        alt="Profile"
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-indigo-500 to-indigo-600 text-white font-bold text-xs">
-                        {((currentUser?.first_name?.charAt(0) || "") + (currentUser?.last_name?.charAt(0) || "")).toUpperCase() || "U"}
-                      </div>
+            {/* Profile & Action Section */}
+            <div className="relative mt-4 pt-3 border-t border-slate-100 w-full shrink-0">
+              {sidebarCollapsed ? (
+                /* Collapsed Sidebar Bottom Section: Stacked Profile, Logout & Avatar Buttons */
+                <div className="flex flex-col items-center gap-1.5 w-full">
+                  {/* Profile Settings Quick Button */}
+                  <button
+                    onClick={() => {
+                      setActiveTab("profile");
+                      setProfileDropdownOpen(false);
+                    }}
+                    title="Profile Settings"
+                    className={cn(
+                      "flex h-9 w-9 items-center justify-center rounded-xl transition-all cursor-pointer",
+                      activeTab === "profile"
+                        ? "bg-[#5A52F4] text-white shadow-sm"
+                        : "text-[#2F344D] hover:bg-[#F3F5FF] hover:text-[#5A52F4]"
                     )}
-                  </div>
-                </div>
+                  >
+                    <User className="h-4.5 w-4.5" />
+                  </button>
 
-                {!sidebarCollapsed && (
+                  {/* Sign Out Quick Button */}
+                  <button
+                    onClick={() => {
+                      signOut();
+                      setProfileDropdownOpen(false);
+                    }}
+                    title="Sign Out"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl text-rose-500 hover:bg-rose-50 hover:text-rose-600 transition-all cursor-pointer"
+                  >
+                    <LogOut className="h-4.5 w-4.5" />
+                  </button>
+
+                  {/* Avatar Circle Button */}
+                  <button
+                    onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
+                    title={`${currentUser?.first_name || ""} ${currentUser?.last_name || ""}`}
+                    className="relative shrink-0 p-0.5 rounded-full hover:ring-2 hover:ring-indigo-400 transition-all cursor-pointer mt-0.5"
+                  >
+                    <div className="h-9 w-9 rounded-full overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center">
+                      {currentUser?.profile_photo_url ? (
+                        <img
+                          src={currentUser.profile_photo_url.startsWith("http") ? currentUser.profile_photo_url : apiUrl(currentUser.profile_photo_url)}
+                          alt="Profile"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-indigo-500 to-indigo-600 text-white font-bold text-xs">
+                          {((currentUser?.first_name?.charAt(0) || "") + (currentUser?.last_name?.charAt(0) || "")).toUpperCase() || "U"}
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                </div>
+              ) : (
+                /* Expanded Sidebar Profile Row */
+                <button
+                  onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
+                  className="flex items-center gap-3 w-full rounded-xl hover:bg-slate-50 transition-all cursor-pointer p-2"
+                >
+                  <div className="relative shrink-0">
+                    <div className="h-9 w-9 rounded-full overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center">
+                      {currentUser?.profile_photo_url ? (
+                        <img
+                          src={currentUser.profile_photo_url.startsWith("http") ? currentUser.profile_photo_url : apiUrl(currentUser.profile_photo_url)}
+                          alt="Profile"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-indigo-500 to-indigo-600 text-white font-bold text-xs">
+                          {((currentUser?.first_name?.charAt(0) || "") + (currentUser?.last_name?.charAt(0) || "")).toUpperCase() || "U"}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
                   <div className="min-w-0 flex-1 text-left animate-in fade-in duration-200">
                     <p className="text-xs font-bold text-slate-800 truncate">
                       {currentUser?.first_name} {currentUser?.last_name}
@@ -3119,8 +3173,8 @@ export default function Home() {
                       {currentUser?.email}
                     </p>
                   </div>
-                )}
-              </button>
+                </button>
+              )}
 
               {/* Sidebar Profile Dropdown Menu */}
               {profileDropdownOpen && (
@@ -3144,17 +3198,19 @@ export default function Home() {
                           setActiveTab("profile");
                           setProfileDropdownOpen(false);
                         }}
-                        className="flex w-full items-center rounded-xl px-2.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                        className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
                       >
-                        Settings
+                        <User className="h-4 w-4 text-slate-500" />
+                        Settings & Profile
                       </button>
                       <button
                         onClick={() => {
                           signOut();
                           setProfileDropdownOpen(false);
                         }}
-                        className="flex w-full items-center rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                        className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                       >
+                        <LogOut className="h-4 w-4 text-rose-500" />
                         Sign Out
                       </button>
                     </div>
