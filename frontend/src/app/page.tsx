@@ -345,7 +345,8 @@ function shellTitle(tab: MainTab): string {
   if (tab === "notifications") return "Notification Stream";
   if (tab === "search") return "Global Search";
   if (tab === "products") return "Catalog Lab";
-  return "Admin Sphere";
+  if (tab === "admin") return "Admin Sphere";
+  return "Command Center";
 }
 
 function formatCurrency(value: number): string {
@@ -708,6 +709,10 @@ export default function Home() {
         setSelectedConversation(null);
         return;
       }
+      if (activeTab === "chat") {
+        setActiveTab("overview");
+        return;
+      }
       if (e.state?.tab) {
         const targetTab = e.state.tab;
         const isAdmin = role === "admin" || currentUser?.role === "admin";
@@ -716,12 +721,14 @@ export default function Home() {
         } else {
           setActiveTab(targetTab);
         }
+      } else {
+        setActiveTab("overview");
       }
     };
 
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, [mobileMenuOpen, selectedConversation, role, currentUser]);
+  }, [mobileMenuOpen, selectedConversation, activeTab, role, currentUser]);
 
   // Dynamic height recalculation helper to completely anchor inputs and clear system offsets
   useEffect(() => {
