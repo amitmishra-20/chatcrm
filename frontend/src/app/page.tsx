@@ -24,6 +24,7 @@ import {
   Search,
   Share2,
   Send,
+  ShieldAlert,
   ShoppingCart,
   Trash2,
   UserCircle,
@@ -597,6 +598,14 @@ export default function Home() {
       window.history.replaceState(null, "", url.toString());
     }
   }, [selectedConversation]);
+
+  // Protection: automatically redirect non-admin users away from admin tab
+  useEffect(() => {
+    const isAdmin = role === "admin" || currentUser?.role === "admin";
+    if (activeTab === "admin" && !isAdmin) {
+      setActiveTab("overview");
+    }
+  }, [activeTab, role, currentUser]);
   const [zoomedDp, setZoomedDp] = useState<{ url: string; name: string } | null>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [socket, setSocket] = useState<WebSocket | null>(null);
@@ -685,6 +694,34 @@ export default function Home() {
   const [selectedBusinessCatalogId, setSelectedBusinessCatalogId] = useState<
     number | null
   >(null);
+
+  // Mobile Back Gesture & Browser History Navigation Handler
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const handlePopState = (e: PopStateEvent) => {
+      if (mobileMenuOpen) {
+        setMobileMenuOpen(false);
+        return;
+      }
+      if (selectedConversation) {
+        setSelectedConversation(null);
+        return;
+      }
+      if (e.state?.tab) {
+        const targetTab = e.state.tab;
+        const isAdmin = role === "admin" || currentUser?.role === "admin";
+        if (targetTab === "admin" && !isAdmin) {
+          setActiveTab("overview");
+        } else {
+          setActiveTab(targetTab);
+        }
+      }
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [mobileMenuOpen, selectedConversation, role, currentUser]);
 
   // Dynamic height recalculation helper to completely anchor inputs and clear system offsets
   useEffect(() => {
@@ -2704,6 +2741,8 @@ export default function Home() {
 
   const topProductRows = (dashboard?.charts?.top_products || []).slice(0, 5);
 
+  const isAdminUser = role === "admin" || currentUser?.role === "admin";
+
   const navConfig: Array<{ section: string; items: MainTab[] }> = [
     { section: "Core", items: ["overview"] },
     { section: "Communication", items: ["chat"] },
@@ -2712,7 +2751,10 @@ export default function Home() {
       section: "Sales",
       items: ["products", "quotations", "orders", "invoices"],
     },
-    { section: "Workspace", items: ["search", "admin"] },
+    {
+      section: "Workspace",
+      items: isAdminUser ? ["search", "admin"] : ["search"],
+    },
   ];
 
   const tabIcon: Record<MainTab, React.ReactNode> = {
@@ -3867,13 +3909,24 @@ export default function Home() {
             />
           )}
 
-          {activeTab === "admin" && role === "admin" && (
-            <AdminTab
-              adminOverview={adminOverview}
-              manageUserId={manageUserId}
-              setManageUserId={setManageUserId}
-              manageUser={manageUser}
-            />
+          {activeTab === "admin" && (
+            isAdminUser ? (
+              <AdminTab
+                adminOverview={adminOverview}
+                manageUserId={manageUserId}
+                setManageUserId={setManageUserId}
+                manageUser={manageUser}
+              />
+            ) : (
+              <div className="flex flex-col items-center justify-center p-8 text-center bg-white rounded-2xl border border-slate-200 m-4">
+                <ShieldAlert className="h-10 w-10 text-rose-500 mb-2" />
+                <h3 className="text-base font-bold text-slate-800">Access Restricted</h3>
+                <p className="text-xs text-slate-500 mt-1">Admin privileges required to view this section.</p>
+                <Button className="mt-3 bg-indigo-600 text-white font-bold text-xs rounded-xl cursor-pointer" onClick={() => setActiveTab("overview")}>
+                  Return to Dashboard
+                </Button>
+              </div>
+            )
           )}
         </section>
       </div>
