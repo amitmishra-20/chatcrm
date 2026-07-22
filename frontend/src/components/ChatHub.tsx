@@ -282,7 +282,7 @@ export default function ChatHub({
   useEffect(() => {
     if (socket && socket.readyState === WebSocket.OPEN && messages.length > 0) {
       const lastMsg = messages[messages.length - 1];
-      if (lastMsg.sender_id !== currentUser.id) {
+      if (lastMsg.sender_id !== currentUser?.id) {
         socket.send(`__seen__:${lastMsg.id}`);
       }
     }
@@ -301,7 +301,7 @@ export default function ChatHub({
     if (replyMessage) {
       payload.reply_to = {
         id: replyMessage.id,
-        sender: replyMessage.sender_id === currentUser.id ? "You" : "Peer",
+        sender: replyMessage.sender_id === currentUser?.id ? "You" : "Peer",
         text: replyMessage.parsed.text || "Attachment",
       };
       setReplyMessage(null);
@@ -725,7 +725,7 @@ export default function ChatHub({
             )}
 
         {pagedMessages.map((msg) => {
-          const isMe = msg.sender_id === currentUser.id;
+          const isMe = msg.sender_id === currentUser?.id;
           const isQuotation = msg.parsed.type === "quotation";
           const isProduct = msg.parsed.type === "product";
           const isInvoice = msg.parsed.type === "invoice";
