@@ -953,13 +953,28 @@ def get_system_health(admin: User = Depends(require_admin_permission("system_set
 
 @router.get("/system/env")
 def get_system_environment(admin: User = Depends(require_admin_permission("system_settings"))):
+    from app.config import Settings
+    settings = Settings()
+    db_url = settings.DATABASE_URL
+    if "@" in db_url:
+        try:
+            parts = db_url.split("@", 1)
+            protocol_creds = parts[0].split("://", 1)
+            protocol = protocol_creds[0]
+            creds = protocol_creds[1]
+            if ":" in creds:
+                user_part = creds.split(":", 1)[0]
+                db_url = f"{protocol}://{user_part}:******@{parts[1]}"
+        except Exception:
+            db_url = "database://******"
+
     # Exclude passwords and keys for absolute security
     return {
-        "DATABASE_URL": "sqlite:///./chatcrm.db",
-        "ALLOWED_ORIGIN": "http://localhost:3000",
-        "MAX_LOGIN_ATTEMPTS": 5,
-        "LOCKOUT_DURATION_MINUTES": 15,
-        "OTP_EXPIRE_MINUTES": 5,
+        "DATABASE_URL": db_url,
+        "ALLOWED_ORIGIN": settings.ALLOWED_ORIGIN,
+        "MAX_LOGIN_ATTEMPTS": settings.MAX_LOGIN_ATTEMPTS,
+        "LOCKOUT_DURATION_MINUTES": settings.LOCKOUT_DURATION_MINUTES,
+        "OTP_EXPIRE_MINUTES": settings.OTP_EXPIRE_MINUTES,
         "MAX_UPLOAD_SIZE_BYTES": 5 * 1024 * 1024,
         "NODE_ENV": os.getenv("NODE_ENV", "development"),
         "PYTHON_VERSION": "3.11+"
