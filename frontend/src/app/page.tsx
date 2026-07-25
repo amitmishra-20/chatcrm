@@ -433,8 +433,45 @@ export default function Home() {
   const [error, setError] = useState("");
 
   const notifiedIdsRef = useRef<Set<number>>(new Set());
+  const dismissedToastIdsRef = useRef<Set<string>>(new Set());
+  const shownToastKeysRef = useRef<Set<string>>(new Set());
 
   const [activeToast, setActiveToast] = useState<ToastNotificationItem | null>(null);
+
+  const handleCloseToast = useCallback(() => {
+    setActiveToast((prev) => {
+      if (prev) {
+        dismissedToastIdsRef.current.add(String(prev.id));
+        const key = `${prev.conversation_id}_${prev.id}_${prev.message_preview}`;
+        shownToastKeysRef.current.add(key);
+      }
+      return null;
+    });
+  }, []);
+
+  const triggerNotificationToast = useCallback((item: ToastNotificationItem) => {
+    const toastId = String(item.id);
+    const toastKey = `${item.conversation_id}_${item.id}_${item.message_preview}`;
+
+    if (
+      selectedConversation &&
+      Number(item.conversation_id) === Number(selectedConversation) &&
+      activeTabRef.current === "chat" &&
+      !document.hidden
+    ) {
+      return;
+    }
+
+    if (
+      dismissedToastIdsRef.current.has(toastId) ||
+      shownToastKeysRef.current.has(toastKey)
+    ) {
+      return;
+    }
+
+    shownToastKeysRef.current.add(toastKey);
+    setActiveToast(item);
+  }, [selectedConversation]);
 
   useEffect(() => {
     if (typeof window !== "undefined" && "Notification" in window) {
@@ -456,11 +493,10 @@ export default function Home() {
             const payload = event.data.payload;
             if (payload && payload.data) {
               const convId = Number(payload.data.conversation_id || 0);
-              if (selectedConversation && convId === selectedConversation) {
-                return;
-              }
-              setActiveToast({
-                id: String(payload.data.message_id || Date.now()),
+              const notifId = String(payload.data.message_id || payload.data.notification_id || `sw_${convId}_${payload.body}`);
+
+              triggerNotificationToast({
+                id: notifId,
                 conversation_id: convId,
                 sender_name: payload.title || payload.data.sender_name || "New Message",
                 sender_avatar: payload.icon || payload.data.sender_avatar,
@@ -484,7 +520,7 @@ export default function Home() {
         };
       }
     }
-  }, [token]);
+  }, [token, triggerNotificationToast]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -517,7 +553,7 @@ export default function Home() {
         if (!notifiedIdsRef.current.has(n.id)) {
           const isCurrentRoom = selectedConversation && n.conversation_id && Number(n.conversation_id) === Number(selectedConversation);
           if (!n.is_read && !isCurrentRoom) {
-            setActiveToast({
+            triggerNotificationToast({
               id: String(n.id),
               conversation_id: n.conversation_id || 0,
               sender_name: n.title || "New Notification",
@@ -1694,10 +1730,17 @@ export default function Home() {
         if (document.hidden || activeTabRef.current !== "chat" || selectedConversation !== msg.conversation_id) {
           const conv = conversations.find((c) => c.conversation_id === msg.conversation_id);
           const senderName = conv ? (conv.peer_business_name || conv.peer_name || conv.peer_email) : "Partner";
-          const alertText = `New message from ${senderName}: ${textToShow}`;
 
-          notifyBrowser("New Chat Message", alertText);
-          notifyInfo(alertText);
+          notifyBrowser("New Chat Message", `New message from ${senderName}: ${textToShow}`);
+
+          triggerNotificationToast({
+            id: String(msg.id),
+            conversation_id: msg.conversation_id,
+            sender_name: senderName,
+            sender_avatar: conv?.peer_profile_photo_url,
+            message_preview: textToShow,
+            timestamp: msg.created_at || new Date().toISOString(),
+          });
         }
       }
     };
@@ -4191,7 +4234,7 @@ export default function Home() {
           setSelectedConversation(convId);
           setActiveTab("chat");
         }}
-        onClose={() => setActiveToast(null)}
+        onClose={handleCloseToast}
       />
     </main>
   );
