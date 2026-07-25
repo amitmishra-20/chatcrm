@@ -209,17 +209,19 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
       const payload: any = {
         email: unverifiedEmail || registerData.email.trim().toLowerCase(),
         otp: fullOtp,
-        user_id: registerData.user_id.trim(),
-        first_name: registerData.first_name.trim(),
-        last_name: registerData.last_name.trim(),
-        mobile_number: registerData.mobile_number.trim(),
-        password: registerData.password,
-        role: accountType,
       };
 
-      if (accountType === "business") {
-        payload.business_name = registerData.business_name.trim();
-        payload.gst_number = registerData.gst_number.trim() || null;
+      if (registerData.user_id && registerData.user_id.trim()) {
+        payload.user_id = registerData.user_id.trim();
+        payload.first_name = registerData.first_name.trim();
+        payload.last_name = registerData.last_name.trim();
+        payload.mobile_number = registerData.mobile_number.trim();
+        payload.password = registerData.password;
+        payload.role = accountType;
+        if (accountType === "business") {
+          payload.business_name = registerData.business_name.trim();
+          payload.gst_number = registerData.gst_number.trim() || null;
+        }
       }
 
       const res = await apiRequest<{ access_token: string; role: Role; refresh_token: string }>(

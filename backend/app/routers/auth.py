@@ -97,25 +97,47 @@ def verify_email(
     response: Response,
     db: Session = Depends(get_db)
 ):
-    normalized_user_id = sanitize_input(payload.user_id).strip()
     normalized_email = sanitize_input(payload.email).strip().lower()
-    normalized_mobile = sanitize_input(payload.mobile_number).strip()
 
-    # 1. Final duplicate checks before account creation
-    if db.query(User).filter(func.lower(User.user_id) == normalized_user_id.lower()).first():
-        raise HTTPException(status_code=400, detail="User ID already exists")
+    # 1. Check if user account already exists in DB
+    existing_user = db.query(User).filter(func.lower(User.email) == normalized_email).first()
 
-    if db.query(User).filter(func.lower(User.email) == normalized_email).first():
-        raise HTTPException(status_code=400, detail="Email already exists")
+    if existing_user:
+        # Verify OTP code against EmailOTP database record
+        verify_email_otp(db, normalized_email, payload.otp)
 
-    if db.query(User).filter(User.mobile_number == normalized_mobile).first():
-        raise HTTPException(status_code=400, detail="Mobile number already exists")
+        # Mark existing user as email verified and active
+        existing_user.is_email_verified = True
+        existing_user.is_active = True
+        user = existing_user
+    else:
+        # User does not exist in DB yet; validate registration payload
+        if not payload.user_id or len(payload.user_id.strip()) < 3:
+            raise HTTPException(status_code=400, detail="User ID (at least 3 characters) is required for registration")
+        if not payload.first_name or not payload.first_name.strip():
+            raise HTTPException(status_code=400, detail="First name is required for registration")
+        if not payload.last_name or not payload.last_name.strip():
+            raise HTTPException(status_code=400, detail="Last name is required for registration")
+        if not payload.mobile_number or len(payload.mobile_number.strip()) < 8:
+            raise HTTPException(status_code=400, detail="Mobile number (at least 8 characters) is required for registration")
+        if not payload.password or len(payload.password) < 8:
+            raise HTTPException(status_code=400, detail="Password (at least 8 characters) is required for registration")
 
-    # 2. Verify OTP code against EmailOTP database record
-    verify_email_otp(db, normalized_email, payload.otp)
+        normalized_user_id = sanitize_input(payload.user_id).strip()
+        normalized_mobile = sanitize_input(payload.mobile_number).strip()
+        role = payload.role if payload.role in ["customer", "business"] else "customer"
 
-    # 3. Create active verified User account
-    try:
+        # Final duplicate checks
+        if db.query(User).filter(func.lower(User.user_id) == normalized_user_id.lower()).first():
+            raise HTTPException(status_code=400, detail="User ID already exists")
+
+        if db.query(User).filter(User.mobile_number == normalized_mobile).first():
+            raise HTTPException(status_code=400, detail="Mobile number already exists")
+
+        # Verify OTP code against EmailOTP database record
+        verify_email_otp(db, normalized_email, payload.otp)
+
+        # Create active verified User account
         user = User(
             user_id=normalized_user_id,
             first_name=sanitize_input(payload.first_name),
@@ -124,20 +146,21 @@ def verify_email(
             email=normalized_email,
             address="",
             password_hash=hash_password(payload.password),
-            role=payload.role,
+            role=role,
             business_name=sanitize_input(getattr(payload, "business_name", None)) or None,
             gst_number=sanitize_input(getattr(payload, "gst_number", None)) or None,
             is_email_verified=True,
             is_active=True
         )
         db.add(user)
-        db.flush()  # obtain user.id
+        db.flush()
 
-        # 4. Issue active user session & JWT auth tokens
+    # 2. Issue active user session & JWT auth tokens
+    try:
         sid = str(uuid.uuid4())
         ref_token = generate_refresh_token()
         ref_hash = hash_refresh_token(ref_token)
-        
+
         expires_at = datetime.now(UTC) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
         user_agent = request.headers.get("User-Agent", "unknown")[:500]
         client_ip = request.client.host if request.client else "unknown"
@@ -157,12 +180,12 @@ def verify_email(
         token = create_access_token(user.user_id, user.role, sid=sid)
         _set_refresh_cookie(response, ref_token, remember_me=False)
 
-        logger.info("Registration completed & email verified for user %s (%s)", user.user_id, user.email)
+        logger.info("Email verification completed for user %s (%s)", user.user_id, user.email)
         return Token(access_token=token, role=user.role, refresh_token=ref_token)
     except Exception as e:
         db.rollback()
-        logger.error("Database transaction rollback during user creation for %s: %s", normalized_email, str(e))
-        raise HTTPException(status_code=500, detail="Failed to create user account. Please try again.")
+        logger.error("Session creation error during email verification for %s: %s", normalized_email, str(e))
+        raise HTTPException(status_code=500, detail="Failed to create active session. Please sign in.")
 
 
 @router.post("/resend-verification", dependencies=[Depends(rate_limiter(limit=5, window_seconds=60, key_prefix="resend_verification"))])

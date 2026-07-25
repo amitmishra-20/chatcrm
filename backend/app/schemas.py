@@ -88,12 +88,12 @@ class RegisterInitiateResponse(BaseModel):
 class VerifyEmailInput(BaseModel):
     email: EmailStr
     otp: str = Field(..., min_length=6, max_length=6)
-    user_id: str = Field(..., min_length=3, max_length=64)
-    first_name: str = Field(..., min_length=1, max_length=100)
-    last_name: str = Field(..., min_length=1, max_length=100)
-    mobile_number: str = Field(..., min_length=8, max_length=30)
-    password: str = Field(..., min_length=8, max_length=64)
-    role: str = Field(..., pattern="^(customer|business)$")
+    user_id: str | None = None
+    first_name: str | None = None
+    last_name: str | None = None
+    mobile_number: str | None = None
+    password: str | None = None
+    role: str | None = None
     business_name: str | None = None
     gst_number: str | None = None
 
