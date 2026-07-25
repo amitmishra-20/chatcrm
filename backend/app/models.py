@@ -107,6 +107,8 @@ class Message(Base):
     message_type: Mapped[str] = mapped_column(String(40), default="text")
     content: Mapped[str] = mapped_column(Text)
     file_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="sent")
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     deleted_content: Mapped[str | None] = mapped_column(Text, nullable=True)

@@ -165,6 +165,9 @@ class MessageOut(BaseModel):
     receiver_id: int
     content: str
     message_type: str
+    status: str = "sent"
+    delivered_at: datetime | None = None
+    read_at: datetime | None = None
     created_at: datetime
 
 class QuotationItemIn(BaseModel):

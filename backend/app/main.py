@@ -96,6 +96,10 @@ def seed_admin_user():
             conn.execute(text("ALTER TABLE messages ADD COLUMN is_deleted BOOLEAN DEFAULT 0"))
         if "deleted_content" not in existing_message_cols:
             conn.execute(text("ALTER TABLE messages ADD COLUMN deleted_content TEXT"))
+        if "status" not in existing_message_cols:
+            conn.execute(text("ALTER TABLE messages ADD COLUMN status VARCHAR(20) DEFAULT 'sent'"))
+        if "delivered_at" not in existing_message_cols:
+            conn.execute(text("ALTER TABLE messages ADD COLUMN delivered_at TIMESTAMP"))
 
         # Migration: ensure orders.quotation_id is nullable for direct orders
         order_info = conn.execute(text("PRAGMA table_info(orders)")).fetchall()

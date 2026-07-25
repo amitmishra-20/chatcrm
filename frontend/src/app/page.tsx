@@ -1572,6 +1572,22 @@ export default function Home() {
         }
         return;
       }
+      if (msg.type === "read_ack") {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.sender_id === currentUser?.id ? { ...m, status: "read", read_at: msg.read_at || new Date().toISOString() } : m
+          )
+        );
+        return;
+      }
+      if (msg.type === "delivered_ack") {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.sender_id === currentUser?.id && m.status === "sent" ? { ...m, status: "delivered" } : m
+          )
+        );
+        return;
+      }
       if (msg.type === "delete") {
         setMessages((prev) => prev.filter((m) => m.id !== msg.message_id));
         db.initDb().then((idb) => {

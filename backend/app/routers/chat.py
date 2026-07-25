@@ -26,11 +26,19 @@ class ConnectionManager:
     def __init__(self):
         self.connections: dict[int, list[WebSocket]] = defaultdict(list)
         self.online_users: dict[int, set[int]] = defaultdict(set)
+        self.user_sockets: dict[int, set[WebSocket]] = defaultdict(set)
+
+    def is_user_online(self, user_id: int) -> bool:
+        return len(self.user_sockets.get(user_id, set())) > 0
+
+    def is_user_in_chat(self, conversation_id: int, user_id: int) -> bool:
+        return user_id in self.online_users.get(conversation_id, set())
 
     async def connect(self, conversation_id: int, user_id: int, websocket: WebSocket):
         await websocket.accept()
         self.connections[conversation_id].append(websocket)
         self.online_users[conversation_id].add(user_id)
+        self.user_sockets[user_id].add(websocket)
         await self.broadcast(conversation_id, {
             "type": "status",
             "user_id": user_id,
@@ -41,8 +49,12 @@ class ConnectionManager:
         conns = self.connections.get(conversation_id, [])
         if websocket in conns:
             conns.remove(websocket)
-        if user_id in self.online_users[conversation_id]:
+        if user_id in self.online_users.get(conversation_id, set()):
             self.online_users[conversation_id].remove(user_id)
+        if websocket in self.user_sockets.get(user_id, set()):
+            self.user_sockets[user_id].remove(websocket)
+            if not self.user_sockets[user_id]:
+                del self.user_sockets[user_id]
         await self.broadcast(conversation_id, {
             "type": "status",
             "user_id": user_id,
@@ -58,6 +70,37 @@ class ConnectionManager:
 
 
 manager = ConnectionManager()
+
+
+def determine_message_status(db: Session, conversation_id: int, receiver_id: int) -> tuple[str, datetime | None, datetime | None]:
+    """
+    Calculates WhatsApp-style message delivery status:
+    - "read": Recipient is actively inside this specific chat room (Blue Double Tick)
+    - "delivered": Recipient is logged in / online in app / active user session (Grey Double Tick)
+    - "sent": Recipient is offline / network off / not logged in (Single Grey Tick)
+    """
+    now = datetime.utcnow()
+    # 1. Receiver is active inside this conversation room -> "read" (Blue Double Tick)
+    if manager.is_user_in_chat(conversation_id, receiver_id):
+        return ("read", now, now)
+
+    # 2. Receiver has active WebSocket connection -> "delivered" (Grey Double Tick)
+    if manager.is_user_online(receiver_id):
+        return ("delivered", now, None)
+
+    # 3. Receiver has an active UserSession in DB -> "delivered" (Grey Double Tick)
+    from app.models import UserSession
+    from datetime import UTC
+    active_session = db.query(UserSession).filter(
+        UserSession.user_id == receiver_id,
+        UserSession.is_active.is_(True),
+        UserSession.expires_at > datetime.now(UTC)
+    ).first()
+    if active_session:
+        return ("delivered", now, None)
+
+    # 4. Receiver is offline / net not on / not logged in -> "sent" (Single Grey Tick)
+    return ("sent", None, None)
 
 
 def _get_conversation_or_404(db: Session, conversation_id: int, user: User) -> Conversation:
@@ -169,15 +212,28 @@ def list_conversations(db: Session = Depends(get_db), user: User = Depends(get_c
 
 
 @router.post("/conversations/{conversation_id}/read")
-def mark_conversation_as_read(conversation_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+async def mark_conversation_as_read(conversation_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     conversation = _get_conversation_or_404(db, conversation_id, user)
+    now = datetime.utcnow()
     
     # Mark messages as read
     db.query(Message).filter(
         Message.conversation_id == conversation_id,
         Message.receiver_id == user.id,
         Message.read_at.is_(None)
-    ).update({Message.read_at: datetime.utcnow()}, synchronize_session=False)
+    ).update({
+        Message.read_at: now,
+        Message.status: "read",
+        Message.delivered_at: Message.delivered_at or now
+    }, synchronize_session=False)
+
+    # Broadcast read_ack to connected clients so sender gets Blue Double Ticks in real time
+    await manager.broadcast(conversation_id, {
+        "type": "read_ack",
+        "conversation_id": conversation_id,
+        "user_id": user.id,
+        "read_at": now.isoformat()
+    })
     
     # Mark related notifications from this peer as read
     peer_id = conversation.participant_2_id if conversation.participant_1_id == user.id else conversation.participant_1_id
@@ -321,12 +377,17 @@ async def send_message(
         raise HTTPException(status_code=400, detail="Message content is required")
 
     receiver_id = conversation.participant_2_id if conversation.participant_1_id == user.id else conversation.participant_1_id
+    status_val, delivered_at, read_at = determine_message_status(db, conversation_id, receiver_id)
+
     msg = Message(
         conversation_id=conversation_id,
         sender_id=user.id,
         receiver_id=receiver_id,
         content=content,
         message_type=str(payload.get("message_type") or "text"),
+        status=status_val,
+        delivered_at=delivered_at,
+        read_at=read_at,
         created_at=datetime.utcnow(),
     )
     db.add(msg)
@@ -343,6 +404,9 @@ async def send_message(
             "receiver_id": receiver_id,
             "content": content,
             "message_type": msg.message_type,
+            "status": msg.status,
+            "delivered_at": msg.delivered_at.isoformat() if msg.delivered_at else None,
+            "read_at": msg.read_at.isoformat() if msg.read_at else None,
             "created_at": msg.created_at.isoformat(),
         },
     )
@@ -530,10 +594,38 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int):
 
         await manager.connect(conversation_id, user.id, websocket)
 
-        # Broadcast initial online status checklist
+        # Update any unread messages received by user in this conversation to "read"
+        now = datetime.utcnow()
+        db.query(Message).filter(
+            Message.conversation_id == conversation_id,
+            Message.receiver_id == user.id,
+            Message.read_at.is_(None)
+        ).update({
+            Message.read_at: now,
+            Message.status: "read",
+            Message.delivered_at: Message.delivered_at or now
+        }, synchronize_session=False)
+
+        # Update any "sent" messages received by user across conversations to "delivered"
+        db.query(Message).filter(
+            Message.receiver_id == user.id,
+            Message.status == "sent"
+        ).update({
+            Message.status: "delivered",
+            Message.delivered_at: now
+        }, synchronize_session=False)
+        db.commit()
+
+        # Broadcast initial online status checklist and read_ack to room
         await websocket.send_json({
             "type": "status_initial",
             "online_users": list(manager.online_users[conversation_id])
+        })
+        await manager.broadcast(conversation_id, {
+            "type": "read_ack",
+            "conversation_id": conversation_id,
+            "user_id": user.id,
+            "read_at": now.isoformat()
         })
 
         while True:
@@ -546,13 +638,25 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int):
             if content == "__typing__" or content == "__stop_typing__" or content.startswith("__seen__:"):
                 if content.startswith("__seen__:"):
                     try:
+                        seen_now = datetime.utcnow()
                         # Mark all unread messages received by user in this conversation up to this point as read
                         db.query(Message).filter(
                             Message.conversation_id == conversation_id,
                             Message.receiver_id == user.id,
                             Message.read_at.is_(None)
-                        ).update({Message.read_at: datetime.utcnow()}, synchronize_session=False)
+                        ).update({
+                            Message.read_at: seen_now,
+                            Message.status: "read",
+                            Message.delivered_at: Message.delivered_at or seen_now
+                        }, synchronize_session=False)
                         db.commit()
+
+                        await manager.broadcast(conversation_id, {
+                            "type": "read_ack",
+                            "conversation_id": conversation_id,
+                            "user_id": user.id,
+                            "read_at": seen_now.isoformat()
+                        })
                         try:
                             push_clear_notification(db, user.id, conversation_id)
                         except Exception:
@@ -634,12 +738,17 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int):
                     pass
                 continue
 
+            status_val, delivered_at, read_at = determine_message_status(db, conversation_id, receiver_id)
+
             msg = Message(
                 conversation_id=conversation_id,
                 sender_id=user.id,
                 receiver_id=receiver_id,
                 content=content,
                 message_type="text",
+                status=status_val,
+                delivered_at=delivered_at,
+                read_at=read_at,
                 created_at=datetime.utcnow(),
             )
             db.add(msg)
@@ -669,6 +778,9 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int):
                     "receiver_id": receiver_id,
                     "content": content,
                     "message_type": "text",
+                    "status": msg.status,
+                    "delivered_at": msg.delivered_at.isoformat() if msg.delivered_at else None,
+                    "read_at": msg.read_at.isoformat() if msg.read_at else None,
                     "created_at": msg.created_at.isoformat(),
                 },
             )

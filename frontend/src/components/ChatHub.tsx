@@ -1143,15 +1143,23 @@ export default function ChatHub({
                   <span>{formatToLocaleTimeString(msg.created_at, { hour: '2-digit', minute: '2-digit' })}</span>
                   {isMe && (
                     msg.isSending ? (
-                      <span className="text-slate-400 animate-pulse" title="Queued offline">
+                      <span className="text-slate-400 animate-pulse" title="Sending...">
                         <svg className="h-3 w-3 stroke-current fill-none inline-block" viewBox="0 0 24 24">
                           <circle cx="12" cy="12" r="10" strokeWidth="2.5" />
                           <path d="M12 6v6l4 2" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
                       </span>
+                    ) : (msg.status === "read" || msg.read_at) ? (
+                      <span className="text-[#53bdeb]" title="Read (Blue double tick)">
+                        <CheckCheck className="h-3.5 w-3.5 stroke-[2.5]" />
+                      </span>
+                    ) : msg.status === "delivered" ? (
+                      <span className="text-slate-400" title="Delivered (Double tick)">
+                        <CheckCheck className="h-3.5 w-3.5 stroke-[2]" />
+                      </span>
                     ) : (
-                      <span className="text-indigo-500">
-                        <CheckCheck className="h-3 w-3" />
+                      <span className="text-slate-400" title="Sent (Single tick)">
+                        <Check className="h-3.5 w-3.5 stroke-[2]" />
                       </span>
                     )
                   )}
