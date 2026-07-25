@@ -8,18 +8,19 @@ from app.security import hash_password
 def db_session():
     from sqlalchemy import text
     Base.metadata.create_all(bind=engine)
-    with engine.begin() as conn:
-        order_info = conn.execute(text("PRAGMA table_info(orders)")).fetchall()
-        for col in order_info:
-            if col[1] == "quotation_id" and col[3] == 1:
-                conn.execute(text("PRAGMA foreign_keys=OFF;"))
-                conn.execute(text("CREATE TABLE orders_tmp AS SELECT * FROM orders;"))
-                conn.execute(text("DROP TABLE orders;"))
-                Base.metadata.tables["orders"].create(conn)
-                conn.execute(text("INSERT INTO orders SELECT * FROM orders_tmp;"))
-                conn.execute(text("DROP TABLE orders_tmp;"))
-                conn.execute(text("PRAGMA foreign_keys=ON;"))
-                break
+    if engine.url.drivername.startswith("sqlite"):
+        with engine.begin() as conn:
+            order_info = conn.execute(text("PRAGMA table_info(orders)")).fetchall()
+            for col in order_info:
+                if col[1] == "quotation_id" and col[3] == 1:
+                    conn.execute(text("PRAGMA foreign_keys=OFF;"))
+                    conn.execute(text("CREATE TABLE orders_tmp AS SELECT * FROM orders;"))
+                    conn.execute(text("DROP TABLE orders;"))
+                    Base.metadata.tables["orders"].create(conn)
+                    conn.execute(text("INSERT INTO orders SELECT * FROM orders_tmp;"))
+                    conn.execute(text("DROP TABLE orders_tmp;"))
+                    conn.execute(text("PRAGMA foreign_keys=ON;"))
+                    break
     db = SessionLocal()
     try:
         yield db
