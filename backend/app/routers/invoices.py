@@ -39,13 +39,13 @@ def update_payment_status(
         invoice.amount_paid = min(paid, float(invoice.grand_total or 0))
 
     payment_status = str(payload.get("payment_status", "")).strip().lower()
-    if payment_status and payment_status not in {"pending", "paid", "partial", "overdue"}:
+    if payment_status and payment_status not in {"pending", "paid", "partial", "overdue", "payment_submitted"}:
         raise HTTPException(status_code=400, detail="Invalid payment_status")
 
     if invoice.amount_paid >= float(invoice.grand_total or 0):
-        invoice.payment_status = "paid"
+        invoice.payment_status = payment_status or "paid"
     elif invoice.amount_paid > 0:
-        invoice.payment_status = "partial"
+        invoice.payment_status = payment_status or "partial"
     else:
         invoice.payment_status = payment_status or "pending"
 
@@ -56,7 +56,7 @@ def update_payment_status(
         db,
         order.customer_id,
         "Invoice Payment Update",
-        f"Invoice {invoice.invoice_number} status updated to {payment_status}",
+        f"Invoice {invoice.invoice_number} status updated to {invoice.payment_status}",
     )
 
     return {
@@ -74,7 +74,7 @@ def pay_invoice_customer(
     invoice_id: int,
     payload: dict,
     db: Session = Depends(get_db),
-    user: User = Depends(require_roles(UserRole.CUSTOMER.value, UserRole.ADMIN.value)),
+    user: User = Depends(get_current_user),
 ):
     invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
     if not invoice:
@@ -84,7 +84,7 @@ def pay_invoice_customer(
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
-    if user.role == UserRole.CUSTOMER.value and order.customer_id != user.id:
+    if user.id not in [order.customer_id, order.business_id] and user.role != UserRole.ADMIN.value:
         raise HTTPException(status_code=403, detail="Not your invoice")
 
     payment_method = str(payload.get("payment_method") or "UPI").strip().upper()
@@ -92,24 +92,19 @@ def pay_invoice_customer(
     if amount <= 0:
         raise HTTPException(status_code=400, detail="Invalid payment amount")
 
-    invoice.amount_paid = min(float(invoice.amount_paid or 0) + amount, float(invoice.grand_total or 0))
-    invoice.balance_due = max(0.0, float(invoice.grand_total or 0) - float(invoice.amount_paid or 0))
-
-    if invoice.balance_due <= 0:
-        invoice.payment_status = "paid"
-    else:
-        invoice.payment_status = "partial"
+    # Set status to payment_submitted pending business verification
+    invoice.payment_status = "payment_submitted"
 
     push_notification(
         db,
         order.business_id,
-        "Invoice Payment Received",
-        f"Payment of {amount:.2f} INR received via {payment_method} for Invoice {invoice.invoice_number}",
+        "Invoice Payment Submitted",
+        f"Customer submitted payment of {amount:.2f} INR via {payment_method} for Invoice {invoice.invoice_number}. Business confirmation required.",
     )
     db.commit()
 
     return {
-        "message": f"Payment of {amount} processed successfully via {payment_method}.",
+        "message": f"Payment submission of {amount} INR received via {payment_method}. Awaiting business confirmation.",
         "invoice_number": invoice.invoice_number,
         "payment_status": invoice.payment_status,
         "amount_paid": invoice.amount_paid,

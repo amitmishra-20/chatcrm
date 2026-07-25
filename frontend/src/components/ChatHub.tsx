@@ -857,7 +857,7 @@ export default function ChatHub({
                       </div>
                       <div className="flex items-center justify-between border-t pt-2.5">
                         <span className="font-bold text-sm text-indigo-600">{formatCurrency(msg.parsed.unit_price)}</span>
-                        {role === "customer" && (
+                        {(msg.sender_id !== currentUser?.id) && (
                           <Button
                             size="sm"
                             className="h-8 text-[11px] font-semibold bg-indigo-50 text-indigo-600 hover:bg-indigo-100 border-none px-3 rounded-lg shadow-none"
@@ -978,31 +978,27 @@ export default function ChatHub({
                       </div>
 
                       {/* Interactive workflow buttons */}
-                      <div className="space-y-2 pt-2 border-t border-slate-100">
-                        {/* Customer Actions */}
-                        {role === "customer" && (currentStatus === "sent" || currentStatus === "counter_offer" || currentStatus === "negotiating") && (
+                      {["sent", "viewed", "counter_offer", "negotiating", "accepted"].includes(currentStatus) && (
+                        <div className="space-y-2 pt-2 border-t border-slate-100">
+                          {currentStatus === "counter_offer" && (
+                            <p className="text-[10px] text-amber-700 font-semibold flex items-center gap-1.5 bg-amber-50 p-2.5 rounded-xl border border-amber-100/50">
+                              <TrendingUp className="h-3.5 w-3.5" /> Counter-offer / Negotiation in progress.
+                            </p>
+                          )}
                           <div className="flex flex-col gap-2">
                             <div className="flex gap-2">
-                              <Button
-                                size="sm"
-                                className="flex-1 text-xs h-9.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-[0_4px_12px_rgba(99,102,241,0.15)] transition-all"
-                                onClick={() => setShowAddrBox((prev) => ({ ...prev, [msg.parsed.quotation_id]: !prev[msg.parsed.quotation_id] }))}
-                              >
-                                Accept & Confirm
-                              </Button>
-                              
-                              {/* Finalize offer if the last offer came from business */}
+                              {/* Finalize offer if the last offer came from the other participant */}
                               {(() => {
                                 const list = offersByQuotation[msg.parsed.quotation_id] || [];
                                 const latest = list[list.length - 1];
-                                if (latest && latest.sender_role === "business") {
+                                if (latest && latest.sender_id !== currentUser?.id) {
                                   return (
                                     <Button
                                       size="sm"
                                       className="flex-1 text-xs h-9.5 bg-emerald-600 hover:bg-emerald-700 text-white border-none font-bold rounded-xl shadow-[0_4px_12px_rgba(16,185,129,0.15)] transition-all"
                                       onClick={() => onFinalizeOffer(msg.parsed.quotation_id, latest.id)}
                                     >
-                                      Finalize Offer
+                                      Finalize Offer ({formatCurrency(latest.proposed_amount)})
                                     </Button>
                                   );
                                 }
@@ -1012,71 +1008,32 @@ export default function ChatHub({
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="text-xs h-9.5 px-4 font-bold border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 rounded-xl shadow-none transition-all"
+                                className="flex-1 text-xs h-9.5 font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-all shadow-none"
+                                onClick={() => setShowCounterBox((prev) => ({ ...prev, [msg.parsed.quotation_id]: !prev[msg.parsed.quotation_id] }))}
+                              >
+                                {showCounterBox[msg.parsed.quotation_id] ? "Hide Counter Form" : "Propose Counter Offer"}
+                              </Button>
+
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="text-xs h-9.5 px-3 font-bold border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 rounded-xl shadow-none transition-all"
                                 onClick={() => onRespondQuotation(msg.parsed.quotation_id, "reject")}
                               >
                                 Reject
                               </Button>
                             </div>
+
                             <Button
                               size="sm"
-                              variant="outline"
-                              className="text-xs h-9.5 w-full font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-all shadow-none"
-                              onClick={() => setShowCounterBox((prev) => ({ ...prev, [msg.parsed.quotation_id]: !prev[msg.parsed.quotation_id] }))}
+                              className="w-full bg-linear-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white font-bold text-xs h-9.5 rounded-xl shadow-[0_4px_12px_rgba(99,102,241,0.2)] transition-all"
+                              onClick={() => setShowAddrBox((prev) => ({ ...prev, [msg.parsed.quotation_id]: !prev[msg.parsed.quotation_id] }))}
                             >
-                              Propose Counter Offer
+                              {showAddrBox[msg.parsed.quotation_id] ? "Hide Order Form" : "Confirm & Convert to Order"}
                             </Button>
                           </div>
-                        )}
-
-                        {/* Business Actions for counter offer */}
-                        {role === "business" && (currentStatus === "sent" || currentStatus === "counter_offer" || currentStatus === "negotiating") && (
-                          <div className="space-y-2">
-                            {currentStatus === "counter_offer" && (
-                              <p className="text-[10px] text-amber-700 font-semibold flex items-center gap-1.5 bg-amber-50 p-2.5 rounded-xl border border-amber-100/50">
-                                <TrendingUp className="h-3.5 w-3.5" /> Counter-offer received.
-                              </p>
-                            )}
-                            <div className="flex flex-col gap-2">
-                              <div className="flex gap-2">
-                                {/* Finalize offer if the last offer came from customer */}
-                                {(() => {
-                                  const list = offersByQuotation[msg.parsed.quotation_id] || [];
-                                  const latest = list[list.length - 1];
-                                  if (latest && latest.sender_role === "customer") {
-                                    return (
-                                      <Button
-                                        size="sm"
-                                        className="flex-1 text-xs h-9.5 bg-emerald-600 hover:bg-emerald-700 text-white border-none font-bold rounded-xl shadow-[0_4px_12px_rgba(16,185,129,0.15)] transition-all"
-                                        onClick={() => onFinalizeOffer(msg.parsed.quotation_id, latest.id)}
-                                      >
-                                        Accept & Finalize
-                                      </Button>
-                                    );
-                                  }
-                                  return null;
-                                })()}
-                                
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="flex-1 text-xs h-9.5 font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-all shadow-none"
-                                  onClick={() => setShowCounterBox((prev) => ({ ...prev, [msg.parsed.quotation_id]: !prev[msg.parsed.quotation_id] }))}
-                                >
-                                  Counter Back / Update Offer
-                                </Button>
-                              </div>
-                              <Button
-                                size="sm"
-                                className="w-full bg-linear-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white font-bold text-xs h-9.5 rounded-xl shadow-[0_4px_12px_rgba(99,102,241,0.2)] transition-all"
-                                onClick={() => setShowAddrBox((prev) => ({ ...prev, [msg.parsed.quotation_id]: !prev[msg.parsed.quotation_id] }))}
-                              >
-                                Confirm & Convert Order
-                              </Button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
+                        </div>
+                      )}
 
                       {/* Inline Input Boxes for Counter Offers */}
                       {showCounterBox[msg.parsed.quotation_id] && (

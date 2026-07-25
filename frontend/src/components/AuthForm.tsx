@@ -158,15 +158,22 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
         payload.gst_number = registerData.gst_number.trim() || null;
       }
 
-      await apiRequest<{ status: string; email: string; message: string }>(
+      const res = await apiRequest<{ status: string; email: string; message: string; dev_otp?: string }>(
         "/auth/register",
         "POST",
         payload
       );
 
-      toast.success("OTP Sent", { description: "Verification code sent to your email." });
+      if (res?.dev_otp) {
+        toast.info("Verification Code", { description: `Your 6-digit OTP: ${res.dev_otp}` });
+        setInfo(`Verification OTP: ${res.dev_otp}`);
+        const digits = res.dev_otp.split("");
+        if (digits.length === 6) setOtpDigits(digits);
+      } else {
+        toast.success("OTP Sent", { description: "Verification code sent to your email." });
+        setInfo("Verification code sent to your email.");
+      }
       setUnverifiedEmail(payload.email);
-      setOtpDigits(["", "", "", "", "", ""]);
       setTimerSeconds(300);
       setResendCooldown(30);
       setMode("verify_email");
@@ -239,10 +246,17 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
     setLoading(true);
     try {
       const targetEmail = unverifiedEmail || registerData.email.trim().toLowerCase() || loginUsername.trim();
-      await apiRequest("/auth/resend-verification", "POST", { email: targetEmail });
-      toast.success("OTP Sent", { description: "A new 6-digit code has been sent to your email." });
-      setInfo("A new verification code has been sent to your email.");
-      setOtpDigits(["", "", "", "", "", ""]);
+      const res = await apiRequest<any>("/auth/resend-verification", "POST", { email: targetEmail });
+      if (res?.dev_otp) {
+        toast.info("New Verification Code", { description: `Your 6-digit OTP: ${res.dev_otp}` });
+        setInfo(`New Verification OTP: ${res.dev_otp}`);
+        const digits = res.dev_otp.split("");
+        if (digits.length === 6) setOtpDigits(digits);
+      } else {
+        toast.success("OTP Sent", { description: "A new 6-digit code has been sent to your email." });
+        setInfo("A new verification code has been sent to your email.");
+        setOtpDigits(["", "", "", "", "", ""]);
+      }
       setTimerSeconds(300);
       setResendCooldown(30);
       setTimeout(() => {
@@ -309,11 +323,18 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
     setInfo("");
     setLoading(true);
     try {
-      await apiRequest("/auth/forgot-password", "POST", {
+      const res = await apiRequest<any>("/auth/forgot-password", "POST", {
         user_id_or_email: forgotInput.trim(),
       });
-      setInfo("OTP sent successfully. Check your email.");
-      setResetData((prev) => ({ ...prev, user_id_or_email: forgotInput.trim() }));
+      if (res?.dev_otp) {
+        toast.info("Password Reset OTP", { description: `Your reset code: ${res.dev_otp}` });
+        setInfo(`Password reset OTP: ${res.dev_otp}`);
+        setResetData((prev) => ({ ...prev, user_id_or_email: forgotInput.trim(), otp: res.dev_otp }));
+      } else {
+        toast.success("OTP Sent", { description: "Reset code sent to your registered email." });
+        setInfo("OTP sent successfully. Check your email.");
+        setResetData((prev) => ({ ...prev, user_id_or_email: forgotInput.trim() }));
+      }
       setMode("reset");
     } catch (err) {
       handleError(err);

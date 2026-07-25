@@ -82,6 +82,7 @@ class RegisterInitiateResponse(BaseModel):
     status: str = "otp_sent"
     email: str
     message: str
+    dev_otp: str | None = None
 
 
 class VerifyEmailInput(BaseModel):
@@ -226,6 +227,20 @@ class ProfileUpdateInput(BaseModel):
 
 class OrderStatusUpdate(BaseModel):
     status: str = Field(..., max_length=30)
+
+class DirectOrderItemIn(BaseModel):
+    product_id: int = Field(..., gt=0)
+    quantity: int = Field(..., ge=1)
+    unit_price: float | None = Field(None, ge=0.0)
+
+class DirectOrderCreateInput(BaseModel):
+    customer_id: int | None = Field(None, gt=0)
+    external_customer_name: str | None = Field(None, max_length=100)
+    external_customer_mobile: str | None = Field(None, max_length=30)
+    delivery_address: str = Field(..., min_length=1, max_length=1000)
+    items: list[DirectOrderItemIn]
+    discount: float = Field(0.0, ge=0.0)
+    shipping_charges: float = Field(0.0, ge=0.0)
 
 class ForgotPasswordInput(BaseModel):
     user_id_or_email: str = Field(..., max_length=255)

@@ -769,6 +769,64 @@ def send_verification_otp_email(to_email: str, recipient_name: str, otp_code: st
     return send_email_via_smtp(to_email, subject, body_text, body_html)
 
 
+def send_password_reset_otp_email(to_email: str, recipient_name: str, otp_code: str) -> bool:
+    """
+    Sends the 6-digit OTP verification email for ChatCRM password reset.
+    """
+    subject = "ChatCRM Password Reset Verification Code"
+    full_name = recipient_name.strip() if recipient_name else "User"
+
+    body_text = (
+        f"Hello {full_name},\n\n"
+        "You requested a password reset for your ChatCRM account.\n\n"
+        "Your password reset verification code is:\n\n"
+        f"{otp_code}\n\n"
+        "This code will expire in 15 minutes.\n\n"
+        "If you did not request a password reset, please secure your account immediately.\n\n"
+        "Thank you,\n\n"
+        "The ChatCRM Team"
+    )
+
+    body_html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <style>
+        body {{ font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7fc; margin: 0; padding: 20px; color: #1e293b; }}
+        .container {{ max-width: 520px; margin: 0 auto; background: #ffffff; border-radius: 16px; padding: 32px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); border: 1px solid #e2e8f0; }}
+        .logo {{ font-size: 24px; font-weight: 800; color: #4f46e5; margin-bottom: 24px; display: inline-block; }}
+        .title {{ font-size: 20px; font-weight: 700; color: #0f172a; margin-bottom: 12px; }}
+        .text {{ font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 20px; }}
+        .otp-box {{ background: #f8fafc; border: 2px dashed #6366f1; border-radius: 12px; padding: 18px; text-align: center; margin: 24px 0; }}
+        .otp-code {{ font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #4f46e5; font-family: monospace; }}
+        .footer {{ font-size: 12px; color: #94a3b8; margin-top: 32px; border-top: 1px solid #f1f5f9; padding-top: 16px; text-align: center; }}
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <div class="logo">ChatCRM</div>
+        <div class="title">Password Reset Code</div>
+        <div class="text">Hello <strong>{full_name}</strong>,</div>
+        <div class="text">You requested a password reset for your ChatCRM account. Your verification code is:</div>
+        
+        <div class="otp-box">
+          <div class="otp-code">{otp_code}</div>
+        </div>
+
+        <div class="text">This code will expire in <strong>15 minutes</strong>.</div>
+        <div class="text">If you did not request a password reset, please secure your account immediately.</div>
+
+        <div class="text" style="margin-top: 24px;">Thank you,<br><strong>The ChatCRM Team</strong></div>
+        <div class="footer">&copy; {datetime.now().year} ChatCRM. All rights reserved.</div>
+      </div>
+    </body>
+    </html>
+    """
+
+    return send_email_via_smtp(to_email, subject, body_text, body_html)
+
+
 def generate_secure_6digit_otp() -> str:
     """Generates a cryptographically secure 6-digit OTP string."""
     digits = string.digits
@@ -780,7 +838,7 @@ def hash_otp(otp: str) -> str:
     return hashlib.sha256(otp.encode("utf-8")).hexdigest()
 
 
-def create_and_send_email_otp(db: Session, email: str, full_name: str) -> str:
+def create_and_send_email_otp(db: Session, email: str, full_name: str) -> dict:
     """
     Creates a new 6-digit OTP, stores its SHA256 hash in email_otps table,
     and dispatches the verification email via Hostinger SMTP.
@@ -850,9 +908,9 @@ def create_and_send_email_otp(db: Session, email: str, full_name: str) -> str:
     logger.info("OTP generated for %s (Expires in %d mins)", normalized_email, settings.OTP_EXPIRE_MINUTES)
 
     # 4. Send email via Hostinger SMTP
-    send_verification_otp_email(normalized_email, full_name, otp_code)
+    email_sent = send_verification_otp_email(normalized_email, full_name, otp_code)
     
-    return otp_code
+    return {"otp_code": otp_code, "email_sent": email_sent}
 
 
 def verify_email_otp(db: Session, email: str, user_otp: str) -> bool:

@@ -160,7 +160,7 @@ class Order(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     order_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     tracking_number: Mapped[str] = mapped_column(String(64), unique=True, index=True)
-    quotation_id: Mapped[int] = mapped_column(ForeignKey("quotations.id"), unique=True)
+    quotation_id: Mapped[int | None] = mapped_column(ForeignKey("quotations.id"), nullable=True, unique=True)
     customer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     business_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     total_amount: Mapped[float] = mapped_column(Float)

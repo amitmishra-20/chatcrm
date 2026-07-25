@@ -352,21 +352,24 @@ export default function QuotationsTab({
                   </div>
                 )}
 
-              {role === "customer" && q.status === "accepted" && (
-                <div className="pt-2">
-                  <Input
-                    placeholder="Optional shipping details"
-                    className="max-w-sm text-xs mb-2"
-                    id={`addr-${q.id}`}
-                    value={deliveryAddressByQuotation[q.id] || ""}
-                    onChange={(e) => setDeliveryAddressByQuotation({
-                      ...deliveryAddressByQuotation,
-                      [q.id]: e.target.value
-                    })}
-                  />
-                  <Button size="sm" onClick={() => confirmOrderFromQuotation(q.id, deliveryAddressByQuotation[q.id])}>
-                    Confirm Order
-                  </Button>
+              {["sent", "viewed", "counter_offer", "negotiating", "accepted"].includes(q.status) && (
+                <div className="pt-2 border-t mt-2 space-y-2">
+                  <p className="text-[11px] font-semibold text-slate-700">Convert Quotation to Order</p>
+                  <div className="flex gap-2 items-center">
+                    <Input
+                      placeholder="Enter Delivery Address"
+                      className="text-xs flex-1"
+                      id={`addr-${q.id}`}
+                      value={deliveryAddressByQuotation[q.id] || ""}
+                      onChange={(e) => setDeliveryAddressByQuotation({
+                        ...deliveryAddressByQuotation,
+                        [q.id]: e.target.value
+                      })}
+                    />
+                    <Button size="sm" className="bg-indigo-600 hover:bg-indigo-700 text-white" onClick={() => confirmOrderFromQuotation(q.id, deliveryAddressByQuotation[q.id])}>
+                      Confirm Order
+                    </Button>
+                  </div>
                 </div>
               )}
             </CardContent>

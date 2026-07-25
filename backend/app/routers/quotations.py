@@ -425,7 +425,7 @@ def finalize_negotiation_offer(
 def respond_to_quotation(
     quotation_id: int,
     payload: QuotationRespond,
-    user: User = Depends(require_roles(UserRole.CUSTOMER.value)),
+    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     quotation = db.query(Quotation).filter(Quotation.id == quotation_id, Quotation.customer_id == user.id).first()

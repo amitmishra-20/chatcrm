@@ -97,6 +97,19 @@ def seed_admin_user():
         if "deleted_content" not in existing_message_cols:
             conn.execute(text("ALTER TABLE messages ADD COLUMN deleted_content TEXT"))
 
+        # Migration: ensure orders.quotation_id is nullable for direct orders
+        order_info = conn.execute(text("PRAGMA table_info(orders)")).fetchall()
+        for col in order_info:
+            if col[1] == "quotation_id" and col[3] == 1:
+                conn.execute(text("PRAGMA foreign_keys=OFF;"))
+                conn.execute(text("CREATE TABLE orders_tmp AS SELECT * FROM orders;"))
+                conn.execute(text("DROP TABLE orders;"))
+                Base.metadata.tables["orders"].create(conn)
+                conn.execute(text("INSERT INTO orders SELECT * FROM orders_tmp;"))
+                conn.execute(text("DROP TABLE orders_tmp;"))
+                conn.execute(text("PRAGMA foreign_keys=ON;"))
+                break
+
         conn.commit()
 
     db = SessionLocal()

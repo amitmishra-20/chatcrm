@@ -391,14 +391,11 @@ async def create_quotation_in_chat(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    if user.role != UserRole.BUSINESS.value:
-        raise HTTPException(status_code=403, detail="Only business users can create quotations in chat")
-
     conversation = _get_conversation_or_404(db, conversation_id, user)
     peer_id = conversation.participant_2_id if conversation.participant_1_id == user.id else conversation.participant_1_id
-    customer = db.query(User).filter(User.id == peer_id, User.role == UserRole.CUSTOMER.value, User.is_active.is_(True)).first()
+    customer = db.query(User).filter(User.id == peer_id, User.is_active.is_(True)).first()
     if not customer:
-        raise HTTPException(status_code=400, detail="Chat peer is not an active customer")
+        raise HTTPException(status_code=400, detail="Chat peer not found or inactive")
 
     items = payload.get("items") or []
     if not items:

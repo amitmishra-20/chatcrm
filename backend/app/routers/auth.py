@@ -16,7 +16,7 @@ from app.schemas import (
     UserRegister, ForgotPasswordInput, ResetPasswordInput, Token, UserOut,
     RegisterInitiateResponse, VerifyEmailInput, ResendVerificationInput
 )
-from app.services import create_and_send_email_otp, verify_email_otp
+from app.services import create_and_send_email_otp, send_password_reset_otp_email, verify_email_otp
 from app.security import (
     create_access_token,
     hash_password,
@@ -77,14 +77,16 @@ def register(
 
     # 4. Generate 6-digit OTP, save to DB, and send Hostinger SMTP email
     recipient_name = f"{payload.first_name} {payload.last_name}"
-    create_and_send_email_otp(db, normalized_email, recipient_name)
+    otp_res = create_and_send_email_otp(db, normalized_email, recipient_name)
+    dev_otp = otp_res["otp_code"] if not otp_res.get("email_sent") else None
 
     logger.info("Registration initiated for email: %s (OTP sent)", normalized_email)
 
     return RegisterInitiateResponse(
         status="otp_sent",
         email=normalized_email,
-        message="Verification code sent to your email. Please enter the 6-digit OTP to complete registration."
+        message="Verification code sent to your email. Please enter the 6-digit OTP to complete registration.",
+        dev_otp=dev_otp,
     )
 
 
@@ -182,12 +184,14 @@ def resend_verification(
     else:
         recipient_name = "User"
 
-    create_and_send_email_otp(db, normalized_email, recipient_name)
-    
+    otp_res = create_and_send_email_otp(db, normalized_email, recipient_name)
+    dev_otp = otp_res["otp_code"] if not otp_res.get("email_sent") else None
+
     return {
         "status": "otp_sent",
         "email": normalized_email,
-        "message": "Verification code sent to your email."
+        "message": "Verification code sent to your email.",
+        "dev_otp": dev_otp,
     }
 
 
@@ -455,15 +459,17 @@ def forgot_password(
     db.add(db_otp)
     db.commit()
 
-    # Log/print OTP in console instead of returning it in response payload
-    print("\n" + "="*50)
-    print(f"SMTP SIMULATOR: Sending OTP Email to {user.email}")
-    print(f"OTP Code: {otp}")
-    print(f"Expires at: {expires_at.strftime('%Y-%m-%d %H:%M:%S')} UTC")
-    print("="*50 + "\n")
+    # Send Password Reset OTP Email via SMTP
+    recipient_name = f"{user.first_name} {user.last_name}".strip()
+    email_sent = send_password_reset_otp_email(user.email, recipient_name, otp)
 
-    logger.info(f"Password reset OTP generated and logged for user: {user.user_id}")
-    return {"message": "If the account exists, an OTP has been generated."}
+    # Log OTP for backend console tracing
+    logger.info("Password reset OTP generated for %s (email_sent=%s)", user.user_id, email_sent)
+
+    return {
+        "message": "If the account exists, an OTP has been generated and sent to your email.",
+        "dev_otp": otp if not email_sent else None,
+    }
 
 
 @router.post("/reset-password", dependencies=[Depends(rate_limiter(limit=5, window_seconds=60, key_prefix="reset_password"))])

@@ -132,7 +132,12 @@ export default function InvoicesTab({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 md:gap-3">
-              {role === "customer" && i.payment_status !== "paid" && (
+              {role === "customer" && i.payment_status === "payment_submitted" && (
+                <span className="text-xs font-semibold text-amber-700 bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-200">
+                  Payment Submitted (Pending Business Confirmation)
+                </span>
+              )}
+              {role === "customer" && i.payment_status !== "paid" && i.payment_status !== "payment_submitted" && (
                 <Button
                   size="sm"
                   className="h-9 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg px-3.5 shadow-2xs"
@@ -147,8 +152,17 @@ export default function InvoicesTab({
               )}
               {(role === "business" || role === "admin") && (
                 <div className="flex flex-wrap items-center gap-2">
+                  {i.payment_status === "payment_submitted" && (
+                    <Button
+                      size="sm"
+                      className="h-9 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg px-3.5 shadow-xs"
+                      onClick={() => updateInvoicePaymentStatus(i.id, "paid", Number(i.grand_total))}
+                    >
+                      Approve & Confirm Payment
+                    </Button>
+                  )}
                   <select
-                    className="bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary/30 transition-all h-9 cursor-pointer w-28 text-slate-800"
+                    className="bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-primary/30 transition-all h-9 cursor-pointer w-32 text-slate-800"
                     value={i.payment_status || "pending"}
                     onChange={(e) => {
                       const newStatus = e.target.value;
@@ -158,6 +172,7 @@ export default function InvoicesTab({
                     }}
                   >
                     <option value="pending">pending</option>
+                    <option value="payment_submitted">payment_submitted</option>
                     <option value="partial">partial</option>
                     <option value="paid">paid</option>
                     <option value="overdue">overdue</option>

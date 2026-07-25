@@ -501,6 +501,7 @@ export default function Home() {
   }, []);
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [peerProducts, setPeerProducts] = useState<Product[]>([]);
   const [quotations, setQuotations] = useState<Quotation[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
   const [invoices, setInvoices] = useState<any[]>([]);
@@ -1439,7 +1440,7 @@ export default function Home() {
   }, [role, selectedConversationMeta, businessConversations]);
 
   useEffect(() => {
-    if (!token || role !== "customer" || !selectedBusinessCatalogId) return;
+    if (!token || !selectedBusinessCatalogId) return;
     apiRequest<Product[]>(
       `/products?business_id=${selectedBusinessCatalogId}`,
       "GET",
@@ -1448,7 +1449,27 @@ export default function Home() {
     )
       .then((data) => setProducts(data))
       .catch(() => setProducts([]));
-  }, [token, role, selectedBusinessCatalogId]);
+  }, [token, selectedBusinessCatalogId]);
+
+  useEffect(() => {
+    if (!token || !selectedConversationMeta?.peer_id) {
+      setPeerProducts([]);
+      return;
+    }
+    const peerId = selectedConversationMeta.peer_id;
+    if (currentUser && peerId === currentUser.id) {
+      setPeerProducts([]);
+      return;
+    }
+    apiRequest<Product[]>(
+      `/products?business_id=${peerId}`,
+      "GET",
+      undefined,
+      token,
+    )
+      .then((data) => setPeerProducts(data || []))
+      .catch(() => setPeerProducts([]));
+  }, [token, selectedConversationMeta?.peer_id, currentUser?.id]);
 
   useEffect(() => {
     // Reset quotation drafts when switching conversation
@@ -2231,6 +2252,36 @@ export default function Home() {
     await authedLoad();
   };
 
+  const handleCreateDirectOrder = async (payload: {
+    delivery_address: string;
+    items: { product_id: number; quantity: number; unit_price: number }[];
+    discount: number;
+    shipping_charges: number;
+  }) => {
+    if (!selectedConversation) return;
+    const peerId = selectedConversationMeta?.peer_id;
+    if (!peerId) {
+      notifyWarning("Select a chat participant first");
+      return;
+    }
+
+    const res = await apiRequest<any>(
+      "/orders/create",
+      "POST",
+      {
+        customer_id: peerId,
+        delivery_address: payload.delivery_address,
+        items: payload.items,
+        discount: payload.discount,
+        shipping_charges: payload.shipping_charges,
+      },
+      token,
+    );
+
+    notifySuccess(`Direct Order #${res.order_code || res.order_id} created successfully!`);
+    await authedLoad();
+  };
+
   const respondQuotation = async (
     id: number,
     action: "accept" | "reject" | "negotiate",
@@ -2553,13 +2604,16 @@ export default function Home() {
     if (!businessId && selectedConversation) {
       businessId = selectedConversationMeta?.peer_id || null;
     }
+    if (!businessId && (product as any).business_id) {
+      businessId = (product as any).business_id;
+    }
 
-    if (role !== "customer" || !businessId) {
-      notifyWarning("Select a business first");
+    if (!businessId) {
+      notifyWarning("Select a business partner first");
       return;
     }
 
-    let conversationId = businessConversations.find(
+    let conversationId = conversations.find(
       (conversation) => conversation.peer_id === businessId,
     )?.conversation_id;
 
@@ -2573,7 +2627,7 @@ export default function Home() {
       conversationId = created.conversation_id;
     }
 
-    const text = `Quotation request for ${product.name} (${product.product_id}) | Qty: 1 | Please share best offer.`;
+    const text = `Quotation request for ${product.name} (${product.product_id || product.id}) | Qty: 1 | Please share best offer.`;
     await apiRequest(
       `/chat/messages/${conversationId}`,
       "POST",
@@ -2583,7 +2637,7 @@ export default function Home() {
 
     setSelectedConversation(conversationId);
     setActiveTab("chat");
-    notifySuccess("Quotation request sent to business");
+    notifySuccess("Quotation request sent to business partner");
     await authedLoad();
   };
 
@@ -3732,6 +3786,7 @@ export default function Home() {
                         orders={orders}
                         invoices={invoices}
                         products={products}
+                        peerProducts={peerProducts}
                         chatQuoteValidity={chatQuoteValidity}
                         setChatQuoteValidity={setChatQuoteValidity}
                         chatQuoteDiscount={chatQuoteDiscount}
@@ -3743,6 +3798,7 @@ export default function Home() {
                         onSendProductCard={handleSendProductCard}
                         onSendChatQuotation={saveChatQuotation}
                         onRequestQuotation={requestQuotationForProduct}
+                        onSendDirectOrder={handleCreateDirectOrder}
                         onViewQuotation={(q) => {
                           setSelectedConversation(null); // Deselect chat to view details
                           setActiveTab("quotations");
