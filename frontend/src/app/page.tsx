@@ -435,6 +435,7 @@ export default function Home() {
   const notifiedIdsRef = useRef<Set<number>>(new Set());
   const dismissedToastIdsRef = useRef<Set<string>>(new Set());
   const shownToastKeysRef = useRef<Set<string>>(new Set());
+  const selectedConversationRef = useRef<number | null>(null);
 
   const [activeToast, setActiveToast] = useState<ToastNotificationItem | null>(null);
 
@@ -452,10 +453,11 @@ export default function Home() {
   const triggerNotificationToast = useCallback((item: ToastNotificationItem) => {
     const toastId = String(item.id);
     const toastKey = `${item.conversation_id}_${item.id}_${item.message_preview}`;
+    const currentConvId = selectedConversationRef.current;
 
     if (
-      selectedConversation &&
-      Number(item.conversation_id) === Number(selectedConversation) &&
+      currentConvId &&
+      Number(item.conversation_id) === Number(currentConvId) &&
       activeTabRef.current === "chat" &&
       !document.hidden
     ) {
@@ -471,7 +473,7 @@ export default function Home() {
 
     shownToastKeysRef.current.add(toastKey);
     setActiveToast(item);
-  }, [selectedConversation]);
+  }, []);
 
   useEffect(() => {
     if (typeof window !== "undefined" && "Notification" in window) {
@@ -623,6 +625,7 @@ export default function Home() {
   >(null);
 
   useEffect(() => {
+    selectedConversationRef.current = selectedConversation;
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
       if (selectedConversation) {
