@@ -874,8 +874,12 @@ export default function Home() {
             }
             return prev;
           });
-        } catch (err) {
+        } catch (err: any) {
           console.error(`Failed to sync outbox message ${item.temp_id}:`, err);
+          const errMsg = String(err?.message || "");
+          if (errMsg.includes("Conversation not found") || errMsg.includes("404") || errMsg.includes("not found")) {
+            await db.removeFromOutbox(item.temp_id).catch(() => {});
+          }
         }
       }
     } catch (err) {
