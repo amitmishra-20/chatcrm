@@ -1735,7 +1735,7 @@ export default function Home() {
 
         if (document.hidden || activeTabRef.current !== "chat" || selectedConversation !== msg.conversation_id) {
           const conv = conversations.find((c) => c.conversation_id === msg.conversation_id);
-          const senderName = conv ? (conv.peer_business_name || conv.peer_name || conv.peer_email) : "Partner";
+          const senderName = conv ? (conv.peer_business_name || conv.peer_name || conv.peer_email || "Partner") : "Partner";
 
           notifyBrowser("New Chat Message", `New message from ${senderName}: ${textToShow}`);
 
