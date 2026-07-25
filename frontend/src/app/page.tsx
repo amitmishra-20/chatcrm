@@ -1718,6 +1718,9 @@ export default function Home() {
             })
             .catch(() => {});
         }
+
+        // Trigger real-time data sync for other tabs/state
+        authedLoad().catch(() => {});
       }
 
       if (!isSystemMsg && msg.sender_id !== currentUser?.id) {
@@ -4018,6 +4021,7 @@ export default function Home() {
             <div className="animate-in fade-in duration-150 w-full h-full">
               <OrdersTab
                 role={role}
+                currentUser={currentUser}
                 orderFilter={orderFilter}
                 setOrderFilter={setOrderFilter}
                 orderView={orderView}

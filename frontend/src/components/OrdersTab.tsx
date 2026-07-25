@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 
 interface OrdersTabProps {
   role: string;
+  currentUser?: any;
   orderFilter: string;
   setOrderFilter: (val: string) => void;
   orderView: "list" | "board";
@@ -21,6 +22,7 @@ interface OrdersTabProps {
 
 export default function OrdersTab({
   role,
+  currentUser,
   orderFilter,
   setOrderFilter,
   orderView,
@@ -100,7 +102,7 @@ export default function OrdersTab({
                 <div className="flex gap-3 items-center">
                   <span className="font-bold text-[#2A304A]">{formatCurrency(o.total_amount)}</span>
                   <UiBadge variant={statusTone(o.status)}>{o.status}</UiBadge>
-                  {(role === "business" || role === "admin") && (
+                  {(role === "admin" || (role === "business" && o.business_id === currentUser?.id)) && (
                     <select
                       className="soft-input-sm max-w-[150px]"
                       value={o.status}
@@ -131,7 +133,7 @@ export default function OrdersTab({
                     <p className="text-slate-500 font-mono text-[9px]">{o.tracking_number}</p>
                     <p className="font-bold text-primary">{formatCurrency(o.total_amount)}</p>
                     
-                    {(role === "business" || role === "admin") && (
+                    {(role === "admin" || (role === "business" && o.business_id === currentUser?.id)) && (
                       <select
                         className="soft-input-sm w-full mt-1.5"
                         value={o.status}

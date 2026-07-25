@@ -96,6 +96,98 @@ export default function BusinessDashboard({
 
   const chartData = getDynamicTrendData();
 
+  // Dynamic revenue trend calculation
+  const values = chartData.map((d: any) => d.value);
+  const currentMonthValue = values[5] || 0;
+  const prevMonthValue = values[4] || 0;
+  let revenueTrendText = "No sales data this month";
+  let revenueTrendUp = true;
+
+  if (currentMonthValue === 0 && prevMonthValue === 0) {
+    revenueTrendText = "No sales data this month";
+    revenueTrendUp = true;
+  } else if (prevMonthValue === 0) {
+    revenueTrendText = "+100% from last month";
+    revenueTrendUp = true;
+  } else {
+    const pct = ((currentMonthValue - prevMonthValue) / prevMonthValue) * 100;
+    if (pct >= 0) {
+      revenueTrendText = `+${pct.toFixed(1)}% from last month`;
+      revenueTrendUp = true;
+    } else {
+      revenueTrendText = `${pct.toFixed(1)}% from last month`;
+      revenueTrendUp = false;
+    }
+  }
+
+  // Dynamic order trend (current week vs previous week)
+  const getOrdersTrend = () => {
+    const now = new Date();
+    const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const twoWeeksAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+
+    let thisWeekCount = 0;
+    let lastWeekCount = 0;
+
+    orders.forEach((o) => {
+      if (!o.order_date && !o.created_at) return;
+      const oDate = new Date(o.order_date || o.created_at);
+      if (oDate >= oneWeekAgo && oDate <= now) {
+        thisWeekCount++;
+      } else if (oDate >= twoWeeksAgo && oDate < oneWeekAgo) {
+        lastWeekCount++;
+      }
+    });
+
+    if (thisWeekCount === 0 && lastWeekCount === 0) {
+      return { text: "No orders yet", up: true };
+    } else if (lastWeekCount === 0) {
+      return { text: "+100% from last week", up: true };
+    } else {
+      const pct = ((thisWeekCount - lastWeekCount) / lastWeekCount) * 100;
+      return {
+        text: `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}% from last week`,
+        up: pct >= 0,
+      };
+    }
+  };
+  const ordersTrend = getOrdersTrend();
+
+  // Dynamic active contacts trend (current week vs previous week)
+  const getContactsTrend = () => {
+    const now = new Date();
+    const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const twoWeeksAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+
+    let thisWeekCount = 0;
+    let lastWeekCount = 0;
+
+    conversations.forEach((c) => {
+      if (!c.created_at) return;
+      const cDate = new Date(c.created_at);
+      if (cDate >= oneWeekAgo && cDate <= now) {
+        thisWeekCount++;
+      } else if (cDate >= twoWeeksAgo && cDate < oneWeekAgo) {
+        lastWeekCount++;
+      }
+    });
+
+    if (thisWeekCount === 0 && lastWeekCount === 0) {
+      return { text: "No new chats", up: true };
+    } else if (lastWeekCount === 0) {
+      return { text: "+100% new chats", up: true };
+    } else {
+      const pct = ((thisWeekCount - lastWeekCount) / lastWeekCount) * 100;
+      return {
+        text: `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}% new chats`,
+        up: pct >= 0,
+      };
+    }
+  };
+  const contactsTrend = getContactsTrend();
+
+  const allZero = values.every((v) => v === 0);
+
   // Helper values for SVG chart
   const width = 600;
   const height = 180;
@@ -104,7 +196,6 @@ export default function BusinessDashboard({
   const chartWidth = width - paddingX * 2;
   const chartHeight = height - paddingY * 2;
   
-  const values = chartData.map((d: any) => d.value);
   const maxVal = Math.max(...values, 1);
   const minVal = Math.min(...values, 0);
   const range = maxVal - minVal || 1;
@@ -137,9 +228,9 @@ export default function BusinessDashboard({
             <div className="text-2xl font-bold text-foreground">
               {formatCurrency(dashboard.total_sales || dashboard.total_revenue || 0)}
             </div>
-            <div className="mt-1 flex items-center gap-1 text-xs text-emerald-600 font-semibold">
-              <TrendingUp className="h-3.5 w-3.5" />
-              <span>+18.4% from last month</span>
+            <div className={`mt-1 flex items-center gap-1 text-xs font-semibold ${revenueTrendUp ? 'text-emerald-600' : 'text-rose-600'}`}>
+              {revenueTrendUp ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
+              <span>{revenueTrendText}</span>
             </div>
           </CardContent>
         </Card>
@@ -158,9 +249,9 @@ export default function BusinessDashboard({
             <div className="text-2xl font-bold text-foreground">
               {dashboard.total_orders || orders.length}
             </div>
-            <div className="mt-1 flex items-center gap-1 text-xs text-emerald-600 font-semibold">
-              <TrendingUp className="h-3.5 w-3.5" />
-              <span>+5.2% from last week</span>
+            <div className={`mt-1 flex items-center gap-1 text-xs font-semibold ${ordersTrend.up ? 'text-emerald-600' : 'text-rose-600'}`}>
+              {ordersTrend.up ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
+              <span>{ordersTrend.text}</span>
             </div>
           </CardContent>
         </Card>
@@ -179,9 +270,9 @@ export default function BusinessDashboard({
             <div className="text-2xl font-bold text-foreground">
               {dashboard.total_customers || conversations.length}
             </div>
-            <div className="mt-1 flex items-center gap-1 text-xs text-emerald-600 font-semibold">
-              <TrendingUp className="h-3.5 w-3.5" />
-              <span>+12.1% new chats</span>
+            <div className={`mt-1 flex items-center gap-1 text-xs font-semibold ${contactsTrend.up ? 'text-emerald-600' : 'text-rose-600'}`}>
+              {contactsTrend.up ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
+              <span>{contactsTrend.text}</span>
             </div>
           </CardContent>
         </Card>
@@ -233,6 +324,13 @@ export default function BusinessDashboard({
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="relative">
+              {allZero && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/70 backdrop-blur-[1px] rounded-xl z-10">
+                  <BarChart3 className="h-8 w-8 text-slate-400 mb-2 stroke-[1.5]" />
+                  <p className="text-sm font-semibold text-slate-500">No Sales Data Available</p>
+                  <p className="text-xs text-slate-400">Representation will update once orders are placed</p>
+                </div>
+              )}
               <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-auto overflow-visible">
                 <defs>
                   <linearGradient id="sales-gradient" x1="0" y1="0" x2="0" y2="1">
