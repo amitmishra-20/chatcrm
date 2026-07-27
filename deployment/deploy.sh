@@ -25,12 +25,21 @@ echo "Installation directory detected: $WORKDIR"
 echo "Deploying for user: $CURRENT_USER"
 echo ""
 
-# Ask for domain name
-read -p "Enter your domain name or VPS public IP for Nginx [chatcrm.hokoriam.com]: " DOMAIN
-DOMAIN=${DOMAIN:-chatcrm.hokoriam.com}
+# Read options from arguments if provided
+DOMAIN="${1}"
+USE_SSL="${2}"
 
-# Ask for backend protocol/URL
-read -p "Will you use SSL/HTTPS? (y/n) [n]: " USE_SSL
+# Ask for domain name if not provided
+if [ -z "$DOMAIN" ]; then
+  read -p "Enter your domain name or VPS public IP for Nginx [chatcrm.hokoriam.com]: " DOMAIN
+  DOMAIN=${DOMAIN:-chatcrm.hokoriam.com}
+fi
+
+# Ask for SSL choice if not provided
+if [ -z "$USE_SSL" ]; then
+  read -p "Will you use SSL/HTTPS? (y/n) [n]: " USE_SSL
+fi
+
 if [[ "$USE_SSL" =~ ^[Yy]$ ]]; then
   API_URL="https://$DOMAIN/api"
 else
