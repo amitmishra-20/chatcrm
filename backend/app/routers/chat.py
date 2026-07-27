@@ -16,6 +16,7 @@ from app.database import get_db, SessionLocal
 from app.deps import get_current_user
 from app.models import Conversation, Message, Product, Quotation, QuotationItem, QuotationStatus, User, UserRole, Notification
 from app.security import decode_token
+from app.utils import optimize_image_if_needed
 from app.services import generate_code, push_notification, push_clear_notification
 
 logger = logging.getLogger("chatcrm.chat")
@@ -864,6 +865,10 @@ async def upload_chat_file(
     content = await file.read()
     if len(content) > max_size:
         raise HTTPException(status_code=400, detail="File size exceeds the 10MB limit.")
+
+    # Optimize image if needed
+    if suffix in {".jpg", ".jpeg", ".png", ".webp"}:
+        content = optimize_image_if_needed(content, filename)
 
     file_name = f"{uuid4().hex}{suffix}"
     output_path = CHAT_UPLOAD_DIR / file_name

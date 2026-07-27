@@ -9,7 +9,7 @@ from app.database import get_db
 from app.deps import get_current_user
 from app.models import User, UserRole
 from app.schemas import ProfileUpdateInput
-from app.utils import validate_file_security
+from app.utils import validate_file_security, optimize_image_if_needed
 
 router = APIRouter(prefix="/profile", tags=["profile"])
 
@@ -114,15 +114,16 @@ async def upload_profile_photo(
     user: User = Depends(get_current_user),
 ):
     content = await file.read()
-    await file.seek(0)
     validate_file_security(file.filename, content, allowed_extensions={".jpg", ".jpeg", ".png", ".webp"})
+
+    # Optimize image if needed
+    content = optimize_image_if_needed(content, file.filename)
 
     ext = Path(file.filename).suffix.lower()
     file_name = f"profile_{uuid.uuid4()}{ext}"
     output_path = PROFILE_UPLOAD_DIR / file_name
 
-    with open(output_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
+    output_path.write_bytes(content)
 
     user.profile_photo_url = f"/profile/photos/{file_name}"
     db.commit()
@@ -137,15 +138,16 @@ async def upload_company_logo(
     user: User = Depends(get_current_user),
 ):
     content = await file.read()
-    await file.seek(0)
     validate_file_security(file.filename, content, allowed_extensions={".jpg", ".jpeg", ".png", ".webp"})
+
+    # Optimize image if needed
+    content = optimize_image_if_needed(content, file.filename)
 
     ext = Path(file.filename).suffix.lower()
     file_name = f"logo_{uuid.uuid4()}{ext}"
     output_path = PROFILE_UPLOAD_DIR / file_name
 
-    with open(output_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
+    output_path.write_bytes(content)
 
     user.company_logo_url = f"/profile/photos/{file_name}"
     db.commit()

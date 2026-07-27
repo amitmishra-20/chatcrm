@@ -11,7 +11,7 @@ from app.database import get_db
 from app.deps import get_current_user, require_roles
 from app.models import Conversation, Order, Product, Quotation, User, UserRole, StockAdjustmentLog
 from app.schemas import ProductIn, ProductOut, StockAdjustInput
-from app.utils import validate_image_file, scan_file_for_virus
+from app.utils import validate_image_file, scan_file_for_virus, optimize_image_if_needed
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -86,6 +86,9 @@ async def upload_product_image(
     
     # 3. Perform dummy virus scan hook
     scan_file_for_virus(content, filename)
+
+    # 4. Optimize image if needed
+    content = optimize_image_if_needed(content, filename)
 
     suffix = Path(filename).suffix.lower() or ".png"
     # Whitelist suffixes
