@@ -714,7 +714,7 @@ export default function ProductsTab({
                           {role === "business" && (
                             <Button
                               variant="ghost"
-                              size="xs"
+                              size="sm"
                               className="px-1.5 h-6 text-xs text-primary bg-primary/5 hover:bg-primary/10 rounded-sm"
                               onClick={() => {
                                 setAdjustingProduct(product);
