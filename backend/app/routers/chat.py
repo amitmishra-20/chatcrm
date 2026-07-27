@@ -1,5 +1,7 @@
 import json
 import os
+import logging
+import threading
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -7,14 +9,35 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect, File, UploadFile
 from fastapi.responses import FileResponse
-from sqlalchemy import or_
+from sqlalchemy import or_, func
 from sqlalchemy.orm import Session
 
-from app.database import get_db
+from app.database import get_db, SessionLocal
 from app.deps import get_current_user
 from app.models import Conversation, Message, Product, Quotation, QuotationItem, QuotationStatus, User, UserRole, Notification
 from app.security import decode_token
 from app.services import generate_code, push_notification, push_clear_notification
+
+logger = logging.getLogger("chatcrm.chat")
+
+def run_push_in_background(user_id: int, title: str, message: str, sender_id: int | None, conversation_id: int | None, message_type: str):
+    def worker():
+        try:
+            with SessionLocal() as db:
+                sender = db.query(User).filter(User.id == sender_id).first() if sender_id else None
+                push_notification(
+                    db=db,
+                    user_id=user_id,
+                    title=title,
+                    message=message,
+                    sender=sender,
+                    conversation_id=conversation_id,
+                    message_type=message_type
+                )
+        except Exception as e:
+            logger.error(f"Error in background push notification worker: {e}")
+
+    threading.Thread(target=worker, daemon=True).start()
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
@@ -151,42 +174,66 @@ def list_conversations(db: Session = Depends(get_db), user: User = Depends(get_c
         .all()
     )
 
+    if not data:
+        return []
+
+    # 1. Fetch all peer users in batch
+    peer_ids = {c.participant_2_id if c.participant_1_id == user.id else c.participant_1_id for c in data}
+    peers = db.query(User).filter(User.id.in_(peer_ids)).all()
+    peers_map = {p.id: p for p in peers}
+
+    # 2. Fetch last messages in batch using a subquery for max ID per conversation
+    conv_ids = [c.id for c in data]
+    last_msg_subquery = (
+        db.query(
+            Message.conversation_id,
+            func.max(Message.id).label("max_id")
+        )
+        .filter(
+            Message.conversation_id.in_(conv_ids),
+            ~Message.content.in_(["__typing__", "__stop_typing__"]),
+            ~Message.content.like("__seen__:%"),
+            ~Message.content.like("__delete__:%"),
+            ~Message.content.like("__reaction__:%")
+        )
+        .group_by(Message.conversation_id)
+        .subquery()
+    )
+    last_messages = (
+        db.query(Message)
+        .join(last_msg_subquery, Message.id == last_msg_subquery.c.max_id)
+        .all()
+    )
+    last_msg_map = {msg.conversation_id: msg for msg in last_messages}
+
+    # 3. Fetch unread counts in batch
+    unread_counts = (
+        db.query(Message.conversation_id, func.count(Message.id))
+        .filter(
+            Message.conversation_id.in_(conv_ids),
+            Message.receiver_id == user.id,
+            Message.read_at.is_(None),
+            ~Message.content.in_(["__typing__", "__stop_typing__"]),
+            ~Message.content.like("__seen__:%"),
+            ~Message.content.like("__delete__:%"),
+            ~Message.content.like("__reaction__:%")
+        )
+        .group_by(Message.conversation_id)
+        .all()
+    )
+    unread_map = {conv_id: count for conv_id, count in unread_counts}
+
     output = []
     for c in data:
         peer_id = c.participant_2_id if c.participant_1_id == user.id else c.participant_1_id
-        peer = db.query(User).filter(User.id == peer_id).first()
+        peer = peers_map.get(peer_id)
         
-        # Get the last message in this conversation
-        last_msg = (
-            db.query(Message)
-            .filter(
-                Message.conversation_id == c.id,
-                ~Message.content.in_(["__typing__", "__stop_typing__"]),
-                ~Message.content.like("__seen__:%"),
-                ~Message.content.like("__delete__:%"),
-                ~Message.content.like("__reaction__:%")
-            )
-            .order_by(Message.created_at.desc(), Message.id.desc())
-            .first()
-        )
+        last_msg = last_msg_map.get(c.id)
         last_message_time = last_msg.created_at.isoformat() if last_msg else c.created_at.isoformat()
         last_message_content = last_msg.content if last_msg else ""
         last_message_sender_id = last_msg.sender_id if last_msg else None
 
-        # Count unread messages in this conversation
-        unread_count = (
-            db.query(Message)
-            .filter(
-                Message.conversation_id == c.id,
-                Message.receiver_id == user.id,
-                Message.read_at.is_(None),
-                ~Message.content.in_(["__typing__", "__stop_typing__"]),
-                ~Message.content.like("__seen__:%"),
-                ~Message.content.like("__delete__:%"),
-                ~Message.content.like("__reaction__:%")
-            )
-            .count()
-        )
+        unread_count = unread_map.get(c.id, 0)
 
         output.append(
             {
@@ -411,19 +458,16 @@ async def send_message(
         },
     )
 
-    # Trigger Web Push notification with sender details, avatar, clean preview & unread count
-    try:
-        push_notification(
-            db=db,
+    # Trigger Web Push notification in the background if receiver is NOT active in this chat room
+    if status_val != "read":
+        run_push_in_background(
             user_id=receiver_id,
             title=f"{user.first_name} {user.last_name}".strip(),
             message=content,
-            sender=user,
+            sender_id=user.id,
             conversation_id=conversation_id,
             message_type=msg.message_type,
         )
-    except Exception:
-        pass
 
     return msg
 
@@ -536,18 +580,17 @@ async def create_quotation_in_chat(
     )
     db.add(message)
 
-    try:
-        push_notification(
-            db=db,
+    # Trigger Web Push notification in the background if receiver is NOT active in this chat room
+    if not manager.is_user_in_chat(conversation.id, customer.id):
+        run_push_in_background(
             user_id=customer.id,
             title="New Quotation",
             message=message.content,
-            sender=user,
+            sender_id=user.id,
             conversation_id=conversation.id,
             message_type="quotation",
         )
-    except Exception:
-        pass
+
     db.commit()
     db.refresh(message)
 
@@ -581,40 +624,46 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int):
         await websocket.close(code=1008)
         return
 
-    db_gen = get_db()
-    db: Session = next(db_gen)
-
     try:
-        user = db.query(User).filter(User.user_id == payload["sub"], User.is_active.is_(True)).first()
-        conversation = db.query(Conversation).filter(Conversation.id == conversation_id).first()
+        with SessionLocal() as db:
+            user = db.query(User).filter(User.user_id == payload["sub"], User.is_active.is_(True)).first()
+            conversation = db.query(Conversation).filter(Conversation.id == conversation_id).first()
 
-        if not user or not conversation or user.id not in [conversation.participant_1_id, conversation.participant_2_id]:
-            await websocket.close(code=1008)
-            return
+            if not user or not conversation or user.id not in [conversation.participant_1_id, conversation.participant_2_id]:
+                await websocket.close(code=1008)
+                return
 
-        await manager.connect(conversation_id, user.id, websocket)
+            my_user_id = user.id
+            my_user_uuid = user.user_id
+            my_user_first_name = user.first_name
+            my_user_last_name = user.last_name
+            my_user_role = user.role
+            p1_id = conversation.participant_1_id
+            p2_id = conversation.participant_2_id
 
-        # Update any unread messages received by user in this conversation to "read"
-        now = datetime.utcnow()
-        db.query(Message).filter(
-            Message.conversation_id == conversation_id,
-            Message.receiver_id == user.id,
-            Message.read_at.is_(None)
-        ).update({
-            Message.read_at: now,
-            Message.status: "read",
-            Message.delivered_at: Message.delivered_at or now
-        }, synchronize_session=False)
+            await manager.connect(conversation_id, my_user_id, websocket)
 
-        # Update any "sent" messages received by user across conversations to "delivered"
-        db.query(Message).filter(
-            Message.receiver_id == user.id,
-            Message.status == "sent"
-        ).update({
-            Message.status: "delivered",
-            Message.delivered_at: now
-        }, synchronize_session=False)
-        db.commit()
+            # Update any unread messages received by user in this conversation to "read"
+            now = datetime.utcnow()
+            db.query(Message).filter(
+                Message.conversation_id == conversation_id,
+                Message.receiver_id == my_user_id,
+                Message.read_at.is_(None)
+            ).update({
+                Message.read_at: now,
+                Message.status: "read",
+                Message.delivered_at: Message.delivered_at or now
+            }, synchronize_session=False)
+
+            # Update any "sent" messages received by user across conversations to "delivered"
+            db.query(Message).filter(
+                Message.receiver_id == my_user_id,
+                Message.status == "sent"
+            ).update({
+                Message.status: "delivered",
+                Message.delivered_at: now
+            }, synchronize_session=False)
+            db.commit()
 
         # Broadcast initial online status checklist and read_ack to room
         await websocket.send_json({
@@ -624,14 +673,14 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int):
         await manager.broadcast(conversation_id, {
             "type": "read_ack",
             "conversation_id": conversation_id,
-            "user_id": user.id,
+            "user_id": my_user_id,
             "read_at": now.isoformat()
         })
 
         while True:
             content = await websocket.receive_text()
             receiver_id = (
-                conversation.participant_2_id if conversation.participant_1_id == user.id else conversation.participant_1_id
+                p2_id if p1_id == my_user_id else p1_id
             )
 
             # Intercept system typing and seen control events to avoid saving them in database
@@ -639,28 +688,31 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int):
                 if content.startswith("__seen__:"):
                     try:
                         seen_now = datetime.utcnow()
-                        # Mark all unread messages received by user in this conversation up to this point as read
-                        db.query(Message).filter(
-                            Message.conversation_id == conversation_id,
-                            Message.receiver_id == user.id,
-                            Message.read_at.is_(None)
-                        ).update({
-                            Message.read_at: seen_now,
-                            Message.status: "read",
-                            Message.delivered_at: Message.delivered_at or seen_now
-                        }, synchronize_session=False)
-                        db.commit()
+                        with SessionLocal() as db:
+                            # Mark all unread messages received by user in this conversation up to this point as read
+                            db.query(Message).filter(
+                                Message.conversation_id == conversation_id,
+                                Message.receiver_id == my_user_id,
+                                Message.read_at.is_(None)
+                            ).update({
+                                Message.read_at: seen_now,
+                                Message.status: "read",
+                                Message.delivered_at: Message.delivered_at or seen_now
+                            }, synchronize_session=False)
+                            db.commit()
 
                         await manager.broadcast(conversation_id, {
                             "type": "read_ack",
                             "conversation_id": conversation_id,
-                            "user_id": user.id,
+                            "user_id": my_user_id,
                             "read_at": seen_now.isoformat()
                         })
-                        try:
-                            push_clear_notification(db, user.id, conversation_id)
-                        except Exception:
-                            pass
+                        
+                        with SessionLocal() as db:
+                            try:
+                                push_clear_notification(db, my_user_id, conversation_id)
+                            except Exception:
+                                pass
                     except Exception:
                         pass
                 
@@ -669,7 +721,7 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int):
                     {
                         "id": f"sys_{uuid4()}",
                         "conversation_id": conversation_id,
-                        "sender_id": user.id,
+                        "sender_id": my_user_id,
                         "receiver_id": receiver_id,
                         "content": content,
                         "message_type": "system",
@@ -682,17 +734,18 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int):
             if content.startswith("__delete__:"):
                 try:
                     target_msg_id = int(content.split(":", 1)[1])
-                    target_msg = db.query(Message).filter(Message.id == target_msg_id).first()
-                    if target_msg and (target_msg.sender_id == user.id or user.role == "admin"):
-                        db.delete(target_msg)
-                        db.commit()
-                        await manager.broadcast(
-                            conversation_id,
-                            {
-                                "type": "delete",
-                                "message_id": target_msg_id,
-                            }
-                        )
+                    with SessionLocal() as db:
+                        target_msg = db.query(Message).filter(Message.id == target_msg_id).first()
+                        if target_msg and (target_msg.sender_id == my_user_id or my_user_role == "admin"):
+                            db.delete(target_msg)
+                            db.commit()
+                            await manager.broadcast(
+                                conversation_id,
+                                {
+                                    "type": "delete",
+                                    "message_id": target_msg_id,
+                                }
+                            )
                 except Exception:
                     pass
                 continue
@@ -704,77 +757,76 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int):
                     target_msg_id = int(parts[1])
                     emoji = parts[2]
                     
-                    target_msg = db.query(Message).filter(Message.id == target_msg_id).first()
-                    if target_msg:
-                        msg_payload = {}
-                        trimmed_content = target_msg.content.strip() if target_msg.content else ""
-                        if trimmed_content.startswith("{") and trimmed_content.endswith("}"):
-                            try:
-                                msg_payload = json.loads(trimmed_content)
-                            except Exception:
+                    with SessionLocal() as db:
+                        target_msg = db.query(Message).filter(Message.id == target_msg_id).first()
+                        if target_msg:
+                            msg_payload = {}
+                            trimmed_content = target_msg.content.strip() if target_msg.content else ""
+                            if trimmed_content.startswith("{") and trimmed_content.endswith("}"):
+                                try:
+                                    msg_payload = json.loads(trimmed_content)
+                                except Exception:
+                                    msg_payload = {"text": target_msg.content, "type": "text"}
+                            else:
                                 msg_payload = {"text": target_msg.content, "type": "text"}
-                        else:
-                            msg_payload = {"text": target_msg.content, "type": "text"}
-                        
-                        reactions = msg_payload.get("reactions", {})
-                        if not emoji:
-                            reactions.pop(str(user.user_id), None)
-                        else:
-                            reactions[str(user.user_id)] = emoji
-                        
-                        msg_payload["reactions"] = reactions
-                        target_msg.content = json.dumps(msg_payload)
-                        db.commit()
-                        
-                        await manager.broadcast(
-                            conversation_id,
-                            {
-                                "type": "reaction",
-                                "message_id": target_msg_id,
-                                "reactions": reactions,
-                            }
-                        )
+                            
+                            reactions = msg_payload.get("reactions", {})
+                            if not emoji:
+                                reactions.pop(str(my_user_uuid), None)
+                            else:
+                                reactions[str(my_user_uuid)] = emoji
+                            
+                            msg_payload["reactions"] = reactions
+                            target_msg.content = json.dumps(msg_payload)
+                            db.commit()
+                            
+                            await manager.broadcast(
+                                conversation_id,
+                                {
+                                    "type": "reaction",
+                                    "message_id": target_msg_id,
+                                    "reactions": reactions,
+                                }
+                            )
                 except Exception:
                     pass
                 continue
 
-            status_val, delivered_at, read_at = determine_message_status(db, conversation_id, receiver_id)
+            with SessionLocal() as db:
+                status_val, delivered_at, read_at = determine_message_status(db, conversation_id, receiver_id)
 
-            msg = Message(
-                conversation_id=conversation_id,
-                sender_id=user.id,
-                receiver_id=receiver_id,
-                content=content,
-                message_type="text",
-                status=status_val,
-                delivered_at=delivered_at,
-                read_at=read_at,
-                created_at=datetime.utcnow(),
-            )
-            db.add(msg)
-            db.commit()
-            db.refresh(msg)
-
-            # Trigger Web Push notification for offline/background recipient
-            try:
-                push_notification(
-                    db=db,
-                    user_id=receiver_id,
-                    title=f"{user.first_name} {user.last_name}".strip(),
-                    message=content,
-                    sender=user,
+                msg = Message(
                     conversation_id=conversation_id,
+                    sender_id=my_user_id,
+                    receiver_id=receiver_id,
+                    content=content,
                     message_type="text",
+                    status=status_val,
+                    delivered_at=delivered_at,
+                    read_at=read_at,
+                    created_at=datetime.utcnow(),
                 )
-            except Exception:
-                pass
+                db.add(msg)
+                db.commit()
+                db.refresh(msg)
+
+                # Trigger Web Push notification in the background if receiver is NOT active in this chat room
+                if status_val != "read":
+                    run_push_in_background(
+                        user_id=receiver_id,
+                        title=f"{my_user_first_name} {my_user_last_name}".strip(),
+                        message=content,
+                        sender_id=my_user_id,
+                        conversation_id=conversation_id,
+                        message_type="text",
+                    )
 
             await manager.broadcast(
                 conversation_id,
                 {
                     "id": msg.id,
                     "conversation_id": conversation_id,
-                    "sender_id": user.id,
+                    "sender_id": my_user_id,
                     "receiver_id": receiver_id,
                     "content": content,
                     "message_type": "text",
@@ -785,9 +837,7 @@ async def websocket_chat(websocket: WebSocket, conversation_id: int):
                 },
             )
     except WebSocketDisconnect:
-        await manager.disconnect(conversation_id, user.id, websocket)
-    finally:
-        db.close()
+        await manager.disconnect(conversation_id, my_user_id, websocket)
 
 
 @router.post("/upload-file")

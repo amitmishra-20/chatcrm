@@ -77,12 +77,17 @@ class Product(Base):
     business_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     name: Mapped[str] = mapped_column(String(255))
     category: Mapped[str] = mapped_column(String(100))
+    subcategory: Mapped[str | None] = mapped_column(String(100), nullable=True)
     description: Mapped[str] = mapped_column(Text)
     image_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    image_gallery: Mapped[str | None] = mapped_column(Text, nullable=True)
     sku_code: Mapped[str] = mapped_column(String(80))
+    barcode: Mapped[str | None] = mapped_column(String(80), nullable=True)
     unit_price: Mapped[float] = mapped_column(Float)
     tax_percentage: Mapped[float] = mapped_column(Float, default=0)
     available_quantity: Mapped[int] = mapped_column(Integer, default=0)
+    low_stock_threshold: Mapped[int] = mapped_column(Integer, default=5)
+    variants: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(16), default="active")
 
     business: Mapped["User"] = relationship("User")
@@ -284,4 +289,20 @@ class PendingPushNotification(Base):
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class StockAdjustmentLog(Base):
+    __tablename__ = "stock_adjustment_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    adjustment_type: Mapped[str] = mapped_column(String(50))  # "restock", "sold", "returned", "damaged", "audit_correction", "manual_update"
+    quantity_changed: Mapped[int] = mapped_column(Integer)
+    previous_quantity: Mapped[int] = mapped_column(Integer)
+    new_quantity: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+    product: Mapped["Product"] = relationship("Product")
 

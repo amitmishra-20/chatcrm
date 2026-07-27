@@ -1,7 +1,23 @@
 "use client";
 
-import React, { useState } from "react";
-import { PackagePlus, Pencil, Eye, EyeOff, Trash2, ImagePlus, Upload } from "lucide-react";
+import React, { useState, useEffect, useCallback } from "react";
+import {
+  PackagePlus,
+  Pencil,
+  Eye,
+  EyeOff,
+  Trash2,
+  ImagePlus,
+  Upload,
+  AlertTriangle,
+  AlertCircle,
+  History,
+  TrendingUp,
+  Plus,
+  Minus,
+  X,
+  Package
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardContent, CardTitle } from "@/components/ui/card";
@@ -89,6 +105,47 @@ export default function ProductsTab({
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [uploadingCsv, setUploadingCsv] = useState(false);
 
+  // Inventory KPI State
+  const [kpis, setKpis] = useState<{
+    total_products: number;
+    total_valuation: number;
+    low_stock_count: number;
+    out_of_stock_count: number;
+  } | null>(null);
+
+  // Quick Adjustment Modal State
+  const [adjustingProduct, setAdjustingProduct] = useState<any | null>(null);
+  const [adjustQty, setAdjustQty] = useState<number>(1);
+  const [adjustType, setAdjustType] = useState<string>("restock");
+  const [adjustReason, setAdjustReason] = useState<string>("");
+  const [submittingAdjustment, setSubmittingAdjustment] = useState(false);
+
+  // Stock Log History Drawer State
+  const [historyProduct, setHistoryProduct] = useState<any | null>(null);
+  const [stockLogs, setStockLogs] = useState<any[]>([]);
+  const [loadingLogs, setLoadingLogs] = useState(false);
+
+  const loadKpis = useCallback(async () => {
+    if (!token || role !== "business") return;
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/products/inventory/kpis`, {
+        headers: {
+          "Authorization": `Bearer ${token}`,
+        },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setKpis(data);
+      }
+    } catch (e) {
+      console.error("Failed to load inventory KPIs", e);
+    }
+  }, [token, role]);
+
+  useEffect(() => {
+    loadKpis();
+  }, [loadKpis, products]);
+
   const handleCsvUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!csvFile) return;
@@ -114,6 +171,7 @@ export default function ProductsTab({
       notifySuccess("Products imported successfully!");
       setCsvFile(null);
       onBulkUploadSuccess();
+      loadKpis();
     } catch (err: any) {
       notifyError(err.message || "CSV upload failed");
     } finally {
@@ -121,23 +179,145 @@ export default function ProductsTab({
     }
   };
 
+  const handleQuickAdjust = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adjustingProduct || !token) return;
+
+    setSubmittingAdjustment(true);
+    try {
+      const isNegative = adjustType === "damaged" || adjustType === "sold" || adjustType === "audit_correction" && adjustQty < 0;
+      const finalQty = isNegative ? -Math.abs(adjustQty) : Math.abs(adjustQty);
+
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/products/${adjustingProduct.id}/stock-adjust`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          quantity_changed: finalQty,
+          adjustment_type: adjustType,
+          reason: adjustReason.trim() || undefined,
+        }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.detail || "Stock adjustment failed");
+      }
+
+      notifySuccess("Stock updated successfully!");
+      setAdjustingProduct(null);
+      setAdjustQty(1);
+      setAdjustReason("");
+      
+      onBulkUploadSuccess();
+      loadKpis();
+    } catch (err: any) {
+      notifyError(err.message || "Failed to adjust stock");
+    } finally {
+      setSubmittingAdjustment(false);
+    }
+  };
+
+  const loadStockLogs = async (product: any) => {
+    setHistoryProduct(product);
+    setLoadingLogs(true);
+    setStockLogs([]);
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/products/${product.id}/stock-logs`, {
+        headers: {
+          "Authorization": `Bearer ${token}`,
+        },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setStockLogs(data);
+      }
+    } catch (e) {
+      console.error("Failed to load stock logs", e);
+    } finally {
+      setLoadingLogs(false);
+    }
+  };
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-2xl">Products</h2>
+        <div>
+          <h2 className="text-2xl font-bold text-slate-800">Inventory Management</h2>
+          <p className="text-xs text-muted-foreground">Manage products, monitor low stock items, and track audit adjustment logs.</p>
+        </div>
         <div className="flex items-center gap-2">
           {role === "business" && (
-            <>
-              <Button onClick={toggleAddProductForm}>
-                <PackagePlus className="mr-1 h-4 w-4" /> Add Product
-              </Button>
-            </>
+            <Button onClick={toggleAddProductForm} className="shadow-sm">
+              <PackagePlus className="mr-1.5 h-4 w-4" /> Add Product
+            </Button>
           )}
         </div>
       </div>
 
+      {/* KPI Cards */}
+      {role === "business" && kpis && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Card className="border-[#E5E8F5] shadow-xs">
+            <CardContent className="p-4 flex items-center justify-between">
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Products</p>
+                <p className="text-2xl font-bold text-slate-800">{kpis.total_products}</p>
+              </div>
+              <div className="p-3 bg-blue-50 text-blue-600 rounded-xl">
+                <Package className="h-5 w-5" />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-[#E5E8F5] shadow-xs">
+            <CardContent className="p-4 flex items-center justify-between">
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Valuation</p>
+                <p className="text-2xl font-bold text-slate-800">{formatCurrency(kpis.total_valuation)}</p>
+              </div>
+              <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
+                <TrendingUp className="h-5 w-5" />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-[#E5E8F5] shadow-xs">
+            <CardContent className="p-4 flex items-center justify-between">
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Low Stock Warning</p>
+                <p className={`text-2xl font-bold ${kpis.low_stock_count > 0 ? "text-amber-600" : "text-slate-800"}`}>
+                  {kpis.low_stock_count}
+                </p>
+              </div>
+              <div className={`p-3 rounded-xl ${kpis.low_stock_count > 0 ? "bg-amber-50 text-amber-600" : "bg-slate-50 text-slate-500"}`}>
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-[#E5E8F5] shadow-xs">
+            <CardContent className="p-4 flex items-center justify-between">
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Out Of Stock</p>
+                <p className={`text-2xl font-bold ${kpis.out_of_stock_count > 0 ? "text-rose-600" : "text-slate-800"}`}>
+                  {kpis.out_of_stock_count}
+                </p>
+              </div>
+              <div className={`p-3 rounded-xl ${kpis.out_of_stock_count > 0 ? "bg-rose-50 text-rose-600" : "bg-slate-50 text-slate-500"}`}>
+                <AlertCircle className="h-5 w-5" />
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* CSV Import */}
       {role === "business" && !showAddProductForm && (
-        <Card className="border-[#E5E8F5] bg-slate-50/50">
+        <Card className="border-[#E5E8F5] bg-slate-50/50 shadow-xs">
           <CardContent className="p-4">
             <form onSubmit={handleCsvUpload} className="flex items-center justify-between flex-wrap gap-3 text-xs">
               <div>
@@ -152,7 +332,7 @@ export default function ProductsTab({
                   className="block text-xs file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
                 />
                 <Button size="sm" type="submit" disabled={!csvFile || uploadingCsv}>
-                  <Upload className="h-3 w-3 mr-1" />
+                  <Upload className="h-3.5 w-3.5 mr-1" />
                   {uploadingCsv ? "Uploading..." : "Bulk Import"}
                 </Button>
               </div>
@@ -161,8 +341,9 @@ export default function ProductsTab({
         </Card>
       )}
 
+      {/* Add / Edit Form */}
       {showAddProductForm && role === "business" && (
-        <Card className="mb-6 border-[#E5E8F5]">
+        <Card className="border-[#E5E8F5] shadow-xs animate-in slide-in-from-top-4 duration-200">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm font-bold uppercase tracking-wider text-slate-800">
               {editingProduct ? "Edit Product" : "Add New Product"}
@@ -376,7 +557,7 @@ export default function ProductsTab({
                   }
                 />
               </label>
-              <label className="space-y-1 text-sm font-medium text-[#4B5475]">
+              <label className="space-y-1 text-sm font-medium text-[#4B5475] md:col-span-2">
                 Product Variants (JSON e.g. {"{\"Size\": [\"S\", \"M\"], \"Color\": [\"Blue\"]}"})
                 <Input
                   placeholder='{"Storage": ["128GB", "256GB"], "Color": ["Titanium", "Gold"]}'
@@ -389,7 +570,7 @@ export default function ProductsTab({
                   }
                 />
               </label>
-              <div className="md:col-span-2">
+              <div className="md:col-span-2 flex items-center gap-2">
                 <Button
                   className="w-full font-semibold py-4"
                   type="submit"
@@ -399,14 +580,19 @@ export default function ProductsTab({
                     ? "Uploading image and saving..."
                     : "Save Product"}
                 </Button>
+                <Button type="button" variant="outline" onClick={toggleAddProductForm}>
+                  Cancel
+                </Button>
               </div>
             </form>
           </CardContent>
         </Card>
       )}
 
-      <Card className="border-[#E8EAF5]">
+      {/* Main Table Card */}
+      <Card className="border-[#E8EAF5] shadow-xs">
         <CardContent className="space-y-3 p-4">
+          {/* Filters */}
           <div className="grid grid-cols-1 gap-2 md:grid-cols-[1.4fr_1fr_1fr_1fr_auto]">
             <Input
               placeholder="Search products..."
@@ -444,9 +630,10 @@ export default function ProductsTab({
               <option value="low-stock">Low Stock Alerts</option>
               <option value="out-of-stock">Out Of Stock</option>
             </select>
-            <Button variant="outline">Filters</Button>
+            <Button variant="outline" className="text-xs">Reset Filters</Button>
           </div>
 
+          {/* Table */}
           <div className="overflow-x-auto rounded-xl border border-[#E8EAF5]">
             <table className="min-w-full text-sm">
               <thead className="bg-[#F7F8FD] text-left text-xs uppercase text-[#7C85A6]">
@@ -454,7 +641,7 @@ export default function ProductsTab({
                   <th className="px-4 py-3">Product</th>
                   <th className="px-4 py-3">Category</th>
                   <th className="px-4 py-3">Price</th>
-                  <th className="px-4 py-3">Stock</th>
+                  <th className="px-4 py-3">Stock Quantity</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Actions</th>
                 </tr>
@@ -507,28 +694,41 @@ export default function ProductsTab({
                         {formatCurrency(Number(product.unit_price || 0))}
                       </td>
                       <td className="px-4 py-3">
-                        <div className="flex items-center gap-1.5">
-                          <p
-                            className={
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span
+                            className={`font-semibold text-sm ${
                               product.available_quantity > 0
                                 ? isLowStock
-                                  ? "font-semibold text-amber-600"
-                                  : "font-semibold text-emerald-600"
-                                : "font-semibold text-rose-600"
-                            }
+                                  ? "text-amber-600"
+                                  : "text-emerald-600"
+                                : "text-rose-600"
+                            }`}
                           >
                             {product.available_quantity}
-                          </p>
+                          </span>
                           {isLowStock && (
-                            <span className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 border border-amber-200 uppercase tracking-wide">
-                              Low Stock
+                            <span className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-bold text-amber-700 border border-amber-200 uppercase tracking-wider">
+                              Low
                             </span>
                           )}
+                          {role === "business" && (
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              className="px-1.5 h-6 text-xs text-primary bg-primary/5 hover:bg-primary/10 rounded-sm"
+                              onClick={() => {
+                                setAdjustingProduct(product);
+                                setAdjustQty(1);
+                                setAdjustType("restock");
+                                setAdjustReason("");
+                              }}
+                            >
+                              Quick Adjust
+                            </Button>
+                          )}
                         </div>
-                        <p className="text-xs text-muted-foreground">
-                          {product.available_quantity > 0
-                            ? "In Stock"
-                            : "Out Of Stock"}
+                        <p className="text-[10px] text-muted-foreground">
+                          {product.available_quantity > 0 ? "In Stock" : "Out Of Stock"}
                         </p>
                       </td>
                       <td className="px-4 py-3">
@@ -549,6 +749,9 @@ export default function ProductsTab({
                                 ) : (
                                   <EyeOff className="h-4 w-4 text-slate-400" />
                                 )}
+                              </Button>
+                              <Button variant="ghost" size="icon" onClick={() => loadStockLogs(product)} title="Stock Logs Audit Trail">
+                                <History className="h-4 w-4 text-slate-500" />
                               </Button>
                               <Button variant="ghost" size="icon" className="text-red-500" onClick={() => deleteProduct(product.id)} title="Delete Product">
                                 <Trash2 className="h-4 w-4" />
@@ -578,6 +781,7 @@ export default function ProductsTab({
             </table>
           </div>
 
+          {/* Pagination */}
           <div className="flex items-center justify-between text-sm text-[#6F7898]">
             <p>
               Showing{" "}
@@ -610,6 +814,169 @@ export default function ProductsTab({
           </div>
         </CardContent>
       </Card>
+
+      {/* Stock Quick-Adjust Modal Overlay */}
+      {adjustingProduct && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-200">
+          <Card className="w-full max-w-md border-[#E8EAF5] shadow-lg animate-in zoom-in-95 duration-200 bg-white">
+            <CardHeader className="pb-2 border-b border-[#EEF0FA] flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-base font-bold text-slate-800">Quick Adjust Stock</CardTitle>
+                <p className="text-[10px] text-slate-500 font-medium">Product: {adjustingProduct.name}</p>
+              </div>
+              <Button variant="ghost" size="icon" onClick={() => setAdjustingProduct(null)}>
+                <X className="h-4 w-4" />
+              </Button>
+            </CardHeader>
+            <form onSubmit={handleQuickAdjust}>
+              <CardContent className="p-4 space-y-4">
+                <div className="flex gap-2">
+                  <div className="w-1/2 space-y-1">
+                    <label className="text-xs font-semibold text-slate-600">Adjustment Type</label>
+                    <select
+                      className="soft-input text-xs h-9"
+                      value={adjustType}
+                      onChange={(e) => setAdjustType(e.target.value)}
+                    >
+                      <option value="restock">Restock / Add Stock</option>
+                      <option value="damaged">Damaged / Stock Loss (-)</option>
+                      <option value="sold">Manual Sale Out (-)</option>
+                      <option value="returned">Customer Return (+)</option>
+                      <option value="audit_correction">Audit Adjustment (+/-)</option>
+                    </select>
+                  </div>
+                  <div className="w-1/2 space-y-1">
+                    <label className="text-xs font-semibold text-slate-600">Quantity (Units)</label>
+                    <div className="flex items-center">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="h-9 w-9 rounded-r-none border-r-0"
+                        onClick={() => setAdjustQty((q) => Math.max(1, q - 1))}
+                      >
+                        <Minus className="h-3 w-3" />
+                      </Button>
+                      <Input
+                        type="number"
+                        min={1}
+                        required
+                        className="h-9 rounded-none text-center"
+                        value={adjustQty}
+                        onChange={(e) => setAdjustQty(Math.max(1, Number(e.target.value)))}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="h-9 w-9 rounded-l-none border-l-0"
+                        onClick={() => setAdjustQty((q) => q + 1)}
+                      >
+                        <Plus className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-600">Reason / Comment</label>
+                  <Input
+                    placeholder="e.g. Received shipment from warehouse"
+                    value={adjustReason}
+                    onChange={(e) => setAdjustReason(e.target.value)}
+                  />
+                </div>
+
+                <div className="p-3 bg-slate-50 border border-slate-100 rounded-lg flex justify-between text-xs">
+                  <span className="text-slate-500">Current Stock:</span>
+                  <span className="font-bold text-slate-700">{adjustingProduct.available_quantity}</span>
+                  <span className="text-slate-400">&rarr;</span>
+                  <span className="text-slate-500">Expected Stock:</span>
+                  <span className="font-bold text-primary">
+                    {adjustType === "damaged" || adjustType === "sold"
+                      ? Math.max(0, adjustingProduct.available_quantity - adjustQty)
+                      : adjustingProduct.available_quantity + adjustQty}
+                  </span>
+                </div>
+              </CardContent>
+              <div className="flex items-center justify-end gap-2 p-4 border-t border-[#EEF0FA] bg-slate-50/50">
+                <Button type="button" variant="outline" size="sm" onClick={() => setAdjustingProduct(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" disabled={submittingAdjustment}>
+                  {submittingAdjustment ? "Saving..." : "Save Adjustment"}
+                </Button>
+              </div>
+            </form>
+          </Card>
+        </div>
+      )}
+
+      {/* Stock History Audit Log Drawer Overlay */}
+      {historyProduct && (
+        <div className="fixed inset-0 z-50 flex items-center justify-end bg-black/40 backdrop-blur-xs p-0 sm:p-4 animate-in fade-in duration-200">
+          <Card className="w-full max-w-xl h-full sm:h-[90vh] border-[#E8EAF5] shadow-lg animate-in slide-in-from-right duration-200 bg-white flex flex-col">
+            <CardHeader className="pb-3 border-b border-[#EEF0FA] flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-base font-bold text-slate-800">Stock Transaction History</CardTitle>
+                <p className="text-[10px] text-slate-500 font-medium">Audit logs for product: {historyProduct.name}</p>
+              </div>
+              <Button variant="ghost" size="icon" onClick={() => setHistoryProduct(null)}>
+                <X className="h-4 w-4" />
+              </Button>
+            </CardHeader>
+            <CardContent className="p-4 flex-1 overflow-y-auto space-y-3">
+              {loadingLogs ? (
+                <div className="py-8 text-center text-xs text-slate-400">Loading audit trail...</div>
+              ) : stockLogs.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-400">No stock adjustment entries found for this product.</div>
+              ) : (
+                <div className="space-y-3">
+                  {stockLogs.map((log) => {
+                    const isPositive = log.quantity_changed > 0;
+                    return (
+                      <div key={log.id} className="p-3 border border-[#EEF0FA] bg-slate-50/40 rounded-lg flex flex-col justify-between sm:flex-row gap-2 text-xs">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className={`inline-flex rounded-md px-1.5 py-0.5 text-[9px] font-bold border uppercase tracking-wider ${
+                              log.adjustment_type === "restock" || log.adjustment_type === "returned"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : log.adjustment_type === "sold"
+                                ? "bg-blue-50 text-blue-700 border-blue-200"
+                                : "bg-amber-50 text-amber-700 border-amber-200"
+                            }`}>
+                              {log.adjustment_type.replace("_", " ")}
+                            </span>
+                            <span className="text-[10px] text-slate-400">
+                              {new Date(log.created_at).toLocaleString()}
+                            </span>
+                          </div>
+                          {log.reason && (
+                            <p className="text-slate-600 font-medium">{log.reason}</p>
+                          )}
+                          <p className="text-[10px] text-slate-400">
+                            Quantity flow: {log.previous_quantity} &rarr; {log.new_quantity}
+                          </p>
+                        </div>
+                        <div className="flex items-center font-bold text-sm">
+                          <span className={isPositive ? "text-emerald-600" : "text-rose-600"}>
+                            {isPositive ? "+" : ""}{log.quantity_changed} units
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+            <div className="p-4 border-t border-[#EEF0FA] bg-slate-50/50 flex justify-end">
+              <Button size="sm" onClick={() => setHistoryProduct(null)}>
+                Close Panel
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

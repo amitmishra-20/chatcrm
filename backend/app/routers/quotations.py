@@ -10,6 +10,7 @@ from app.deps import get_current_user, require_roles
 from app.models import Conversation, Message, Order, Product, Quotation, QuotationItem, QuotationNegotiation, QuotationStatus, User, UserRole
 from app.schemas import OrderConfirmInput, QuotationCreate, QuotationFinalizeInput, QuotationNegotiateInput, QuotationRespond
 from app.services import generate_code, generate_tracking, push_notification, render_quotation_pdf
+from app.routers.products import log_stock_adjustment
 
 router = APIRouter(prefix="/quotations", tags=["quotations"])
 
@@ -156,6 +157,38 @@ def _share_quotation_event(
             created_at=datetime.utcnow(),
         )
     )
+    db.flush()
+
+    # Find the inserted message to get its auto-generated details
+    msg = db.query(Message).filter(Message.conversation_id == conversation.id).order_by(Message.id.desc()).first()
+    if msg:
+        import asyncio
+        from app.routers.chat import manager
+        payload_ws = {
+            "id": msg.id,
+            "conversation_id": conversation.id,
+            "sender_id": sender_id,
+            "receiver_id": receiver_id,
+            "content": json.dumps(payload),
+            "message_type": "quotation_update",
+            "status": "sent",
+            "delivered_at": None,
+            "read_at": None,
+            "created_at": msg.created_at.isoformat(),
+        }
+        try:
+            loop = asyncio.get_running_loop()
+            if loop.is_running():
+                loop.create_task(manager.broadcast(conversation.id, payload_ws))
+            else:
+                asyncio.run(manager.broadcast(conversation.id, payload_ws))
+        except RuntimeError:
+            try:
+                asyncio.run(manager.broadcast(conversation.id, payload_ws))
+            except Exception:
+                pass
+        except Exception:
+            pass
 
 
 @router.post("/")
@@ -541,6 +574,19 @@ def confirm_order_from_quotation(
             "delivery_address": existing_order.delivery_address,
         }
 
+    # Validate stock availability for quotation items before creating order
+    quotation_items = db.query(QuotationItem).filter(QuotationItem.quotation_id == quotation.id).all()
+    validated_products = []
+    for qi in quotation_items:
+        prod = db.query(Product).filter(Product.id == qi.product_id).first()
+        if prod:
+            if prod.available_quantity < qi.quantity:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Insufficient stock for product {prod.name} (Available: {prod.available_quantity}, Requested: {qi.quantity})"
+                )
+            validated_products.append((prod, qi.quantity))
+
     delivery_address = (payload.delivery_address or "").strip() or (customer.default_address or "").strip()
     if not delivery_address:
         raise HTTPException(status_code=400, detail="Delivery address required")
@@ -570,6 +616,22 @@ def confirm_order_from_quotation(
 
     order.order_id = generate_code("ORDER", order.id)
     order.tracking_number = generate_tracking(order.id)
+
+    # Decrement stock and log adjustments
+    for prod, qty in validated_products:
+        previous_quantity = prod.available_quantity
+        prod.available_quantity = previous_quantity - qty
+        log_stock_adjustment(
+            db=db,
+            product_id=prod.id,
+            user_id=quotation.business_id,
+            adjustment_type="sold",
+            quantity_changed=-qty,
+            previous_quantity=previous_quantity,
+            new_quantity=prod.available_quantity,
+            reason=f"Order {order.order_id} confirmed from Quotation {quotation.quotation_number}"
+        )
+
     quotation.status = QuotationStatus.CONVERTED_TO_ORDER.value
 
     push_notification(

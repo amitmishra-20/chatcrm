@@ -1,6 +1,7 @@
 from pathlib import Path
 from uuid import uuid4
 
+from pydantic import BaseModel
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy import and_, or_
 from fastapi.responses import FileResponse
@@ -8,14 +9,37 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import get_current_user, require_roles
-from app.models import Conversation, Order, Product, Quotation, User, UserRole
-from app.schemas import ProductIn, ProductOut
+from app.models import Conversation, Order, Product, Quotation, User, UserRole, StockAdjustmentLog
+from app.schemas import ProductIn, ProductOut, StockAdjustInput
 from app.utils import validate_image_file, scan_file_for_virus
 
 router = APIRouter(prefix="/products", tags=["products"])
 
 UPLOAD_DIR = Path("storage/uploads")
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+def log_stock_adjustment(
+    db: Session,
+    product_id: int,
+    user_id: int,
+    adjustment_type: str,
+    quantity_changed: int,
+    previous_quantity: int,
+    new_quantity: int,
+    reason: str | None = None
+) -> StockAdjustmentLog:
+    log = StockAdjustmentLog(
+        product_id=product_id,
+        user_id=user_id,
+        adjustment_type=adjustment_type,
+        quantity_changed=quantity_changed,
+        previous_quantity=previous_quantity,
+        new_quantity=new_quantity,
+        reason=reason
+    )
+    db.add(log)
+    db.flush()
+    return log
 
 
 @router.post("/", response_model=ProductOut)
@@ -30,6 +54,19 @@ def add_product(
 
     product = Product(**payload.model_dump(), business_id=user.id)
     db.add(product)
+    db.flush()
+    
+    log_stock_adjustment(
+        db=db,
+        product_id=product.id,
+        user_id=user.id,
+        adjustment_type="restock" if product.available_quantity > 0 else "manual_update",
+        quantity_changed=product.available_quantity,
+        previous_quantity=0,
+        new_quantity=product.available_quantity,
+        reason="Initial stock count logged on product creation"
+    )
+    
     db.commit()
     db.refresh(product)
     return product
@@ -218,6 +255,18 @@ def bulk_upload_products(
             business_id=user.id,
         )
         db.add(product)
+        db.flush()
+
+        log_stock_adjustment(
+            db=db,
+            product_id=product.id,
+            user_id=user.id,
+            adjustment_type="restock",
+            quantity_changed=product.available_quantity,
+            previous_quantity=0,
+            new_quantity=product.available_quantity,
+            reason="Imported via CSV bulk upload"
+        )
         products_added.append(product)
 
     db.commit()
@@ -235,8 +284,25 @@ def update_product(
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
 
+    previous_quantity = product.available_quantity
+
     for key, value in payload.model_dump().items():
         setattr(product, key, value)
+
+    # Check if available quantity changed
+    if product.available_quantity != previous_quantity:
+        diff = product.available_quantity - previous_quantity
+        log_stock_adjustment(
+            db=db,
+            product_id=product.id,
+            user_id=user.id,
+            adjustment_type="audit_correction" if diff != 0 else "manual_update",
+            quantity_changed=diff,
+            previous_quantity=previous_quantity,
+            new_quantity=product.available_quantity,
+            reason="Stock count updated during manual product edit"
+        )
+
     db.commit()
     db.refresh(product)
     return product
@@ -255,3 +321,101 @@ def delete_product(
     db.delete(product)
     db.commit()
     return {"message": "Product deleted"}
+
+
+@router.get("/inventory/kpis")
+def get_inventory_kpis(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles(UserRole.BUSINESS.value))
+):
+    products = db.query(Product).filter(Product.business_id == user.id, Product.status == "active").all()
+    
+    total_products = len(products)
+    total_valuation = sum(p.available_quantity * p.unit_price for p in products)
+    low_stock_count = sum(1 for p in products if p.available_quantity > 0 and p.available_quantity <= p.low_stock_threshold)
+    out_of_stock_count = sum(1 for p in products if p.available_quantity == 0)
+
+    return {
+        "total_products": total_products,
+        "total_valuation": total_valuation,
+        "low_stock_count": low_stock_count,
+        "out_of_stock_count": out_of_stock_count
+    }
+
+
+@router.get("/{product_id}/stock-logs")
+def get_product_stock_logs(
+    product_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles(UserRole.BUSINESS.value))
+):
+    product = db.query(Product).filter(Product.id == product_id, Product.business_id == user.id).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+
+    logs = (
+        db.query(StockAdjustmentLog)
+        .filter(StockAdjustmentLog.product_id == product_id)
+        .order_by(StockAdjustmentLog.created_at.desc())
+        .all()
+    )
+
+    return [
+        {
+            "id": log.id,
+            "adjustment_type": log.adjustment_type,
+            "quantity_changed": log.quantity_changed,
+            "previous_quantity": log.previous_quantity,
+            "new_quantity": log.new_quantity,
+            "reason": log.reason,
+            "created_at": log.created_at.isoformat()
+        }
+        for log in logs
+    ]
+
+
+class StockAdjustInput(BaseModel):
+    quantity_changed: int
+    adjustment_type: str  # "restock", "sold", "returned", "damaged", "audit_correction", "manual_update"
+    reason: str | None = None
+
+
+@router.post("/{product_id}/stock-adjust")
+def adjust_product_stock(
+    product_id: int,
+    payload: StockAdjustInput,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles(UserRole.BUSINESS.value))
+):
+    product = db.query(Product).filter(Product.id == product_id, Product.business_id == user.id).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="Product not found")
+
+    if payload.quantity_changed == 0:
+        raise HTTPException(status_code=400, detail="Quantity changed cannot be zero")
+
+    previous_quantity = product.available_quantity
+    new_quantity = previous_quantity + payload.quantity_changed
+
+    if new_quantity < 0:
+        raise HTTPException(status_code=400, detail="Adjusted stock quantity cannot fall below zero")
+
+    product.available_quantity = new_quantity
+    
+    log = log_stock_adjustment(
+        db=db,
+        product_id=product.id,
+        user_id=user.id,
+        adjustment_type=payload.adjustment_type,
+        quantity_changed=payload.quantity_changed,
+        previous_quantity=previous_quantity,
+        new_quantity=new_quantity,
+        reason=payload.reason
+    )
+    db.commit()
+
+    return {
+        "message": "Stock adjusted successfully",
+        "new_quantity": product.available_quantity,
+        "log_id": log.id
+    }

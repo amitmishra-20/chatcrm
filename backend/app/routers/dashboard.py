@@ -75,11 +75,16 @@ def business_dashboard(db: Session = Depends(get_db), user: User = Depends(requi
         .all()
     )
 
+    if db.bind.dialect.name == "postgresql":
+        month_expr = func.to_char(Order.order_date, "YYYY-MM")
+    else:
+        month_expr = func.strftime("%Y-%m", Order.order_date)
+
     monthly_sales_raw = (
-        db.query(func.strftime("%Y-%m", Order.order_date).label("month"), func.coalesce(func.sum(Order.total_amount), 0))
+        db.query(month_expr.label("month"), func.coalesce(func.sum(Order.total_amount), 0))
         .filter(Order.business_id == user.id)
-        .group_by("month")
-        .order_by("month")
+        .group_by(month_expr)
+        .order_by(month_expr)
         .all()
     )
 

@@ -4,9 +4,10 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import get_current_user, require_roles
-from app.models import Invoice, Order, OrderStatus, Product, User, UserRole
+from app.models import Invoice, Order, OrderStatus, Product, User, UserRole, Quotation, QuotationItem
 from app.schemas import DirectOrderCreateInput, OrderStatusUpdate
 from app.services import generate_code, generate_tracking, push_notification
+from app.routers.products import log_stock_adjustment
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 
@@ -54,10 +55,18 @@ def create_direct_order(
     # Calculate item totals using custom unit_price if provided
     gross_total = 0.0
     tax_amount = 0.0
+    validated_products = []
+    
     for item in payload.items:
         product = db.query(Product).filter(Product.id == item.product_id, Product.status == "active").first()
         if not product:
             raise HTTPException(status_code=404, detail=f"Product {item.product_id} not found")
+
+        if product.available_quantity < item.quantity:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Insufficient stock for product {product.name} (Available: {product.available_quantity}, Requested: {item.quantity})"
+            )
 
         # Custom sales price per unit or default list unit price
         sales_price = item.unit_price if item.unit_price is not None else product.unit_price
@@ -67,13 +76,45 @@ def create_direct_order(
         subtotal = sales_price * item.quantity
         gross_total += subtotal
         tax_amount += subtotal * (product.tax_percentage / 100.0)
+        
+        validated_products.append((product, item.quantity))
 
     total_amount = max(0.0, gross_total + tax_amount + payload.shipping_charges - payload.discount)
+
+    from uuid import uuid4
+    from datetime import date, timedelta
+    
+    # Create a dummy quotation to record order items
+    dummy_quote = Quotation(
+        quotation_number=f"QTN-DIR-{uuid4().hex[:8].upper()}",
+        customer_id=customer.id,
+        business_id=user.id,
+        status="converted_to_order",
+        total_value=total_amount,
+        validity_date=date.today() + timedelta(days=30),
+        discount=payload.discount,
+        shipping_charges=payload.shipping_charges,
+    )
+    db.add(dummy_quote)
+    db.flush()
+
+    for prod, qty in validated_products:
+        item_payload = next(item for item in payload.items if item.product_id == prod.id)
+        sales_price = item_payload.unit_price if item_payload.unit_price is not None else prod.unit_price
+        q_item = QuotationItem(
+            quotation_id=dummy_quote.id,
+            product_id=prod.id,
+            quantity=qty,
+            unit_price=sales_price,
+            subtotal=sales_price * qty,
+        )
+        db.add(q_item)
+    db.flush()
 
     order = Order(
         order_id="TEMP",
         tracking_number="TEMP",
-        quotation_id=None,
+        quotation_id=dummy_quote.id,
         customer_id=customer.id,
         business_id=user.id,
         total_amount=total_amount,
@@ -82,6 +123,21 @@ def create_direct_order(
     )
     db.add(order)
     db.flush()
+
+    # Decrement stock and log adjustments
+    for prod, qty in validated_products:
+        previous_quantity = prod.available_quantity
+        prod.available_quantity = previous_quantity - qty
+        log_stock_adjustment(
+            db=db,
+            product_id=prod.id,
+            user_id=user.id,
+            adjustment_type="sold",
+            quantity_changed=-qty,
+            previous_quantity=previous_quantity,
+            new_quantity=prod.available_quantity,
+            reason=f"Direct Order {generate_code('ORD', order.id)} created"
+        )
 
     order.order_id = generate_code("ORD", order.id)
     order.tracking_number = generate_tracking(order.id)
@@ -192,6 +248,26 @@ def update_status(
                 status_code=400,
                 detail=f"Invalid transition: Cannot change status from '{current}' to '{target}'."
             )
+
+    # If transitioning to cancelled or returned, restore stock
+    if target in {"cancelled", "returned"} and current not in {"cancelled", "returned"}:
+        if order.quotation_id:
+            items = db.query(QuotationItem).filter(QuotationItem.quotation_id == order.quotation_id).all()
+            for item in items:
+                prod = db.query(Product).filter(Product.id == item.product_id).first()
+                if prod:
+                    previous_quantity = prod.available_quantity
+                    prod.available_quantity = previous_quantity + item.quantity
+                    log_stock_adjustment(
+                        db=db,
+                        product_id=prod.id,
+                        user_id=order.business_id,
+                        adjustment_type="returned",
+                        quantity_changed=item.quantity,
+                        previous_quantity=previous_quantity,
+                        new_quantity=prod.available_quantity,
+                        reason=f"Restored stock from {target.capitalize()} Order {order.order_id}"
+                    )
 
     order.status = payload.status
     push_notification(db, order.customer_id, "Order Status Changed", f"Order {order.order_id} is now {payload.status}")

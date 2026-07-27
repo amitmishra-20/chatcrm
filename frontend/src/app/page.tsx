@@ -276,7 +276,6 @@ const tabsByRole: Record<string, MainTab[]> = {
   customer: [
     "overview", // Added Overview to Customer tabs
     "chat",
-    "products",
     "profile",
     "quotations",
     "orders",
@@ -1310,10 +1309,10 @@ export default function Home() {
 
       const [q, o, inv, notif, conv, prod, dashOrAdmin, statusResp, dueRemindersData] =
         await Promise.all([
-          apiRequest<Quotation[]>("/quotations", "GET", undefined, token),
-          apiRequest<any[]>("/orders", "GET", undefined, token),
-          apiRequest<any[]>("/invoices", "GET", undefined, token),
-          apiRequest<any[]>("/notifications", "GET", undefined, token),
+          apiRequest<Quotation[]>("/quotations/", "GET", undefined, token),
+          apiRequest<any[]>("/orders/", "GET", undefined, token),
+          apiRequest<any[]>("/invoices/", "GET", undefined, token),
+          apiRequest<any[]>("/notifications/", "GET", undefined, token),
           apiRequest<Conversation[]>(
             "/chat/conversations",
             "GET",
@@ -1321,10 +1320,10 @@ export default function Home() {
             token,
           ),
           me.role === "business"
-            ? apiRequest<Product[]>("/products", "GET", undefined, token)
+            ? apiRequest<Product[]>("/products/", "GET", undefined, token)
             : me.role === "customer" && selectedBusinessCatalogId
               ? apiRequest<Product[]>(
-                `/products?business_id=${selectedBusinessCatalogId}`,
+                `/products/?business_id=${selectedBusinessCatalogId}`,
                 "GET",
                 undefined,
                 token,
@@ -1597,170 +1596,203 @@ export default function Home() {
 
     loadConversationQuotations(currentConvId);
 
-    const wsUrl = apiUrl(`/chat/ws/chat/${currentConvId}?token=${token}`)
-      .replace("http://", "ws://")
-      .replace("https://", "wss://");
-    const ws = new WebSocket(wsUrl);
+    let ws: WebSocket | null = null;
+    let reconnectTimeout: NodeJS.Timeout | null = null;
 
-    ws.onmessage = (event) => {
-      const msg = JSON.parse(event.data);
+    const connect = () => {
+      if (activeRequestConvId.current !== currentConvId) return;
 
-      if (msg.type === "status_initial") {
-        setOnlineUsers(msg.online_users || []);
-        return;
-      }
-      if (msg.type === "status") {
-        if (msg.status === "online") {
-          setOnlineUsers((prev) => Array.from(new Set([...prev, msg.user_id])));
-        } else {
-          setOnlineUsers((prev) => prev.filter((id) => id !== msg.user_id));
+      const wsUrl = apiUrl(`/chat/ws/chat/${currentConvId}?token=${token}`)
+        .replace("http://", "ws://")
+        .replace("https://", "wss://");
+      
+      ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => {
+        setSocket(ws);
+        setError("");
+      };
+
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+
+        if (msg.type === "status_initial") {
+          setOnlineUsers(msg.online_users || []);
+          return;
         }
-        return;
-      }
-      if (msg.type === "read_ack") {
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.sender_id === currentUser?.id ? { ...m, status: "read", read_at: msg.read_at || new Date().toISOString() } : m
-          )
-        );
-        return;
-      }
-      if (msg.type === "delivered_ack") {
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.sender_id === currentUser?.id && m.status === "sent" ? { ...m, status: "delivered" } : m
-          )
-        );
-        return;
-      }
-      if (msg.type === "delete") {
-        setMessages((prev) => prev.filter((m) => m.id !== msg.message_id));
-        db.initDb().then((idb) => {
-          const tx = idb.transaction("messages", "readwrite");
-          tx.objectStore("messages").delete(msg.message_id);
-        }).catch(() => {});
-        return;
-      }
-      if (msg.type === "reaction") {
+        if (msg.type === "status") {
+          if (msg.status === "online") {
+            setOnlineUsers((prev) => Array.from(new Set([...prev, msg.user_id])));
+          } else {
+            setOnlineUsers((prev) => prev.filter((id) => id !== msg.user_id));
+          }
+          return;
+        }
+        if (msg.type === "read_ack") {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.sender_id === currentUser?.id ? { ...m, status: "read", read_at: msg.read_at || new Date().toISOString() } : m
+            )
+          );
+          return;
+        }
+        if (msg.type === "delivered_ack") {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.sender_id === currentUser?.id && m.status === "sent" ? { ...m, status: "delivered" } : m
+            )
+          );
+          return;
+        }
+        if (msg.type === "delete") {
+          setMessages((prev) => prev.filter((m) => m.id !== msg.message_id));
+          db.initDb().then((idb) => {
+            const tx = idb.transaction("messages", "readwrite");
+            tx.objectStore("messages").delete(msg.message_id);
+          }).catch(() => {});
+          return;
+        }
+        if (msg.type === "reaction") {
+          setMessages((prev) => {
+            const next = prev.map((m) => {
+              if (m.id === msg.message_id) {
+                let parsedPayload = { text: m.content, type: "text", reactions: {} };
+                const trimmedContent = m.content ? m.content.trim() : "";
+                try {
+                  if (trimmedContent.startsWith("{") && trimmedContent.endsWith("}")) {
+                    parsedPayload = JSON.parse(trimmedContent);
+                  }
+                } catch { }
+                parsedPayload.reactions = msg.reactions;
+                return {
+                  ...m,
+                  content: JSON.stringify(parsedPayload),
+                };
+              }
+              return m;
+            });
+            const updatedMsg = next.find((m) => m.id === msg.message_id);
+            if (updatedMsg) {
+              db.saveOfflineMessages([updatedMsg], currentConvId, token).catch(() => {});
+            }
+            return next;
+          });
+          return;
+        }
+
+        const isSystemMsg = msg.content === "__typing__" || msg.content === "__stop_typing__" || msg.content?.startsWith("__seen__:") || msg.content?.startsWith("__delete__:");
+
         setMessages((prev) => {
-          const next = prev.map((m) => {
-            if (m.id === msg.message_id) {
-              let parsedPayload = { text: m.content, type: "text", reactions: {} };
-              const trimmedContent = m.content ? m.content.trim() : "";
-              try {
-                if (trimmedContent.startsWith("{") && trimmedContent.endsWith("}")) {
-                  parsedPayload = JSON.parse(trimmedContent);
-                }
-              } catch { }
-              parsedPayload.reactions = msg.reactions;
-              return {
-                ...m,
-                content: JSON.stringify(parsedPayload),
-              };
+          const isSelfMsg = msg.sender_id === currentUser?.id;
+          let matched = false;
+          
+          let next = prev.map((m) => {
+            if (isSelfMsg && m.isSending && m.content === msg.content && !matched) {
+              matched = true;
+              return msg;
             }
             return m;
           });
-          const updatedMsg = next.find((m) => m.id === msg.message_id);
-          if (updatedMsg) {
-            db.saveOfflineMessages([updatedMsg], currentConvId, token).catch(() => {});
+
+          if (!matched && !isSystemMsg) {
+            next = [...next, msg];
           }
+
+          db.saveOfflineMessages(next, currentConvId, token).catch(() => {});
           return next;
         });
-        return;
-      }
 
-      const isSystemMsg = msg.content === "__typing__" || msg.content === "__stop_typing__" || msg.content?.startsWith("__seen__:") || msg.content?.startsWith("__delete__:");
-
-      setMessages((prev) => {
-        const isSelfMsg = msg.sender_id === currentUser?.id;
-        let matched = false;
-        
-        let next = prev.map((m) => {
-          if (isSelfMsg && m.isSending && m.content === msg.content && !matched) {
-            matched = true;
-            return msg;
-          }
-          return m;
-        });
-
-        if (!matched && !isSystemMsg) {
-          next = [...next, msg];
+        if (msg.message_type === "quotation_update") {
+          authedLoad();
         }
 
-        db.saveOfflineMessages(next, currentConvId, token).catch(() => {});
-        return next;
-      });
-
-      if (!isSystemMsg) {
-        setConversations((prev) =>
-          prev.map((c) => {
-            if (c.conversation_id === msg.conversation_id) {
-              const isCurrentChatActive = selectedConversation === msg.conversation_id && !document.hidden && activeTabRef.current === "chat";
-              return {
-                ...c,
-                last_message_time: msg.created_at || new Date().toISOString(),
-                last_message_content: msg.content || "",
-                last_message_sender_id: msg.sender_id,
-                unread_count: isCurrentChatActive ? 0 : (c.unread_count || 0) + (msg.sender_id !== currentUser?.id ? 1 : 0),
-              };
-            }
-            return c;
-          })
-        );
-
-        // If the message is received in the active open chat, mark it as read on the backend
-        const isCurrentChatActive = selectedConversation === msg.conversation_id && !document.hidden && activeTabRef.current === "chat";
-        if (isCurrentChatActive && msg.sender_id !== currentUser?.id) {
-          apiRequest(
-            `/chat/conversations/${msg.conversation_id}/read`,
-            "POST",
-            undefined,
-            token
-          )
-            .then(() => {
-              apiRequest<any[]>("/notifications", "GET", undefined, token)
-                .then((notifs) => updateNotifications(notifs))
-                .catch(() => {});
+        if (!isSystemMsg) {
+          setConversations((prev) =>
+            prev.map((c) => {
+              if (c.conversation_id === msg.conversation_id) {
+                const isCurrentChatActive = selectedConversation === msg.conversation_id && !document.hidden && activeTabRef.current === "chat";
+                return {
+                  ...c,
+                  last_message_time: msg.created_at || new Date().toISOString(),
+                  last_message_content: msg.content || "",
+                  last_message_sender_id: msg.sender_id,
+                  unread_count: isCurrentChatActive ? 0 : (c.unread_count || 0) + (msg.sender_id !== currentUser?.id ? 1 : 0),
+                };
+              }
+              return c;
             })
-            .catch(() => {});
-        }
+          );
 
-        // Trigger real-time data sync for other tabs/state
-        authedLoad().catch(() => {});
-      }
-
-      if (!isSystemMsg && msg.sender_id !== currentUser?.id) {
-        let textToShow = msg.content;
-        const trimmedContent = msg.content ? msg.content.trim() : "";
-        try {
-          if (trimmedContent.startsWith("{") && trimmedContent.endsWith("}")) {
-            const parsed = JSON.parse(trimmedContent);
-            textToShow = parsed.content || parsed.text || "Shared product/quotation";
+          // If the message is received in the active open chat, mark it as read on the backend
+          const isCurrentChatActive = selectedConversation === msg.conversation_id && !document.hidden && activeTabRef.current === "chat";
+          if (isCurrentChatActive && msg.sender_id !== currentUser?.id) {
+            apiRequest(
+              `/chat/conversations/${msg.conversation_id}/read`,
+              "POST",
+              undefined,
+              token
+            )
+              .then(() => {
+                apiRequest<any[]>("/notifications", "GET", undefined, token)
+                  .then((notifs) => updateNotifications(notifs))
+                  .catch(() => {});
+              })
+              .catch(() => {});
           }
-        } catch { }
 
-        if (document.hidden || activeTabRef.current !== "chat" || selectedConversation !== msg.conversation_id) {
-          const conv = conversations.find((c) => c.conversation_id === msg.conversation_id);
-          const senderName = conv ? (conv.peer_business_name || conv.peer_name || conv.peer_email || "Partner") : "Partner";
-
-          notifyBrowser("New Chat Message", `New message from ${senderName}: ${textToShow}`);
-
-          triggerNotificationToast({
-            id: String(msg.id),
-            conversation_id: msg.conversation_id,
-            sender_name: senderName,
-            sender_avatar: conv?.peer_profile_photo_url,
-            message_preview: textToShow,
-            timestamp: msg.created_at || new Date().toISOString(),
-          });
+          // Trigger real-time data sync for other tabs/state
+          authedLoad().catch(() => {});
         }
-      }
+
+        if (!isSystemMsg && msg.sender_id !== currentUser?.id) {
+          let textToShow = msg.content;
+          const trimmedContent = msg.content ? msg.content.trim() : "";
+          try {
+            if (trimmedContent.startsWith("{") && trimmedContent.endsWith("}")) {
+              const parsed = JSON.parse(trimmedContent);
+              textToShow = parsed.content || parsed.text || "Shared product/quotation";
+            }
+          } catch { }
+
+          if (document.hidden || activeTabRef.current !== "chat" || selectedConversation !== msg.conversation_id) {
+            const conv = conversations.find((c) => c.conversation_id === msg.conversation_id);
+            const senderName = conv ? (conv.peer_business_name || conv.peer_name || conv.peer_email || "Partner") : "Partner";
+
+            notifyBrowser("New Chat Message", `New message from ${senderName}: ${textToShow}`);
+
+            triggerNotificationToast({
+              id: String(msg.id),
+              conversation_id: msg.conversation_id,
+              sender_name: senderName,
+              sender_avatar: conv?.peer_profile_photo_url,
+              message_preview: textToShow,
+              timestamp: msg.created_at || new Date().toISOString(),
+            });
+          }
+        }
+      };
+
+      ws.onerror = () => {
+        setError("Chat socket connection failed");
+        if (ws) ws.close();
+      };
+
+      ws.onclose = () => {
+        setSocket(null);
+        reconnectTimeout = setTimeout(() => {
+          connect();
+        }, 3000);
+      };
     };
-    ws.onerror = () => setError("Chat socket connection failed");
-    setSocket(ws);
+
+    connect();
 
     return () => {
-      ws.close();
+      if (reconnectTimeout) clearTimeout(reconnectTimeout);
+      if (ws) {
+        ws.onclose = null;
+        ws.close();
+      }
       setSocket(null);
     };
   }, [selectedConversation, token, currentUser?.id]);
@@ -1790,15 +1822,15 @@ export default function Home() {
             undefined,
             token,
           ),
-          apiRequest<any[]>("/notifications", "GET", undefined, token),
-          apiRequest<Quotation[]>("/quotations", "GET", undefined, token),
-          apiRequest<any[]>("/orders", "GET", undefined, token),
-          apiRequest<any[]>("/invoices", "GET", undefined, token),
+          apiRequest<any[]>("/notifications/", "GET", undefined, token),
+          apiRequest<Quotation[]>("/quotations/", "GET", undefined, token),
+          apiRequest<any[]>("/orders/", "GET", undefined, token),
+          apiRequest<any[]>("/invoices/", "GET", undefined, token),
           role === "business"
-            ? apiRequest<Product[]>("/products", "GET", undefined, token)
+            ? apiRequest<Product[]>("/products/", "GET", undefined, token)
             : role === "customer" && selectedBusinessCatalogId
               ? apiRequest<Product[]>(
-                `/products?business_id=${selectedBusinessCatalogId}`,
+                `/products/?business_id=${selectedBusinessCatalogId}`,
                 "GET",
                 undefined,
                 token,
@@ -1972,20 +2004,21 @@ export default function Home() {
     // Clear draft from database on send
     db.saveOfflineMeta(`draft_${selectedConversation}`, "").catch(() => {});
 
+    // Create optimistic message
+    const tempId = `temp_${Date.now()}`;
+    const pendingMsg = {
+      id: tempId,
+      conversation_id: selectedConversation,
+      sender_id: currentUser?.id,
+      receiver_id: null,
+      content: content,
+      message_type: "text",
+      created_at: new Date().toISOString(),
+      isSending: true
+    };
+
     const isSocketOpen = socket && socket.readyState === WebSocket.OPEN;
     if (!isOnline || !isSocketOpen) {
-      const tempId = `temp_${Date.now()}`;
-      const pendingMsg = {
-        id: tempId,
-        conversation_id: selectedConversation,
-        sender_id: currentUser?.id,
-        receiver_id: null,
-        content: content,
-        message_type: "text",
-        created_at: new Date().toISOString(),
-        isSending: true
-      };
-
       setMessages((prev) => {
         const next = [...prev, pendingMsg];
         db.saveOfflineMessages(next, selectedConversation, token).catch(() => {});
@@ -2016,28 +2049,19 @@ export default function Home() {
       return;
     }
 
+    // Optimistic update for online sending
+    setMessages((prev) => [...prev, pendingMsg]);
+
     try {
       socket.send(content);
     } catch (err) {
       console.error("Failed to send message via socket, queuing...", err);
       // Fallback: queue if socket write fails
-      const tempId = `temp_${Date.now()}`;
-      const pendingMsg = {
-        id: tempId,
-        conversation_id: selectedConversation,
-        sender_id: currentUser?.id,
-        receiver_id: null,
-        content: content,
-        message_type: "text",
-        created_at: new Date().toISOString(),
-        isSending: true
-      };
-
-      setMessages((prev) => {
-        const next = [...prev, pendingMsg];
-        db.saveOfflineMessages(next, selectedConversation, token).catch(() => {});
-        return next;
-      });
+      setMessages((prev) =>
+        prev.map((m) => (m.id === tempId ? { ...m, isSending: true } : m))
+      );
+      
+      db.saveOfflineMessages([...messages, pendingMsg], selectedConversation, token).catch(() => {});
 
       setConversations((prev) =>
         prev.map((c) =>
@@ -2630,23 +2654,29 @@ export default function Home() {
   const confirmOrderFromQuotation = async (
     quotationId: number,
     deliveryAddressInput?: string,
-  ) => {
+  ): Promise<boolean> => {
     const deliveryAddress =
       (deliveryAddressInput || "").trim() ||
       (profileForm.default_address || "").trim();
     if (!deliveryAddress) {
       notifyWarning("Delivery address is required to confirm order");
-      return;
+      return false;
     }
 
-    await apiRequest(
-      `/quotations/${quotationId}/confirm-order`,
-      "POST",
-      { delivery_address: deliveryAddress },
-      token,
-    );
-    notifySuccess("Order confirmed from quotation");
-    await authedLoad();
+    try {
+      await apiRequest(
+        `/quotations/${quotationId}/confirm-order`,
+        "POST",
+        { delivery_address: deliveryAddress },
+        token,
+      );
+      notifySuccess("Order confirmed from quotation");
+      await authedLoad();
+      return true;
+    } catch (e) {
+      notifyError(parseError(e));
+      return false;
+    }
   };
 
   const updateInvoicePaymentStatus = async (

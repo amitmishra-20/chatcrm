@@ -139,12 +139,17 @@ class ProductIn(BaseModel):
     product_id: str = Field(..., min_length=1, max_length=64)
     name: str = Field(..., min_length=1, max_length=255)
     category: str = Field(..., min_length=1, max_length=100)
+    subcategory: str | None = Field(None, max_length=100)
     description: str = Field(..., max_length=2000)
     image_url: str | None = Field(None, max_length=300)
+    image_gallery: str | None = Field(None)
     sku_code: str = Field(..., min_length=1, max_length=80)
+    barcode: str | None = Field(None, max_length=80)
     unit_price: float = Field(..., ge=0.0)
     tax_percentage: float = Field(0.0, ge=0.0, le=100.0)
     available_quantity: int = Field(0, ge=0)
+    low_stock_threshold: int = Field(5, ge=0)
+    variants: str | None = Field(None)
     status: str = Field("active", max_length=16)
 
 class ProductOut(ProductIn):
@@ -152,6 +157,11 @@ class ProductOut(ProductIn):
 
     id: int
     business_id: int
+
+class StockAdjustInput(BaseModel):
+    quantity_changed: int
+    adjustment_type: str  # "restock", "sold", "returned", "damaged", "audit_correction", "manual_update"
+    reason: str | None = None
 
 class ConversationCreate(BaseModel):
     peer_id: int = Field(..., gt=0)
