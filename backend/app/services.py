@@ -520,7 +520,7 @@ def render_quotation_pdf(
     # Right Column: Document Details
     c.setFont("Helvetica-Bold", 20)
     c.setFillColorRGB(0.1, 0.1, 0.1)
-    c.drawRightString(555, 785, "PROPOSAL / QUOTATION")
+    c.drawRightString(555, 785, "QUOTATION")
     
     c.setFont("Helvetica", 9)
     c.setFillColorRGB(0.2, 0.2, 0.2)
