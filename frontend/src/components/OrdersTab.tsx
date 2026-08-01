@@ -93,7 +93,7 @@ export default function OrdersTab({
   }, [filteredOrders]);
 
   return (
-    <div className="space-y-4 business-friendly-tab">
+    <div className="space-y-4">
       {/* Orders Metrics Dashboard */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
         <Card className="border-border/40 shadow-2xs bg-white/50 backdrop-blur-md relative overflow-hidden group hover:shadow-xs transition-all duration-300">
