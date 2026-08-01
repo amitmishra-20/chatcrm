@@ -147,8 +147,22 @@ export default function QuotationsTab({
     let acceptedValue = 0;
     let pendingCount = 0;
 
+    let sent = 0;
+    let viewed = 0;
+    let accepted = 0;
+    let rejected = 0;
+    let counterOffer = 0;
+
     filteredQuotations.forEach((q) => {
       totalValue += q.total_value || 0;
+      const status = (q.status || "").toLowerCase();
+
+      if (status === "sent") sent += 1;
+      else if (status === "viewed") viewed += 1;
+      else if (status === "accepted") accepted += 1;
+      else if (status === "rejected") rejected += 1;
+      else if (status === "counter_offer" || status === "negotiating") counterOffer += 1;
+
       if (q.status === "accepted") {
         acceptedCount += 1;
         acceptedValue += q.total_value || 0;
@@ -163,6 +177,13 @@ export default function QuotationsTab({
       acceptedCount,
       acceptedValue,
       pendingCount,
+      statusCounts: {
+        sent,
+        viewed,
+        accepted,
+        rejected,
+        counterOffer,
+      }
     };
   }, [filteredQuotations]);
 
@@ -222,6 +243,106 @@ export default function QuotationsTab({
           <div className="absolute bottom-0 inset-x-0 h-[3px] bg-amber-500" />
         </Card>
       </div>
+
+      {/* Quotation Status Distribution Bar Chart */}
+      <Card className="border-border/40 bg-white/50 backdrop-blur-md shadow-2xs overflow-hidden">
+        <CardHeader className="py-3 px-4 border-b">
+          <CardTitle className="text-xs md:text-sm font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+            <TrendingUp className="h-4 w-4 text-indigo-500" /> Status Distribution
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-4 md:p-6 flex flex-col md:flex-row items-center gap-6">
+          <div className="w-full max-w-[450px]">
+            {(() => {
+              const counts = metrics.statusCounts;
+              const categories = [
+                { label: "Sent", val: counts.sent, color: "#6366F1", bg: "rgba(99, 102, 241, 0.15)" },
+                { label: "Viewed", val: counts.viewed, color: "#3B82F6", bg: "rgba(59, 130, 246, 0.15)" },
+                { label: "Accepted", val: counts.accepted, color: "#10B981", bg: "rgba(16, 185, 129, 0.15)" },
+                { label: "Rejected", val: counts.rejected, color: "#EF4444", bg: "rgba(239, 68, 68, 0.15)" },
+                { label: "Counter Offer", val: counts.counterOffer, color: "#F59E0B", bg: "rgba(245, 158, 11, 0.15)" },
+              ];
+              const maxVal = Math.max(...categories.map(c => c.val), 1);
+
+              return (
+                <svg className="w-full h-auto" viewBox="0 0 420 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  {/* Grid Lines */}
+                  {[0, 0.25, 0.5, 0.75, 1].map((ratio, i) => {
+                    const y = 20 + (1 - ratio) * 120;
+                    const val = Math.round(ratio * maxVal);
+                    return (
+                      <g key={i}>
+                        <line x1="45" y1={y} x2="400" y2={y} stroke="#E2E8F0" strokeDasharray="3 3" strokeWidth="1" />
+                        <text x="35" y={y + 4} fill="#94A3B8" fontSize="9" fontWeight="bold" textAnchor="end">{val}</text>
+                      </g>
+                    );
+                  })}
+
+                  {/* Bars */}
+                  {categories.map((c, idx) => {
+                    const barWidth = 32;
+                    const x = 70 + idx * 70;
+                    const barHeight = (c.val / maxVal) * 120;
+                    const y = 140 - barHeight;
+
+                    return (
+                      <g key={idx} className="group cursor-pointer">
+                        {/* Shadow/Hover Background */}
+                        <rect x={x - 8} y="20" width={barWidth + 16} height="120" fill="transparent" className="group-hover:fill-slate-50/50 transition-colors" rx="8" />
+                        
+                        {/* Actual Bar with rounded top */}
+                        <path
+                          d={`M ${x} 140 L ${x} ${y + 4} Q ${x} ${y} ${x + 4} ${y} L ${x + barWidth - 4} ${y} Q ${x + barWidth} ${y} ${x + barWidth} ${y + 4} L ${x + barWidth} 140 Z`}
+                          fill={c.color}
+                          opacity="0.85"
+                          className="group-hover:opacity-100 transition-opacity duration-300"
+                        />
+
+                        {/* Value text on top of bar */}
+                        {c.val > 0 && (
+                          <text x={x + barWidth / 2} y={y - 6} fill={c.color} fontSize="9" fontWeight="extrabold" textAnchor="middle" className="opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                            {c.val}
+                          </text>
+                        )}
+
+                        {/* X Axis Labels */}
+                        <text x={x + barWidth / 2} y="160" fill="#64748B" fontSize="9" fontWeight="bold" textAnchor="middle">{c.label}</text>
+                      </g>
+                    );
+                  })}
+                  <line x1="45" y1="140" x2="400" y2="140" stroke="#CBD5E1" strokeWidth="1.5" />
+                </svg>
+              );
+            })()}
+          </div>
+
+          {/* Side Legend/Detail panel */}
+          <div className="flex-1 w-full space-y-3">
+            <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wide">Breakdown Summary</h4>
+            <div className="grid grid-cols-2 gap-2.5">
+              {(() => {
+                const counts = metrics.statusCounts;
+                return [
+                  { label: "Sent", val: counts.sent, color: "bg-indigo-500" },
+                  { label: "Viewed", val: counts.viewed, color: "bg-blue-500" },
+                  { label: "Accepted", val: counts.accepted, color: "bg-emerald-500" },
+                  { label: "Rejected", val: counts.rejected, color: "bg-rose-500" },
+                  { label: "Negotiating", val: counts.counterOffer, color: "bg-amber-500" },
+                ].map((item, idx) => (
+                  <div key={idx} className="flex items-center justify-between p-2 rounded-xl border border-slate-100 bg-slate-50/50">
+                    <div className="flex items-center gap-2">
+                      <span className={`h-2.5 w-2.5 rounded-full ${item.color}`} />
+                      <span className="text-slate-600 text-xs font-medium">{item.label}</span>
+                    </div>
+                    <span className="font-extrabold text-slate-800 text-xs">{item.val}</span>
+                  </div>
+                ));
+              })()}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-2xl">Quotations</h2>
         <select

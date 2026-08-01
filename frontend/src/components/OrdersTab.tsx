@@ -3,7 +3,7 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
 import { Badge as UiBadge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ShoppingCart, TrendingUp, Loader2, CheckCircle2, CircleDollarSign } from "lucide-react";
 
 interface OrdersTabProps {
@@ -148,6 +148,105 @@ export default function OrdersTab({
           <div className="absolute bottom-0 inset-x-0 h-[3px] bg-emerald-500" />
         </Card>
       </div>
+
+      {/* Orders Trend Area Chart */}
+      {filteredOrders.length > 0 && (
+        <Card className="border-border/40 bg-white/50 backdrop-blur-md shadow-2xs overflow-hidden">
+          <CardHeader className="py-3 px-4 border-b">
+            <CardTitle className="text-xs md:text-sm font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+              <TrendingUp className="h-4 w-4 text-indigo-500" /> Financial Intake Trend
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-4 md:p-6 flex flex-col md:flex-row items-center gap-6">
+            <div className="w-full max-w-[450px]">
+              {(() => {
+                const chartOrders = [...filteredOrders].sort((a, b) => a.id - b.id).slice(-8);
+                const maxAmount = Math.max(...chartOrders.map(o => o.total_amount || 0), 1);
+                const xSpacing = chartOrders.length > 1 ? 330 / (chartOrders.length - 1) : 330;
+
+                // Build path points
+                const points = chartOrders.map((o, idx) => {
+                  const x = 50 + idx * xSpacing;
+                  const y = 130 - ((o.total_amount || 0) / maxAmount) * 100;
+                  return { x, y, amount: o.total_amount, code: o.order_id };
+                });
+
+                const linePath = points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
+                const areaPath = points.length > 0
+                  ? `${linePath} L ${points[points.length - 1].x} 130 L ${points[0].x} 130 Z`
+                  : "";
+
+                return (
+                  <svg className="w-full h-auto" viewBox="0 0 420 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                      <linearGradient id="orderAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#6366F1" stopOpacity="0.4" />
+                        <stop offset="100%" stopColor="#6366F1" stopOpacity="0.0" />
+                      </linearGradient>
+                    </defs>
+
+                    {/* Grid lines */}
+                    {[0, 0.5, 1].map((ratio, i) => {
+                      const y = 30 + (1 - ratio) * 100;
+                      const val = Math.round(ratio * maxAmount);
+                      return (
+                        <g key={i}>
+                          <line x1="50" y1={y} x2="380" y2={y} stroke="#E2E8F0" strokeWidth="1" strokeDasharray="3 3" />
+                          <text x="40" y={y + 4} fill="#94A3B8" fontSize="8" fontWeight="bold" textAnchor="end">{formatCurrency(val)}</text>
+                        </g>
+                      );
+                    })}
+
+                    {/* Fill Area */}
+                    {areaPath && <path d={areaPath} fill="url(#orderAreaGrad)" />}
+
+                    {/* Trend Line */}
+                    {linePath && <path d={linePath} stroke="#6366F1" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
+
+                    {/* Dots and Labels */}
+                    {points.map((p, idx) => (
+                      <g key={idx} className="group cursor-pointer">
+                        <circle cx={p.x} cy={p.y} r="4" fill="#ffffff" stroke="#6366F1" strokeWidth="2.5" className="group-hover:r-5 transition-all" />
+
+                        {/* Interactive tooltip amount */}
+                        <g className="opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                          <rect x={p.x - 35} y={p.y - 26} width="70" height="18" rx="6" fill="#1E293B" />
+                          <text x={p.x} y={p.y - 14} fill="#ffffff" fontSize="8" fontWeight="bold" textAnchor="middle">
+                            {formatCurrency(p.amount)}
+                          </text>
+                        </g>
+
+                        {/* X-axis labels (Order Code abbreviation) */}
+                        <text x={p.x} y="152" fill="#64748B" fontSize="8" fontWeight="bold" textAnchor="middle" className="rotate-12 transform origin-center">
+                          {p.code ? p.code.substring(0, 7) : ""}
+                        </text>
+                      </g>
+                    ))}
+                    <line x1="50" y1="130" x2="380" y2="130" stroke="#CBD5E1" strokeWidth="1.5" />
+                  </svg>
+                );
+              })()}
+            </div>
+
+            {/* Side Legend/Detail panel */}
+            <div className="flex-1 w-full space-y-3">
+              <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wide">Recent Performance Trend</h4>
+              <div className="space-y-2 max-h-[140px] overflow-y-auto pr-1">
+                {[...filteredOrders].sort((a, b) => b.id - a.id).slice(0, 4).map((o, idx) => (
+                  <div key={idx} className="flex items-center justify-between p-2 rounded-xl border border-slate-100 bg-slate-50/50 text-xs">
+                    <div className="space-y-0.5">
+                      <span className="font-bold text-slate-800">{o.order_id}</span>
+                      <p className="text-[10px] text-slate-400">Status: {o.status}</p>
+                    </div>
+                    <span className="font-extrabold text-indigo-600">{formatCurrency(o.total_amount)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-2xl font-bold text-slate-800">Orders</h2>
         <div className="flex gap-2">
