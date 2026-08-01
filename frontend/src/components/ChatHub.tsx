@@ -26,10 +26,13 @@ import {
   MoreVertical,
   MessageSquare,
   WifiOff,
+  Mail,
+  Link,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
 import { apiUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { formatToLocaleTimeString } from "@/utils/timezone";
@@ -120,6 +123,48 @@ export default function ChatHub({
   initialDraft = "",
   onDraftChange,
 }: ChatHubProps) {
+  // Share States
+  const [emailInputOpen, setEmailInputOpen] = useState<Record<number, boolean>>({});
+  const [shareEmail, setShareEmail] = useState<Record<number, string>>({});
+  const [emailSending, setEmailSending] = useState<Record<number, boolean>>({});
+  const [shareOptionsOpen, setShareOptionsOpen] = useState<Record<number, boolean>>({});
+
+  const copyShareableLink = (url: string) => {
+    navigator.clipboard.writeText(url);
+    toast.success("Public shareable link copied to clipboard!");
+  };
+
+  const handleShareEmailSubmit = async (msgId: number, type: "quotation" | "invoice", documentId: string | number) => {
+    const email = shareEmail[msgId]?.trim() || "";
+    if (!email) {
+      toast.error("Please enter a valid email address.");
+      return;
+    }
+    setEmailSending((prev) => ({ ...prev, [msgId]: true }));
+    try {
+      if (type === "quotation") {
+        await apiRequest(`/quotations/${documentId}/share-email`, "POST", { email }, token);
+      } else {
+        await apiRequest(`/invoices/${documentId}/share-email`, "POST", { email }, token);
+      }
+      toast.success("Document shared via email successfully!");
+      setEmailInputOpen((prev) => ({ ...prev, [msgId]: false }));
+      setShareOptionsOpen((prev) => ({ ...prev, [msgId]: false }));
+    } catch (err: any) {
+      console.error(err);
+      toast.error(err?.detail || err?.message || "Failed to share document.");
+    } finally {
+      setEmailSending((prev) => ({ ...prev, [msgId]: false }));
+    }
+  };
+
+  const handleWhatsAppShare = (type: "quotation" | "invoice", docNumberOrId: string | number, url: string) => {
+    const text = type === "quotation" 
+      ? `Hi,\n\nWe have generated Quotation #${docNumberOrId} for you.\n\nDownload/View PDF: ${url}`
+      : `Hi,\n\nPlease find your Invoice #${docNumberOrId} here:\n${url}`;
+    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, "_blank");
+  };
+
   // Chat States
   const [messages, setMessages] = useState<any[]>([]);
   const [chatInput, setChatInput] = useState(initialDraft);
@@ -899,6 +944,14 @@ export default function ChatHub({
                             <Download className="h-3.5 w-3.5 mr-1" /> PDF
                           </a>
                         )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="flex-1 text-xs h-9.5 font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-colors shadow-none gap-1"
+                          onClick={() => setShareOptionsOpen((prev) => ({ ...prev, [msg.id]: !prev[msg.id] }))}
+                        >
+                          <Share2 className="h-3.5 w-3.5" /> Share
+                        </Button>
                         {onRedirectToRecord && (
                           <Button
                             size="sm"
@@ -906,10 +959,74 @@ export default function ChatHub({
                             className="flex-1 text-xs h-9.5 font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-colors shadow-none"
                             onClick={() => onRedirectToRecord("invoice")}
                           >
-                            View Record
+                            View
                           </Button>
                         )}
                       </div>
+
+                      {/* Invoice Share Options Box */}
+                      {shareOptionsOpen[msg.id] && (
+                        <div className="border-t pt-2 space-y-2 animate-slide-down">
+                          <div className="flex justify-between items-center gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="flex-1 text-[10px] h-7 border-slate-200 hover:bg-slate-50 gap-1 rounded-lg"
+                              onClick={() => handleWhatsAppShare("invoice", msg.parsed.invoice_number, invoiceDownloadUrl ? invoiceDownloadUrl(msg.parsed.invoice_number) : "")}
+                            >
+                              <Share2 className="h-3 w-3 text-emerald-600" /> WhatsApp
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="flex-1 text-[10px] h-7 border-slate-200 hover:bg-slate-50 gap-1 rounded-lg"
+                              onClick={() => {
+                                setEmailInputOpen((prev) => ({ ...prev, [msg.id]: !prev[msg.id] }));
+                                if (!shareEmail[msg.id]) {
+                                  const conv = conversations.find((c) => c.conversation_id === selectedConversation);
+                                  if (conv && conv.peer_email) {
+                                    setShareEmail((prev) => ({ ...prev, [msg.id]: conv.peer_email }));
+                                  }
+                                }
+                              }}
+                            >
+                              <Mail className="h-3 w-3 text-indigo-500" /> Email
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="p-1 h-7 border-slate-200 hover:bg-slate-50 rounded-lg w-8"
+                              title="Copy Link"
+                              onClick={() => copyShareableLink(invoiceDownloadUrl ? invoiceDownloadUrl(msg.parsed.invoice_number) : "")}
+                            >
+                              <Link className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+
+                          {emailInputOpen[msg.id] && (
+                            <div className="bg-slate-50 p-2 rounded-lg border border-slate-200 space-y-1.5">
+                              <p className="text-[9px] font-bold text-slate-500">Email Invoice PDF</p>
+                              <div className="flex gap-1.5 items-center">
+                                <Input
+                                  placeholder="Recipient email"
+                                  type="email"
+                                  className="text-[10px] h-6 flex-1 bg-white"
+                                  value={shareEmail[msg.id] || ""}
+                                  onChange={(e) => setShareEmail({ ...shareEmail, [msg.id]: e.target.value })}
+                                />
+                                <Button
+                                  size="sm"
+                                  className="h-6 text-[10px] px-2.5 bg-indigo-600 hover:bg-indigo-700"
+                                  onClick={() => handleShareEmailSubmit(msg.id, "invoice", msg.parsed.invoice_number)}
+                                  disabled={emailSending[msg.id]}
+                                >
+                                  {emailSending[msg.id] ? "..." : "Send"}
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -968,6 +1085,14 @@ export default function ChatHub({
                             <FileText className="h-3.5 w-3.5 mr-1" /> PDF
                           </a>
                         )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="flex-1 text-xs h-9.5 font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-colors shadow-none gap-1"
+                          onClick={() => setShareOptionsOpen((prev) => ({ ...prev, [msg.id]: !prev[msg.id] }))}
+                        >
+                          <Share2 className="h-3.5 w-3.5" /> Share
+                        </Button>
                         {onRedirectToRecord && (
                           <Button
                             size="sm"
@@ -975,10 +1100,74 @@ export default function ChatHub({
                             className="flex-1 text-xs h-9.5 font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-colors shadow-none"
                             onClick={() => onRedirectToRecord(currentStatus === "converted_to_order" ? "order" : "quotation")}
                           >
-                            {currentStatus === "converted_to_order" ? "View Order" : "Go to Record"}
+                            {currentStatus === "converted_to_order" ? "Order" : "View"}
                           </Button>
                         )}
                       </div>
+
+                      {/* Quotation Share Options Box */}
+                      {shareOptionsOpen[msg.id] && (
+                        <div className="border-t pt-2 space-y-2 animate-slide-down">
+                          <div className="flex justify-between items-center gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="flex-1 text-[10px] h-7 border-slate-200 hover:bg-slate-50 gap-1 rounded-lg"
+                              onClick={() => handleWhatsAppShare("quotation", msg.parsed.quotation_number, quotationDownloadUrl ? quotationDownloadUrl(msg.parsed.quotation_id) : "")}
+                            >
+                              <Share2 className="h-3 w-3 text-emerald-600" /> WhatsApp
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="flex-1 text-[10px] h-7 border-slate-200 hover:bg-slate-50 gap-1 rounded-lg"
+                              onClick={() => {
+                                setEmailInputOpen((prev) => ({ ...prev, [msg.id]: !prev[msg.id] }));
+                                if (!shareEmail[msg.id]) {
+                                  const conv = conversations.find((c) => c.conversation_id === selectedConversation);
+                                  if (conv && conv.peer_email) {
+                                    setShareEmail((prev) => ({ ...prev, [msg.id]: conv.peer_email }));
+                                  }
+                                }
+                              }}
+                            >
+                              <Mail className="h-3 w-3 text-indigo-500" /> Email
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="p-1 h-7 border-slate-200 hover:bg-slate-50 rounded-lg w-8"
+                              title="Copy Link"
+                              onClick={() => copyShareableLink(quotationDownloadUrl ? quotationDownloadUrl(msg.parsed.quotation_id) : "")}
+                            >
+                              <Link className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+
+                          {emailInputOpen[msg.id] && (
+                            <div className="bg-slate-50 p-2 rounded-lg border border-slate-200 space-y-1.5">
+                              <p className="text-[9px] font-bold text-slate-500">Email Quotation PDF</p>
+                              <div className="flex gap-1.5 items-center">
+                                <Input
+                                  placeholder="Recipient email"
+                                  type="email"
+                                  className="text-[10px] h-6 flex-1 bg-white"
+                                  value={shareEmail[msg.id] || ""}
+                                  onChange={(e) => setShareEmail({ ...shareEmail, [msg.id]: e.target.value })}
+                                />
+                                <Button
+                                  size="sm"
+                                  className="h-6 text-[10px] px-2.5 bg-indigo-600 hover:bg-indigo-700"
+                                  onClick={() => handleShareEmailSubmit(msg.id, "quotation", msg.parsed.quotation_id)}
+                                  disabled={emailSending[msg.id]}
+                                >
+                                  {emailSending[msg.id] ? "..." : "Send"}
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       {/* Interactive workflow buttons */}
                       {["sent", "viewed", "counter_offer", "negotiating", "accepted"].includes(currentStatus) && (
