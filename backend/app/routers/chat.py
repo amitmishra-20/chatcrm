@@ -424,6 +424,10 @@ async def send_message(
     if not content:
         raise HTTPException(status_code=400, detail="Message content is required")
 
+    msg_type = str(payload.get("message_type") or "text")
+    if msg_type == "quotation_request" and user.role != UserRole.CUSTOMER.value:
+        raise HTTPException(status_code=400, detail="Only customers can request quotations")
+
     receiver_id = conversation.participant_2_id if conversation.participant_1_id == user.id else conversation.participant_1_id
     status_val, delivered_at, read_at = determine_message_status(db, conversation_id, receiver_id)
 
@@ -432,7 +436,7 @@ async def send_message(
         sender_id=user.id,
         receiver_id=receiver_id,
         content=content,
-        message_type=str(payload.get("message_type") or "text"),
+        message_type=msg_type,
         status=status_val,
         delivered_at=delivered_at,
         read_at=read_at,

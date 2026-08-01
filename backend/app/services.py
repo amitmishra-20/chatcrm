@@ -974,3 +974,62 @@ def verify_email_otp(db: Session, email: str, user_otp: str) -> bool:
     db.commit()
     logger.info("Email OTP successfully verified for %s", normalized_email)
     return True
+
+
+def send_document_via_email(to_email: str, subject: str, body_text: str, file_path: str, filename: str) -> bool:
+    """
+    Sends an email with a file attachment using Hostinger SMTP.
+    """
+    from email.mime.base import MIMEBase
+    from email import encoders
+
+    if not settings.SMTP_USERNAME or not settings.SMTP_PASSWORD:
+        logger.warning("SMTP credentials not configured. Document email to %s skipped.", to_email)
+        return False
+
+    msg = MIMEMultipart()
+    msg["Subject"] = Header(subject, "utf-8")
+    msg["From"] = formataddr((str(Header(settings.SMTP_FROM_NAME, "utf-8")), settings.SMTP_FROM_EMAIL))
+    msg["To"] = to_email
+
+    msg.attach(MIMEText(body_text, "plain", "utf-8"))
+
+    # Attachment
+    try:
+        with open(file_path, "rb") as f:
+            part = MIMEBase("application", "octet-stream")
+            part.set_payload(f.read())
+            encoders.encode_base64(part)
+            part.add_header(
+                "Content-Disposition",
+                f"attachment; filename= {filename}",
+            )
+            msg.attach(part)
+    except Exception as e:
+        logger.error("Failed to attach file %s: %s", file_path, str(e))
+        return False
+
+    # 1. Primary Attempt: Port 465 SSL
+    try:
+        with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
+            server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+            server.sendmail(settings.SMTP_FROM_EMAIL, [to_email], msg.as_string())
+        logger.info("Document email sent via SMTP Port %d to %s", settings.SMTP_PORT, to_email)
+        return True
+    except Exception as e:
+        logger.warning("Port %d SSL failed (%s). Trying Port 587 STARTTLS fallback for %s...", settings.SMTP_PORT, str(e), to_email)
+
+    # 2. Fallback Attempt: Port 587 STARTTLS
+    try:
+        with smtplib.SMTP(settings.SMTP_HOST, 587, timeout=15) as server:
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
+            server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+            server.sendmail(settings.SMTP_FROM_EMAIL, [to_email], msg.as_string())
+        logger.info("Document email sent via Port 587 STARTTLS fallback to %s", to_email)
+        return True
+    except Exception as e:
+        logger.error("Failed to send SMTP document email to %s: %s", to_email, str(e))
+        return False
+

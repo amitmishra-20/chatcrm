@@ -1,11 +1,12 @@
 "use client";
 
 import React from "react";
-import { Trash2, Pencil, FileText } from "lucide-react";
+import { Trash2, Pencil, FileText, Plus, Minus, Mail, Link } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardContent, CardTitle } from "@/components/ui/card";
 import { Badge as UiBadge } from "@/components/ui/badge";
+import { toast } from "sonner";
 
 interface QuotationsTabProps {
   role: string;
@@ -55,6 +56,7 @@ interface QuotationsTabProps {
   quoteExtMobile?: string;
   setQuoteExtMobile?: (mobile: string) => void;
   quotationDownloadUrl?: (qId: number) => string;
+  shareQuotationViaEmail?: (qId: number, email: string) => Promise<void>;
 }
 
 export default function QuotationsTab({
@@ -105,7 +107,38 @@ export default function QuotationsTab({
   quoteExtMobile = "",
   setQuoteExtMobile,
   quotationDownloadUrl,
+  shareQuotationViaEmail,
 }: QuotationsTabProps) {
+  const [emailInputOpen, setEmailInputOpen] = React.useState<Record<number, boolean>>({});
+  const [shareEmail, setShareEmail] = React.useState<Record<number, string>>({});
+  const [emailSending, setEmailSending] = React.useState<Record<number, boolean>>({});
+
+  const copyShareableLink = (qId: number) => {
+    if (quotationDownloadUrl) {
+      navigator.clipboard.writeText(quotationDownloadUrl(qId));
+      toast.success("Public shareable link copied to clipboard!");
+    }
+  };
+
+  const handleShareEmailSubmit = async (qId: number) => {
+    const email = shareEmail[qId]?.trim() || "";
+    if (!email) {
+      toast.error("Please enter a valid email address.");
+      return;
+    }
+    setEmailSending((prev) => ({ ...prev, [qId]: true }));
+    try {
+      if (shareQuotationViaEmail) {
+        await shareQuotationViaEmail(qId, email);
+      }
+      setEmailInputOpen((prev) => ({ ...prev, [qId]: false }));
+    } catch (e) {
+      // errors handled by parent
+    } finally {
+      setEmailSending((prev) => ({ ...prev, [qId]: false }));
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -246,12 +279,30 @@ export default function QuotationsTab({
                       ))}
                     </select>
                     <div className="flex gap-2 items-center justify-end shrink-0">
-                      <Input
-                        type="number"
-                        className="w-20"
-                        value={line.quantity}
-                        onChange={(e) => updateLine(idx, { quantity: Number(e.target.value) }, setQuoteLines)}
-                      />
+                      <div className="flex items-center border border-slate-200 rounded-lg h-9 bg-white shrink-0 overflow-hidden shadow-xs">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => updateLine(idx, { quantity: Math.max(1, (line.quantity || 1) - 1) }, setQuoteLines)}
+                          className="h-full px-2.5 hover:bg-slate-100 text-slate-500 font-bold border-r border-slate-200 text-xs rounded-none"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </Button>
+                        <input
+                          type="number"
+                          className="w-12 text-center text-xs h-full focus:outline-hidden font-semibold border-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none bg-transparent"
+                          value={line.quantity || 1}
+                          onChange={(e) => updateLine(idx, { quantity: Math.max(1, Number(e.target.value) || 1) }, setQuoteLines)}
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => updateLine(idx, { quantity: (line.quantity || 1) + 1 }, setQuoteLines)}
+                          className="h-full px-2.5 hover:bg-slate-100 text-slate-500 font-bold border-l border-slate-200 text-xs rounded-none"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
                       <Button type="button" variant="destructive" size="icon" className="h-9 w-9 shrink-0" onClick={() => removeLine(idx, setQuoteLines)}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -299,17 +350,66 @@ export default function QuotationsTab({
                   {openedOfferPanel === q.id ? "Hide negotiation panel" : "View counter offers"}
                 </button>
 
-                {quotationDownloadUrl && (
-                  <a
-                    href={quotationDownloadUrl(q.id)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-slate-800"
+                <div className="flex items-center gap-1.5">
+                  {quotationDownloadUrl && (
+                    <>
+                      <a
+                        href={quotationDownloadUrl(q.id)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-slate-800"
+                        title="Download PDF"
+                      >
+                        <FileText className="h-3.5 w-3.5" /> PDF
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => copyShareableLink(q.id)}
+                        className="inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-slate-800 h-7.5 w-7.5"
+                        title="Copy Shareable Link"
+                      >
+                        <Link className="h-3.5 w-3.5" />
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmailInputOpen((prev) => ({ ...prev, [q.id]: !prev[q.id] }));
+                      if (!shareEmail[q.id] && q.customer_details?.email) {
+                        setShareEmail((prev) => ({ ...prev, [q.id]: q.customer_details.email }));
+                      }
+                    }}
+                    className="inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-slate-800 h-7.5 w-7.5"
+                    title="Share via Email"
                   >
-                    <FileText className="h-3.5 w-3.5" /> PDF
-                  </a>
-                )}
+                    <Mail className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
+
+              {/* Email Share Box */}
+              {emailInputOpen[q.id] && (
+                <div className="pt-2 border-t mt-2 space-y-2 bg-slate-50 p-2.5 rounded-lg border border-slate-200/60 animate-slide-down">
+                  <p className="text-[10px] font-bold text-slate-600">Share Quotation PDF via Email</p>
+                  <div className="flex gap-2 items-center">
+                    <Input
+                      placeholder="Enter recipient email"
+                      type="email"
+                      className="text-xs flex-1 bg-white"
+                      value={shareEmail[q.id] || ""}
+                      onChange={(e) => setShareEmail({ ...shareEmail, [q.id]: e.target.value })}
+                    />
+                    <Button
+                      size="sm"
+                      onClick={() => handleShareEmailSubmit(q.id)}
+                      disabled={emailSending[q.id]}
+                    >
+                      {emailSending[q.id] ? "Sending..." : "Send"}
+                    </Button>
+                  </div>
+                </div>
+              )}
 
               {openedOfferPanel === q.id && (
                   <div className="space-y-2 mt-2 bg-slate-50 p-3 rounded-lg border">
@@ -352,7 +452,7 @@ export default function QuotationsTab({
                   </div>
                 )}
 
-              {["sent", "viewed", "counter_offer", "negotiating", "accepted"].includes(q.status) && (
+              {["sent", "viewed", "counter_offer", "negotiating", "accepted"].includes(q.status) && (role === "customer" || (role === "business" && !q.has_negotiation)) && (
                 <div className="pt-2 border-t mt-2 space-y-2">
                   <p className="text-[11px] font-semibold text-slate-700">Convert Quotation to Order</p>
                   <div className="flex gap-2 items-center">
@@ -370,6 +470,14 @@ export default function QuotationsTab({
                       Confirm Order
                     </Button>
                   </div>
+                </div>
+              )}
+
+              {["sent", "viewed", "counter_offer", "negotiating", "accepted"].includes(q.status) && role === "business" && q.has_negotiation && (
+                <div className="pt-2 border-t mt-2">
+                  <p className="text-[10px] text-indigo-600 font-semibold bg-indigo-50/50 p-2 rounded-lg border border-indigo-100/50 text-center">
+                    Awaiting customer order confirmation (negotiation occurred).
+                  </p>
                 </div>
               )}
             </CardContent>

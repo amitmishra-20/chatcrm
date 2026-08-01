@@ -294,3 +294,125 @@ def share_invoice_to_customer(
         "customer_id": order.customer_id,
         "invoice_url": invoice_url,
     }
+
+
+@router.get("/public/{invoice_number}/pdf")
+def download_public_invoice_pdf(
+    invoice_number: str,
+    db: Session = Depends(get_db),
+):
+    from fastapi.responses import FileResponse
+    invoice = db.query(Invoice).filter(Invoice.invoice_number == invoice_number).first()
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+
+    order = db.query(Order).filter(Order.id == invoice.order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    quotation = db.query(Quotation).filter(Quotation.id == order.quotation_id).first()
+    items = db.query(QuotationItem).filter(QuotationItem.quotation_id == quotation.id).all()
+    products = {
+        product.id: product
+        for product in db.query(Product).filter(Product.id.in_([item.product_id for item in items])).all()
+    }
+    customer = db.query(User).filter(User.id == order.customer_id).first()
+    business = db.query(User).filter(User.id == order.business_id).first()
+
+    enriched_items = []
+    for item in items:
+        product = products.get(item.product_id)
+        enriched_items.append(
+            {
+                "product_name": product.name if product else f"Product #{item.product_id}",
+                "sku": product.sku_code if product else "",
+                "quantity": item.quantity,
+                "unit_price": item.unit_price,
+                "tax_percentage": item.tax_percentage,
+                "subtotal": item.subtotal,
+            }
+        )
+
+    pdf_path = render_invoice_pdf(invoice, order, quotation, customer, business, enriched_items)
+    invoice.pdf_path = pdf_path
+    db.commit()
+
+    return FileResponse(path=pdf_path, media_type="application/pdf", filename=f"{invoice.invoice_number}.pdf")
+
+
+@router.post("/{invoice_number}/share-email")
+def share_invoice_via_email(
+    invoice_number: str,
+    payload: dict,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    from app.services import send_document_via_email
+    invoice = db.query(Invoice).filter(Invoice.invoice_number == invoice_number).first()
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+
+    order = db.query(Order).filter(Order.id == invoice.order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    if user.role != UserRole.ADMIN.value and user.id not in [order.customer_id, order.business_id]:
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    target_email = payload.get("email")
+    if not target_email:
+        customer = db.query(User).filter(User.id == order.customer_id).first()
+        if customer and customer.email:
+            target_email = customer.email
+
+    if not target_email:
+        raise HTTPException(status_code=400, detail="Recipient email address is required")
+
+    quotation = db.query(Quotation).filter(Quotation.id == order.quotation_id).first()
+    items = db.query(QuotationItem).filter(QuotationItem.quotation_id == quotation.id).all()
+    products = {
+        product.id: product
+        for product in db.query(Product).filter(Product.id.in_([item.product_id for item in items])).all()
+    }
+    customer = db.query(User).filter(User.id == order.customer_id).first()
+    business = db.query(User).filter(User.id == order.business_id).first()
+
+    enriched_items = []
+    for item in items:
+        product = products.get(item.product_id)
+        enriched_items.append(
+            {
+                "product_name": product.name if product else f"Product #{item.product_id}",
+                "sku": product.sku_code if product else "",
+                "quantity": item.quantity,
+                "unit_price": item.unit_price,
+                "tax_percentage": item.tax_percentage,
+                "subtotal": item.subtotal,
+            }
+        )
+
+    pdf_path = render_invoice_pdf(invoice, order, quotation, customer, business, enriched_items)
+    invoice.pdf_path = pdf_path
+    db.commit()
+
+    subject = f"Invoice {invoice.invoice_number} from {business.business_name or 'ChatCRM Business'}"
+    body_text = (
+        f"Hello,\n\n"
+        f"Please find attached the invoice {invoice.invoice_number} generated on ChatCRM.\n\n"
+        f"Best regards,\n"
+        f"{business.business_name or 'ChatCRM Business'}"
+    )
+
+    success = send_document_via_email(
+        to_email=target_email,
+        subject=subject,
+        body_text=body_text,
+        file_path=pdf_path,
+        filename=f"{invoice.invoice_number}.pdf"
+    )
+
+    if not success:
+        raise HTTPException(status_code=500, detail="Failed to send email. Please check SMTP settings.")
+
+    return {"message": f"Invoice sent to {target_email} successfully!"}
+

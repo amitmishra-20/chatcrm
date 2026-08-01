@@ -12,6 +12,7 @@ import {
   Trash2,
   Send,
   Plus,
+  Minus,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -322,7 +323,7 @@ export default function ChatDrawer({
       )}
 
       {/* 2. Create Quotation Accordion */}
-      {(role === "business" || (products && products.length > 0)) && (
+      {role === "business" && (
         <div className="space-y-1">
           <button
             onClick={() => toggleSection("create_quote")}
@@ -393,12 +394,28 @@ export default function ChatDrawer({
                         </option>
                       ))}
                     </select>
-                    <Input
-                      type="number"
-                      className="w-12 h-7 text-[10px]"
-                      value={line.quantity}
-                      onChange={(e) => updateLine(idx, { quantity: Number(e.target.value) })}
-                    />
+                    <div className="flex items-center border border-slate-200 rounded-lg h-7 bg-white shrink-0 overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => updateLine(idx, { quantity: Math.max(1, (line.quantity || 1) - 1) })}
+                        className="px-2 h-full hover:bg-slate-100 text-slate-500 font-bold border-r border-slate-200 text-[10px] transition"
+                      >
+                        <Minus className="h-2.5 w-2.5" />
+                      </button>
+                      <input
+                        type="number"
+                        className="w-8 text-center text-[10px] h-full focus:outline-hidden font-semibold border-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none bg-transparent"
+                        value={line.quantity || 1}
+                        onChange={(e) => updateLine(idx, { quantity: Math.max(1, Number(e.target.value) || 1) })}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => updateLine(idx, { quantity: (line.quantity || 1) + 1 })}
+                        className="px-2 h-full hover:bg-slate-100 text-slate-500 font-bold border-l border-slate-200 text-[10px] transition"
+                      >
+                        <Plus className="h-2.5 w-2.5" />
+                      </button>
+                    </div>
                     <button onClick={() => removeLine(idx)} className="text-red-500 hover:text-red-700 shrink-0">
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -416,7 +433,7 @@ export default function ChatDrawer({
       )}
 
       {/* 2.1 Create Direct Order Accordion */}
-      {(role === "business" || (products && products.length > 0)) && (
+      {role === "business" && (
         <div className="space-y-1">
           <button
             onClick={() => toggleSection("create_direct_order")}

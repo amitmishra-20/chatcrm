@@ -2313,7 +2313,7 @@ export default function Home() {
           const prod = products.find((p) => p.id === it.product_id);
           return acc + (prod ? prod.unit_price * it.quantity : 0);
         }, 0);
-        const messageText = `Hi ${quoteExtName},\n\nWe have generated Quotation #${qNum} for your request.\n\nDownload/View PDF: http://127.0.0.1:8000/quotations/${res.quotation_id}/pdf?token=${token}\n\nGenerated via ChatCRM - Grow and manage your business conversations seamlessly. Join free today!`;
+        const messageText = `Hi ${quoteExtName},\n\nWe have generated Quotation #${qNum} for your request.\n\nDownload/View PDF: ${apiUrl(`/quotations/public/${res.quotation_id}/pdf`)}\n\nGenerated via ChatCRM - Grow and manage your business conversations seamlessly. Join free today!`;
         const waUrl = `https://api.whatsapp.com/send?phone=${encodeURIComponent(quoteExtMobile)}&text=${encodeURIComponent(messageText)}`;
         window.open(waUrl, "_blank");
       }
@@ -2494,11 +2494,29 @@ export default function Home() {
   };
 
   const invoiceDownloadUrl = (invoiceNumber: string) => {
-    return apiUrl(`/invoices/${invoiceNumber}/download?token=${token}`);
+    return apiUrl(`/invoices/public/${invoiceNumber}/pdf`);
   };
 
   const quotationDownloadUrl = (qId: number) => {
-    return apiUrl(`/quotations/${qId}/pdf?token=${token}`);
+    return apiUrl(`/quotations/public/${qId}/pdf`);
+  };
+
+  const shareQuotationViaEmail = async (qId: number, email: string) => {
+    try {
+      await apiRequest<{ message: string }>(`/quotations/${qId}/share-email`, "POST", { email }, token);
+      notifySuccess("Quotation shared via email successfully!");
+    } catch (err) {
+      notifyError(parseError(err));
+    }
+  };
+
+  const shareInvoiceViaEmail = async (invoiceNumber: string, email: string) => {
+    try {
+      await apiRequest<{ message: string }>(`/invoices/${invoiceNumber}/share-email`, "POST", { email }, token);
+      notifySuccess("Invoice shared via email successfully!");
+    } catch (err) {
+      notifyError(parseError(err));
+    }
   };
 
   const handleRedirectToRecord = (type: "quotation" | "order" | "invoice") => {
@@ -4049,6 +4067,7 @@ export default function Home() {
                 quoteExtMobile={quoteExtMobile}
                 setQuoteExtMobile={setQuoteExtMobile}
                 quotationDownloadUrl={quotationDownloadUrl}
+                shareQuotationViaEmail={shareQuotationViaEmail}
               />
             </div>
           )}
@@ -4101,6 +4120,7 @@ export default function Home() {
                 setPaymentMethod={setPaymentMethod}
                 payInvoiceLocal={submitPayment}
                 statusTone={statusTone}
+                shareInvoiceViaEmail={shareInvoiceViaEmail}
               />
             </div>
           )}

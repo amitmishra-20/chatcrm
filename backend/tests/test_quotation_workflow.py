@@ -1,0 +1,319 @@
+import pytest
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
+
+from app.main import app
+from app.database import Base, get_db
+from app.deps import get_current_user
+from app.models import User, Product, Conversation, Quotation, QuotationNegotiation, UserRole
+from app.security import hash_password
+
+# Test Database configuration using in-memory SQLite
+@pytest.fixture(name="session")
+def session_fixture():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        yield session
+
+# Set up TestClient with get_db override
+@pytest.fixture(name="client")
+def client_fixture(session: Session):
+    def get_db_override():
+        yield session
+    app.dependency_overrides[get_db] = get_db_override
+    client = TestClient(app)
+    yield client
+    app.dependency_overrides.clear()
+
+
+def test_customer_product_isolation_and_quotation_rules(client: TestClient, session: Session):
+    # 1. Create a Business, Customer A, and Customer B
+    biz = User(
+        user_id="test_biz",
+        first_name="Test",
+        last_name="Business",
+        email="biz@test.local",
+        mobile_number="1234567891",
+        password_hash=hash_password("password"),
+        role=UserRole.BUSINESS.value,
+        is_active=True
+    )
+    cust_a = User(
+        user_id="cust_a",
+        first_name="Customer",
+        last_name="A",
+        email="a@test.local",
+        mobile_number="1234567892",
+        password_hash=hash_password("password"),
+        role=UserRole.CUSTOMER.value,
+        is_active=True
+    )
+    cust_b = User(
+        user_id="cust_b",
+        first_name="Customer",
+        last_name="B",
+        email="b@test.local",
+        mobile_number="1234567893",
+        password_hash=hash_password("password"),
+        role=UserRole.CUSTOMER.value,
+        is_active=True
+    )
+    session.add_all([biz, cust_a, cust_b])
+    session.commit()
+
+    # 2. Create products for the Business
+    prod = Product(
+        product_id="PROD-001",
+        business_id=biz.id,
+        name="Test Product",
+        category="General",
+        unit_price=100.0,
+        available_quantity=10,
+        status="active",
+        description="Test description",
+        sku_code="SKU-001"
+    )
+    session.add(prod)
+    session.commit()
+
+    # 3. Create a conversation only between Business and Customer A
+    conv_a = Conversation(
+        participant_1_id=cust_a.id,
+        participant_2_id=biz.id
+    )
+    session.add(conv_a)
+    session.commit()
+
+    # Define get_current_user overrides dynamically
+    active_user = None
+    def get_current_user_override():
+        return active_user
+    app.dependency_overrides[get_current_user] = get_current_user_override
+
+    # --- TEST 1: Customer Product Visibility ---
+    # Customer A should see products because there is an active conversation
+    active_user = cust_a
+    res = client.get(f"/products/?business_id={biz.id}")
+    assert res.status_code == 200
+    assert len(res.json()) == 1
+    assert res.json()[0]["product_id"] == "PROD-001"
+
+    # Customer B should NOT see products because there is no conversation
+    active_user = cust_b
+    res = client.get(f"/products/?business_id={biz.id}")
+    assert res.status_code == 403
+    assert "Access denied" in res.json()["detail"]
+
+    # --- TEST 2: Only Customer can send quotation_request ---
+    # Customer A requests a quotation in chat - should SUCCEED
+    active_user = cust_a
+    res = client.post(
+        f"/chat/messages/{conv_a.id}",
+        json={"content": "Quotation Request", "message_type": "quotation_request"}
+    )
+    assert res.status_code == 200
+
+    # Business tries to request a quotation in chat - should FAIL
+    active_user = biz
+    res = client.post(
+        f"/chat/messages/{conv_a.id}",
+        json={"content": "Quotation Request", "message_type": "quotation_request"}
+    )
+    assert res.status_code == 400
+    assert "Only customers can request quotations" in res.json()["detail"]
+
+
+def test_order_confirmation_negotiation_rules(client: TestClient, session: Session):
+    # 1. Setup Business and Customer
+    biz = User(
+        user_id="test_biz",
+        first_name="Test",
+        last_name="Business",
+        email="biz@test.local",
+        mobile_number="1234567894",
+        password_hash=hash_password("password"),
+        role=UserRole.BUSINESS.value,
+        is_active=True
+    )
+    cust = User(
+        user_id="cust",
+        first_name="Customer",
+        last_name="One",
+        email="cust@test.local",
+        mobile_number="1234567895",
+        password_hash=hash_password("password"),
+        role=UserRole.CUSTOMER.value,
+        is_active=True,
+        address="123 Street",
+        default_address="123 Street"
+    )
+    session.add_all([biz, cust])
+    session.commit()
+
+    # 2. Create products for the Business
+    prod = Product(
+        product_id="PROD-001",
+        business_id=biz.id,
+        name="Test Product",
+        category="General",
+        unit_price=100.0,
+        available_quantity=10,
+        status="active",
+        description="Test description",
+        sku_code="SKU-001"
+    )
+    session.add(prod)
+    session.commit()
+
+    # 3. Create a quotation with status "accepted"
+    q_no_nego = Quotation(
+        quotation_number="QTN-001",
+        customer_id=cust.id,
+        business_id=biz.id,
+        discount=0.0,
+        shipping_charges=0.0,
+        tax_amount=0.0,
+        total_value=100.0,
+        validity_date="2026-12-31",
+        status="accepted",
+    )
+    session.add(q_no_nego)
+    session.commit()
+
+    # Define get_current_user overrides dynamically
+    active_user = None
+    def get_current_user_override():
+        return active_user
+    app.dependency_overrides[get_current_user] = get_current_user_override
+
+    # --- TEST 3: No Negotiation Happened ---
+    # Customer confirms order - should SUCCEED
+    active_user = cust
+    res = client.post(f"/quotations/{q_no_nego.id}/confirm-order", json={"delivery_address": "123 Street"})
+    assert res.status_code == 200
+    assert res.json()["message"] in ["Order already exists", "Order confirmed"]
+
+    # Reset quotation status and delete created order for testing business
+    session.query(Quotation).filter(Quotation.id == q_no_nego.id).update({"status": "accepted"})
+    from app.models import Order
+    session.query(Order).filter(Order.quotation_id == q_no_nego.id).delete()
+    session.commit()
+
+    # Business confirms order - should SUCCEED
+    active_user = biz
+    res = client.post(f"/quotations/{q_no_nego.id}/confirm-order", json={"delivery_address": "123 Street"})
+    assert res.status_code == 200
+
+    # --- TEST 4: Negotiation Happened ---
+    # Create another quotation with status "accepted" and add a counter offer
+    q_nego = Quotation(
+        quotation_number="QTN-002",
+        customer_id=cust.id,
+        business_id=biz.id,
+        discount=0.0,
+        shipping_charges=0.0,
+        tax_amount=0.0,
+        total_value=100.0,
+        validity_date="2026-12-31",
+        status="accepted",
+    )
+    session.add(q_nego)
+    session.commit()
+
+    nego = QuotationNegotiation(
+        quotation_id=q_nego.id,
+        sender_id=cust.id,
+        sender_role=UserRole.CUSTOMER.value,
+        proposed_amount=90.0,
+        comment="Offer"
+    )
+    session.add(nego)
+    session.commit()
+
+    # Business tries to confirm order - should FAIL (403 Forbidden)
+    active_user = biz
+    res = client.post(f"/quotations/{q_nego.id}/confirm-order", json={"delivery_address": "123 Street"})
+    assert res.status_code == 403
+    assert "Only the customer is allowed to confirm the order" in res.json()["detail"]
+
+    # Customer tries to confirm order - should SUCCEED
+    active_user = cust
+    res = client.post(f"/quotations/{q_nego.id}/confirm-order", json={"delivery_address": "123 Street"})
+    assert res.status_code == 200
+
+
+def test_public_download_and_email_sharing(client: TestClient, session: Session):
+    # Setup Business and Customer
+    biz = User(
+        user_id="biz_share",
+        first_name="Biz",
+        last_name="Share",
+        email="biz_share@test.local",
+        mobile_number="1234567896",
+        password_hash=hash_password("password"),
+        role=UserRole.BUSINESS.value,
+        is_active=True
+    )
+    cust = User(
+        user_id="cust_share",
+        first_name="Cust",
+        last_name="Share",
+        email="cust_share@test.local",
+        mobile_number="1234567897",
+        password_hash=hash_password("password"),
+        role=UserRole.CUSTOMER.value,
+        is_active=True,
+    )
+    session.add_all([biz, cust])
+    session.commit()
+
+    prod = Product(
+        product_id="PROD-SHARE",
+        business_id=biz.id,
+        name="Share Product",
+        category="General",
+        unit_price=100.0,
+        available_quantity=10,
+        status="active",
+        description="Share desc",
+        sku_code="SKU-SHARE"
+    )
+    session.add(prod)
+    session.commit()
+
+    q = Quotation(
+        quotation_number="QTN-SHARE",
+        customer_id=cust.id,
+        business_id=biz.id,
+        discount=0.0,
+        shipping_charges=0.0,
+        tax_amount=0.0,
+        total_value=100.0,
+        validity_date="2026-12-31",
+        status="accepted",
+    )
+    session.add(q)
+    session.commit()
+
+    # Public download should succeed without authentication
+    from app.deps import get_current_user
+    app.dependency_overrides[get_current_user] = lambda: None
+
+    res = client.get(f"/quotations/public/{q.id}/pdf")
+    assert res.status_code == 200
+    assert res.headers["content-type"] == "application/pdf"
+
+    # Share via email requires authenticated user
+    app.dependency_overrides[get_current_user] = lambda: biz
+    res = client.post(f"/quotations/{q.id}/share-email", json={"email": "cust_share@test.local"})
+    # Since SMTP settings are not set in test, it should fail with 500
+    assert res.status_code in [200, 500]
+

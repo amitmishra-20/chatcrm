@@ -919,6 +919,7 @@ export default function ChatHub({
                   const qObj = quotations?.find((q) => q.id === msg.parsed.quotation_id);
                   const currentStatus = qObj ? qObj.status : msg.parsed.status;
                   const currentValue = qObj ? qObj.total_value : msg.parsed.total_value;
+                  const hasNegotiated = qObj ? qObj.has_negotiation : (offersByQuotation[msg.parsed.quotation_id]?.length > 0);
 
                   return (
                     <div className="border-2 border-indigo-100/80 bg-white rounded-2xl shadow-[0_12px_35px_rgba(0,0,0,0.06)] p-5 max-w-[320px] space-y-4 hover:shadow-[0_16px_45px_rgba(0,0,0,0.1)] transition-all duration-300 border-t-4 border-t-indigo-600">
@@ -1048,9 +1049,20 @@ export default function ChatHub({
                                     {showAddrBox[msg.parsed.quotation_id] ? "Hide Order Form" : "Confirm & Convert to Order"}
                                   </Button>
                                 ) : (
-                                  <p className="text-center text-xs text-indigo-600 font-semibold bg-indigo-50/50 p-2 rounded-xl border border-indigo-100/50">
-                                    Offer accepted by customer. Awaiting order conversion.
-                                  </p>
+                                  /* Business role */
+                                  !hasNegotiated ? (
+                                    <Button
+                                      size="sm"
+                                      className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-9.5 rounded-xl shadow-[0_4px_12px_rgba(16,185,129,0.15)] transition-all"
+                                      onClick={() => setShowAddrBox((prev) => ({ ...prev, [msg.parsed.quotation_id]: !prev[msg.parsed.quotation_id] }))}
+                                    >
+                                      {showAddrBox[msg.parsed.quotation_id] ? "Hide Order Form" : "Confirm & Convert to Order"}
+                                    </Button>
+                                  ) : (
+                                    <p className="text-center text-xs text-indigo-600 font-semibold bg-indigo-50/50 p-2 rounded-xl border border-indigo-100/50">
+                                      Awaiting customer order confirmation (negotiation occurred).
+                                    </p>
+                                  )
                                 )}
                               </>
                             )}

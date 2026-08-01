@@ -63,8 +63,11 @@ def _serialize_quotation(db: Session, quotation: Quotation):
     subtotal = sum(item.subtotal for item, _ in items)
     shipping = float(quotation.shipping_charges or 0)
 
+    negotiations_count = db.query(QuotationNegotiation).filter(QuotationNegotiation.quotation_id == quotation.id).count()
+
     return {
         "id": quotation.id,
+        "has_negotiation": negotiations_count > 0,
         "quotation_number": quotation.quotation_number,
         "customer_id": quotation.customer_id,
         "business_id": quotation.business_id,
@@ -559,6 +562,15 @@ def confirm_order_from_quotation(
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
 
+    # Enforce workflow rules based on negotiation
+    negotiations_count = db.query(QuotationNegotiation).filter(QuotationNegotiation.quotation_id == quotation.id).count()
+    has_negotiated = negotiations_count > 0
+    if has_negotiated and user.role != UserRole.CUSTOMER.value:
+        raise HTTPException(
+            status_code=403,
+            detail="Only the customer is allowed to confirm the order since a negotiation has occurred."
+        )
+
     if quotation.status not in {QuotationStatus.ACCEPTED.value, QuotationStatus.SENT.value, QuotationStatus.COUNTER_OFFER.value}:
         raise HTTPException(status_code=400, detail="Quotation must be accepted or active before order confirmation")
 
@@ -695,3 +707,105 @@ def download_quotation_pdf(
 
     pdf_path = render_quotation_pdf(quotation, customer, business, enriched_items)
     return FileResponse(path=pdf_path, media_type="application/pdf", filename=f"{quotation.quotation_number}.pdf")
+
+
+@router.get("/public/{quotation_id}/pdf")
+def download_public_quotation_pdf(
+    quotation_id: int,
+    db: Session = Depends(get_db),
+):
+    from fastapi.responses import FileResponse
+    quotation = db.query(Quotation).filter(Quotation.id == quotation_id).first()
+    if not quotation:
+        raise HTTPException(status_code=404, detail="Quotation not found")
+
+    customer = db.query(User).filter(User.id == quotation.customer_id).first()
+    business = db.query(User).filter(User.id == quotation.business_id).first()
+    if not customer or not business:
+        raise HTTPException(status_code=404, detail="Quotation customer/business not found")
+
+    items = (
+        db.query(QuotationItem, Product)
+        .join(Product, Product.id == QuotationItem.product_id)
+        .filter(QuotationItem.quotation_id == quotation.id)
+        .all()
+    )
+    enriched_items = []
+    for item, prod in items:
+        enriched_items.append({
+            "product_name": prod.name,
+            "sku": prod.sku_code,
+            "quantity": item.quantity,
+            "unit_price": item.unit_price,
+            "tax_percentage": item.tax_percentage,
+            "subtotal": item.subtotal
+        })
+
+    pdf_path = render_quotation_pdf(quotation, customer, business, enriched_items)
+    return FileResponse(path=pdf_path, media_type="application/pdf", filename=f"{quotation.quotation_number}.pdf")
+
+
+@router.post("/{quotation_id}/share-email")
+def share_quotation_via_email(
+    quotation_id: int,
+    payload: dict,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    from app.services import send_document_via_email
+    quotation = _quotation_for_user_or_404(db, quotation_id, user)
+    target_email = payload.get("email")
+
+    if not target_email:
+        customer = db.query(User).filter(User.id == quotation.customer_id).first()
+        if customer and customer.email:
+            target_email = customer.email
+
+    if not target_email:
+        raise HTTPException(status_code=400, detail="Recipient email address is required")
+
+    customer = db.query(User).filter(User.id == quotation.customer_id).first()
+    business = db.query(User).filter(User.id == quotation.business_id).first()
+    if not customer or not business:
+        raise HTTPException(status_code=404, detail="Quotation customer/business not found")
+
+    items = (
+        db.query(QuotationItem, Product)
+        .join(Product, Product.id == QuotationItem.product_id)
+        .filter(QuotationItem.quotation_id == quotation.id)
+        .all()
+    )
+    enriched_items = []
+    for item, prod in items:
+        enriched_items.append({
+            "product_name": prod.name,
+            "sku": prod.sku_code,
+            "quantity": item.quantity,
+            "unit_price": item.unit_price,
+            "tax_percentage": item.tax_percentage,
+            "subtotal": item.subtotal
+        })
+
+    pdf_path = render_quotation_pdf(quotation, customer, business, enriched_items)
+
+    subject = f"Quotation {quotation.quotation_number} from {business.business_name or 'ChatCRM Business'}"
+    body_text = (
+        f"Hello,\n\n"
+        f"Please find attached the quotation {quotation.quotation_number} generated on ChatCRM.\n\n"
+        f"Best regards,\n"
+        f"{business.business_name or 'ChatCRM Business'}"
+    )
+
+    success = send_document_via_email(
+        to_email=target_email,
+        subject=subject,
+        body_text=body_text,
+        file_path=pdf_path,
+        filename=f"{quotation.quotation_number}.pdf"
+    )
+
+    if not success:
+        raise HTTPException(status_code=500, detail="Failed to send email. Please check SMTP settings.")
+
+    return {"message": f"Quotation sent to {target_email} successfully!"}
+

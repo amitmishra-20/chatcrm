@@ -132,28 +132,12 @@ def list_products(
     user: User = Depends(get_current_user),
 ):
     query = db.query(Product)
-
     target_business_id = business_id
-
-    if target_business_id and target_business_id != user.id:
-        has_relationship = (
-            db.query(Quotation.id)
-            .filter(
-                or_(
-                    (Quotation.customer_id == user.id) & (Quotation.business_id == target_business_id),
-                    (Quotation.customer_id == target_business_id) & (Quotation.business_id == user.id),
-                )
-            )
-            .first()
-            or db.query(Order.id)
-            .filter(
-                or_(
-                    (Order.customer_id == user.id) & (Order.business_id == target_business_id),
-                    (Order.customer_id == target_business_id) & (Order.business_id == user.id),
-                )
-            )
-            .first()
-            or db.query(Conversation.id)
+    if user.role == UserRole.CUSTOMER.value:
+        if not target_business_id:
+            return []
+        has_conv = (
+            db.query(Conversation.id)
             .filter(
                 or_(
                     and_(Conversation.participant_1_id == user.id, Conversation.participant_2_id == target_business_id),
@@ -161,16 +145,49 @@ def list_products(
                 )
             )
             .first()
-            or user.role == UserRole.ADMIN.value
         )
-        if not has_relationship:
-            raise HTTPException(status_code=403, detail="Access denied to this business catalog")
-
+        if not has_conv:
+            raise HTTPException(status_code=403, detail="Access denied to this business catalog: you must start a chat first")
         query = query.filter(Product.business_id == target_business_id, Product.status == "active")
     elif user.role == UserRole.BUSINESS.value:
-        query = query.filter(Product.business_id == user.id)
-    elif user.role == UserRole.CUSTOMER.value:
+        if target_business_id and target_business_id != user.id:
+            has_relationship = (
+                db.query(Quotation.id)
+                .filter(
+                    or_(
+                        (Quotation.customer_id == user.id) & (Quotation.business_id == target_business_id),
+                        (Quotation.customer_id == target_business_id) & (Quotation.business_id == user.id),
+                    )
+                )
+                .first()
+                or db.query(Order.id)
+                .filter(
+                    or_(
+                        (Order.customer_id == user.id) & (Order.business_id == target_business_id),
+                        (Order.customer_id == target_business_id) & (Order.business_id == user.id),
+                    )
+                )
+                .first()
+                or db.query(Conversation.id)
+                .filter(
+                    or_(
+                        and_(Conversation.participant_1_id == user.id, Conversation.participant_2_id == target_business_id),
+                        and_(Conversation.participant_1_id == target_business_id, Conversation.participant_2_id == user.id),
+                    )
+                )
+                .first()
+            )
+            if not has_relationship:
+                raise HTTPException(status_code=403, detail="Access denied to this business catalog")
+            query = query.filter(Product.business_id == target_business_id, Product.status == "active")
+        else:
+            query = query.filter(Product.business_id == user.id)
+    elif user.role in {UserRole.ADMIN.value, "super_admin"}:
+        if target_business_id:
+            query = query.filter(Product.business_id == target_business_id)
+    else:
         return []
+
 
     if search:
         search_term = f"%{search.lower()}%"

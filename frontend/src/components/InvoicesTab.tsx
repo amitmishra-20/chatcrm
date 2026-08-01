@@ -1,11 +1,12 @@
 "use client";
 
 import React from "react";
-import { Share2 } from "lucide-react";
+import { Share2, Mail, Link, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge as UiBadge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { formatToLocaleDateString } from "@/utils/timezone";
+import { toast } from "sonner";
 
 interface InvoicesTabProps {
   role: string;
@@ -28,6 +29,7 @@ interface InvoicesTabProps {
   setPaymentMethod: (val: string) => void;
   payInvoiceLocal: () => void;
   statusTone: (status: string) => "success" | "warning" | "danger" | "secondary";
+  shareInvoiceViaEmail?: (invoiceNumber: string, email: string) => Promise<void>;
 }
 
 export default function InvoicesTab({
@@ -51,8 +53,39 @@ export default function InvoicesTab({
   setPaymentMethod,
   payInvoiceLocal,
   statusTone,
+  shareInvoiceViaEmail,
 }: InvoicesTabProps) {
   const [draftPaid, setDraftPaid] = React.useState<Record<number, string>>({});
+  const [emailInputOpen, setEmailInputOpen] = React.useState<Record<string, boolean>>({});
+  const [shareEmail, setShareEmail] = React.useState<Record<string, string>>({});
+  const [emailSending, setEmailSending] = React.useState<Record<string, boolean>>({});
+
+  const copyShareableLink = (invoiceNumber: string) => {
+    if (invoiceDownloadUrl) {
+      navigator.clipboard.writeText(invoiceDownloadUrl(invoiceNumber));
+      toast.success("Public shareable link copied to clipboard!");
+    }
+  };
+
+  const handleShareEmailSubmit = async (invoiceNumber: string) => {
+    const email = shareEmail[invoiceNumber]?.trim() || "";
+    if (!email) {
+      toast.error("Please enter a valid email address.");
+      return;
+    }
+    setEmailSending((prev) => ({ ...prev, [invoiceNumber]: true }));
+    try {
+      if (shareInvoiceViaEmail) {
+        await shareInvoiceViaEmail(invoiceNumber, email);
+      }
+      setEmailInputOpen((prev) => ({ ...prev, [invoiceNumber]: false }));
+    } catch (e) {
+      // errors handled by parent
+    } finally {
+      setEmailSending((prev) => ({ ...prev, [invoiceNumber]: false }));
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -199,37 +232,84 @@ export default function InvoicesTab({
                   </div>
                 </div>
               )}
-              <a
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 h-9 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-slate-900 shadow-2xs transition-all"
-                href={invoiceDownloadUrl(i.invoice_number)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Download PDF
-              </a>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900 font-bold rounded-lg px-3.5 shadow-2xs gap-1.5 text-xs"
-                onClick={() => shareInvoice(i.invoice_number)}
-                disabled={sharingInvoiceId === i.invoice_number}
-              >
-                <Share2 className="h-4 w-4" />
-                {sharingInvoiceId === i.invoice_number
-                  ? "Sharing..."
-                  : "Share"}
-              </Button>
-              {(role === "business" || role === "admin") && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
+                <a
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 h-9 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:text-slate-900 shadow-2xs transition-all cursor-pointer"
+                  href={invoiceDownloadUrl(i.invoice_number)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <FileText className="h-4 w-4" /> Download PDF
+                </a>
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-9 border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900 font-bold rounded-lg px-3.5 shadow-2xs text-xs"
-                  onClick={() =>
-                    shareInvoiceToCustomer(i.invoice_number)
-                  }
+                  className="h-9 border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900 font-bold rounded-lg px-3 shadow-2xs text-xs gap-1.5"
+                  onClick={() => copyShareableLink(i.invoice_number)}
+                  title="Copy Shareable Link"
                 >
-                  Share to Customer
+                  <Link className="h-4 w-4" /> Link
                 </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900 font-bold rounded-lg px-3 shadow-2xs gap-1.5 text-xs"
+                  onClick={() => shareInvoice(i.invoice_number)}
+                  disabled={sharingInvoiceId === i.invoice_number}
+                  title="Share on WhatsApp"
+                >
+                  <Share2 className="h-4 w-4" />
+                  {sharingInvoiceId === i.invoice_number ? "Sharing..." : "WhatsApp"}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900 font-bold rounded-lg px-3 shadow-2xs text-xs gap-1.5"
+                  onClick={() => {
+                    setEmailInputOpen((prev) => ({ ...prev, [i.invoice_number]: !prev[i.invoice_number] }));
+                    if (!shareEmail[i.invoice_number] && i.customer_details?.email) {
+                      setShareEmail((prev) => ({ ...prev, [i.invoice_number]: i.customer_details.email }));
+                    }
+                  }}
+                  title="Share via Email"
+                >
+                  <Mail className="h-4 w-4" /> Email
+                </Button>
+                {(role === "business" || role === "admin") && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 border-slate-200 text-slate-700 hover:bg-slate-50 hover:text-slate-900 font-bold rounded-lg px-3 shadow-2xs text-xs"
+                    onClick={() =>
+                      shareInvoiceToCustomer(i.invoice_number)
+                    }
+                  >
+                    Notify Customer (In-App)
+                  </Button>
+                )}
+              </div>
+
+              {/* Email Share Box */}
+              {emailInputOpen[i.invoice_number] && (
+                <div className="pt-2 border-t mt-2 space-y-2 bg-slate-50 p-2.5 rounded-lg border border-slate-200/60 animate-slide-down">
+                  <p className="text-[10px] font-bold text-slate-600">Share Invoice PDF via Email</p>
+                  <div className="flex gap-2 items-center">
+                    <Input
+                      placeholder="Enter recipient email"
+                      type="email"
+                      className="text-xs flex-1 bg-white"
+                      value={shareEmail[i.invoice_number] || ""}
+                      onChange={(e) => setShareEmail({ ...shareEmail, [i.invoice_number]: e.target.value })}
+                    />
+                    <Button
+                      size="sm"
+                      onClick={() => handleShareEmailSubmit(i.invoice_number)}
+                      disabled={emailSending[i.invoice_number]}
+                    >
+                      {emailSending[i.invoice_number] ? "Sending..." : "Send"}
+                    </Button>
+                  </div>
+                </div>
               )}
             </div>
           </div>
