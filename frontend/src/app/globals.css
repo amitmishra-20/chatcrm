@@ -102,6 +102,16 @@ h4 {
   font-family: var(--font-playfair), serif;
 }
 
+/* Keep fonts in Quotation, Order, and Invoice tabs normal business friendly (sans-serif) */
+.business-friendly-tab,
+.business-friendly-tab h1,
+.business-friendly-tab h2,
+.business-friendly-tab h3,
+.business-friendly-tab h4 {
+  font-family: var(--font-dm-sans), sans-serif !important;
+}
+
+
 .glass-card {
   border: 1px solid var(--legacy-card-border);
   background: color-mix(in srgb, var(--legacy-bg-elevated) 86%, white 14%);
