@@ -933,13 +933,13 @@ export default function ChatHub({
                       </div>
                     </div>
                     <div className="p-4 space-y-3">
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         {invoiceDownloadUrl && (
                           <a
                             href={invoiceDownloadUrl(msg.parsed.invoice_number)}
                             target="_blank"
                             rel="noreferrer"
-                            className="flex-1 inline-flex items-center justify-center text-xs h-9.5 font-bold bg-emerald-50 border border-emerald-100 hover:bg-emerald-100 rounded-xl text-emerald-700 transition-colors shadow-none"
+                            className="flex-1 min-w-[60px] inline-flex items-center justify-center text-xs h-9.5 font-bold bg-emerald-50 border border-emerald-100 hover:bg-emerald-100 rounded-xl text-emerald-700 transition-colors shadow-none"
                           >
                             <Download className="h-3.5 w-3.5 mr-1" /> PDF
                           </a>
@@ -947,7 +947,7 @@ export default function ChatHub({
                         <Button
                           size="sm"
                           variant="outline"
-                          className="flex-1 text-xs h-9.5 font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-colors shadow-none gap-1"
+                          className="flex-1 min-w-[60px] text-xs h-9.5 font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-colors shadow-none gap-1"
                           onClick={() => setShareOptionsOpen((prev) => ({ ...prev, [msg.id]: !prev[msg.id] }))}
                         >
                           <Share2 className="h-3.5 w-3.5" /> Share
@@ -956,7 +956,7 @@ export default function ChatHub({
                           <Button
                             size="sm"
                             variant="outline"
-                            className="flex-1 text-xs h-9.5 font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-colors shadow-none"
+                            className="flex-1 min-w-[60px] text-xs h-9.5 font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-colors shadow-none"
                             onClick={() => onRedirectToRecord("invoice")}
                           >
                             View
@@ -1074,13 +1074,13 @@ export default function ChatHub({
                         </div>
                       )}
 
-                      <div className="flex gap-2 pt-2 border-t border-slate-100">
+                      <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
                         {quotationDownloadUrl && (
                           <a
                             href={quotationDownloadUrl(msg.parsed.quotation_id)}
                             target="_blank"
                             rel="noreferrer"
-                            className="flex-1 inline-flex items-center justify-center text-xs h-9.5 font-bold bg-indigo-50 border border-indigo-100 hover:bg-indigo-100 rounded-xl text-indigo-700 transition-colors shadow-none"
+                            className="flex-1 min-w-[60px] inline-flex items-center justify-center text-xs h-9.5 font-bold bg-indigo-50 border border-indigo-100 hover:bg-indigo-100 rounded-xl text-indigo-700 transition-colors shadow-none"
                           >
                             <FileText className="h-3.5 w-3.5 mr-1" /> PDF
                           </a>
@@ -1088,7 +1088,7 @@ export default function ChatHub({
                         <Button
                           size="sm"
                           variant="outline"
-                          className="flex-1 text-xs h-9.5 font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-colors shadow-none gap-1"
+                          className="flex-1 min-w-[60px] text-xs h-9.5 font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-colors shadow-none gap-1"
                           onClick={() => setShareOptionsOpen((prev) => ({ ...prev, [msg.id]: !prev[msg.id] }))}
                         >
                           <Share2 className="h-3.5 w-3.5" /> Share
@@ -1097,7 +1097,7 @@ export default function ChatHub({
                           <Button
                             size="sm"
                             variant="outline"
-                            className="flex-1 text-xs h-9.5 font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-colors shadow-none"
+                            className="flex-1 min-w-[60px] text-xs h-9.5 font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-colors shadow-none"
                             onClick={() => onRedirectToRecord(currentStatus === "converted_to_order" ? "order" : "quotation")}
                           >
                             {currentStatus === "converted_to_order" ? "Order" : "View"}
@@ -1180,7 +1180,7 @@ export default function ChatHub({
                           <div className="flex flex-col gap-2">
                             {currentStatus !== "accepted" ? (
                               <>
-                                <div className="flex gap-2">
+                                <div className="flex flex-wrap gap-2">
                                   {/* Finalize offer if the last offer came from the other participant */}
                                   {(() => {
                                     const list = offersByQuotation[msg.parsed.quotation_id] || [];
@@ -1189,7 +1189,7 @@ export default function ChatHub({
                                       return (
                                         <Button
                                           size="sm"
-                                          className="flex-1 text-xs h-9.5 bg-emerald-600 hover:bg-emerald-700 text-white border-none font-bold rounded-xl shadow-[0_4px_12px_rgba(16,185,129,0.15)] transition-all"
+                                          className="flex-1 min-w-[120px] text-xs h-9.5 bg-emerald-600 hover:bg-emerald-700 text-white border-none font-bold rounded-xl shadow-[0_4px_12px_rgba(16,185,129,0.15)] transition-all"
                                           onClick={() => onFinalizeOffer(msg.parsed.quotation_id, latest.id)}
                                         >
                                           Finalize Offer ({formatCurrency(latest.proposed_amount)})
@@ -1202,7 +1202,7 @@ export default function ChatHub({
                                   <Button
                                     size="sm"
                                     variant="outline"
-                                    className="flex-1 text-xs h-9.5 font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-all shadow-none"
+                                    className="flex-1 min-w-[120px] text-xs h-9.5 font-bold border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition-all shadow-none"
                                     onClick={() => setShowCounterBox((prev) => ({ ...prev, [msg.parsed.quotation_id]: !prev[msg.parsed.quotation_id] }))}
                                   >
                                     {showCounterBox[msg.parsed.quotation_id] ? "Hide Counter Form" : "Propose Counter Offer"}
@@ -1211,7 +1211,7 @@ export default function ChatHub({
                                   <Button
                                     size="sm"
                                     variant="outline"
-                                    className="text-xs h-9.5 px-3 font-bold border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 rounded-xl shadow-none transition-all"
+                                    className="flex-1 min-w-[80px] text-xs h-9.5 px-3 font-bold border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 rounded-xl shadow-none transition-all"
                                     onClick={() => onRespondQuotation(msg.parsed.quotation_id, "reject")}
                                   >
                                     Reject

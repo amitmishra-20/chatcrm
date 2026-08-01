@@ -319,19 +319,19 @@ export default function ProductsTab({
       {role === "business" && !showAddProductForm && (
         <Card className="border-[#E5E8F5] bg-slate-50/50 shadow-xs">
           <CardContent className="p-4">
-            <form onSubmit={handleCsvUpload} className="flex items-center justify-between flex-wrap gap-3 text-xs">
-              <div>
+            <form onSubmit={handleCsvUpload} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="space-y-0.5">
                 <p className="font-bold text-slate-700">CSV Bulk Import</p>
-                <p className="text-muted-foreground">Upload product table containing columns: name, category, subcategory, unit_price, available_quantity, etc.</p>
+                <p className="text-muted-foreground max-w-2xl">Upload product table containing columns: name, category, subcategory, unit_price, available_quantity, etc.</p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <input
                   type="file"
                   accept=".csv"
                   onChange={(e) => setCsvFile(e.target.files?.[0] || null)}
-                  className="block text-xs file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
+                  className="block text-xs file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20 max-w-full"
                 />
-                <Button size="sm" type="submit" disabled={!csvFile || uploadingCsv}>
+                <Button size="sm" type="submit" disabled={!csvFile || uploadingCsv} className="w-full sm:w-auto">
                   <Upload className="h-3.5 w-3.5 mr-1" />
                   {uploadingCsv ? "Uploading..." : "Bulk Import"}
                 </Button>
