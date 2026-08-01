@@ -4,6 +4,7 @@ import React from "react";
 import { Button } from "@/components/ui/button";
 import { Badge as UiBadge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { ShoppingCart, TrendingUp, Loader2, CheckCircle2, CircleDollarSign } from "lucide-react";
 
 interface OrdersTabProps {
   role: string;
@@ -66,8 +67,87 @@ export default function OrdersTab({
     return result;
   };
 
+  // Dashboard Calculations for Orders
+  const metrics = React.useMemo(() => {
+    let totalCount = filteredOrders.length;
+    let totalValue = 0;
+    let inProcessCount = 0;
+    let completedCount = 0;
+
+    filteredOrders.forEach((o) => {
+      totalValue += o.total_amount || 0;
+      const status = (o.status || "").toLowerCase();
+      if (["pending", "in_process", "confirmed", "packed", "shipped"].includes(status)) {
+        inProcessCount += 1;
+      } else if (["delivered", "completed"].includes(status)) {
+        completedCount += 1;
+      }
+    });
+
+    return {
+      totalCount,
+      totalValue,
+      inProcessCount,
+      completedCount,
+    };
+  }, [filteredOrders]);
+
   return (
     <div className="space-y-4">
+      {/* Orders Metrics Dashboard */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+        <Card className="border-border/40 shadow-2xs bg-white/50 backdrop-blur-md relative overflow-hidden group hover:shadow-xs transition-all duration-300">
+          <CardContent className="p-3 md:p-4 flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-wider">Total Value</p>
+              <h3 className="text-base md:text-xl font-extrabold text-slate-900 leading-none">{formatCurrency(metrics.totalValue)}</h3>
+            </div>
+            <div className="p-2 bg-indigo-50 rounded-xl text-indigo-600 group-hover:scale-110 transition-transform">
+              <CircleDollarSign className="h-4 w-4 md:h-5 md:w-5" />
+            </div>
+          </CardContent>
+          <div className="absolute bottom-0 inset-x-0 h-[3px] bg-indigo-500" />
+        </Card>
+
+        <Card className="border-border/40 shadow-2xs bg-white/50 backdrop-blur-md relative overflow-hidden group hover:shadow-xs transition-all duration-300">
+          <CardContent className="p-3 md:p-4 flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-wider">Total Orders</p>
+              <h3 className="text-base md:text-xl font-extrabold text-slate-900 leading-none">{metrics.totalCount}</h3>
+            </div>
+            <div className="p-2 bg-blue-50 rounded-xl text-blue-600 group-hover:scale-110 transition-transform">
+              <ShoppingCart className="h-4 w-4 md:h-5 md:w-5" />
+            </div>
+          </CardContent>
+          <div className="absolute bottom-0 inset-x-0 h-[3px] bg-blue-500" />
+        </Card>
+
+        <Card className="border-border/40 shadow-2xs bg-white/50 backdrop-blur-md relative overflow-hidden group hover:shadow-xs transition-all duration-300">
+          <CardContent className="p-3 md:p-4 flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-wider">Active Orders</p>
+              <h3 className="text-base md:text-xl font-extrabold text-amber-600 leading-none">{metrics.inProcessCount}</h3>
+            </div>
+            <div className="p-2 bg-amber-50 rounded-xl text-amber-600 group-hover:scale-110 transition-transform">
+              <Loader2 className="h-4 w-4 md:h-5 md:w-5 animate-spin-slow" />
+            </div>
+          </CardContent>
+          <div className="absolute bottom-0 inset-x-0 h-[3px] bg-amber-500" />
+        </Card>
+
+        <Card className="border-border/40 shadow-2xs bg-white/50 backdrop-blur-md relative overflow-hidden group hover:shadow-xs transition-all duration-300">
+          <CardContent className="p-3 md:p-4 flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-wider">Delivered</p>
+              <h3 className="text-base md:text-xl font-extrabold text-emerald-600 leading-none">{metrics.completedCount}</h3>
+            </div>
+            <div className="p-2 bg-emerald-50 rounded-xl text-emerald-600 group-hover:scale-110 transition-transform">
+              <CheckCircle2 className="h-4 w-4 md:h-5 md:w-5" />
+            </div>
+          </CardContent>
+          <div className="absolute bottom-0 inset-x-0 h-[3px] bg-emerald-500" />
+        </Card>
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-2xl font-bold text-slate-800">Orders</h2>
         <div className="flex gap-2">

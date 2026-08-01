@@ -1,10 +1,11 @@
 "use client";
 
 import React from "react";
-import { Share2, Mail, Link, FileText } from "lucide-react";
+import { Share2, Mail, Link, FileText, CircleDollarSign, CheckCircle2, AlertCircle, TrendingUp, CreditCard, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge as UiBadge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
 import { formatToLocaleDateString } from "@/utils/timezone";
 import { toast } from "sonner";
 
@@ -86,8 +87,93 @@ export default function InvoicesTab({
     }
   };
 
+  // Dashboard Calculations for Invoices
+  const metrics = React.useMemo(() => {
+    let totalCount = invoices.length;
+    let totalInvoiced = 0;
+    let totalPaid = 0;
+    let totalPending = 0;
+    let unpaidCount = 0;
+
+    invoices.forEach((i) => {
+      const grandTotal = Number(i.grand_total) || 0;
+      const amountPaid = Number(i.amount_paid) || 0;
+      const balanceDue = Number(i.balance_due) || 0;
+
+      totalInvoiced += grandTotal;
+      totalPaid += amountPaid;
+      totalPending += balanceDue;
+
+      if (i.payment_status !== "paid") {
+        unpaidCount += 1;
+      }
+    });
+
+    return {
+      totalCount,
+      totalInvoiced,
+      totalPaid,
+      totalPending,
+      unpaidCount,
+    };
+  }, [invoices]);
+
   return (
     <div className="space-y-4">
+      {/* Invoices Metrics Dashboard */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+        <Card className="border-border/40 shadow-2xs bg-white/50 backdrop-blur-md relative overflow-hidden group hover:shadow-xs transition-all duration-300">
+          <CardContent className="p-3 md:p-4 flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-wider">Total Invoiced</p>
+              <h3 className="text-base md:text-xl font-extrabold text-slate-900 leading-none">{formatCurrency(metrics.totalInvoiced)}</h3>
+            </div>
+            <div className="p-2 bg-indigo-50 rounded-xl text-indigo-600 group-hover:scale-110 transition-transform">
+              <Layers className="h-4 w-4 md:h-5 md:w-5" />
+            </div>
+          </CardContent>
+          <div className="absolute bottom-0 inset-x-0 h-[3px] bg-indigo-500" />
+        </Card>
+
+        <Card className="border-border/40 shadow-2xs bg-white/50 backdrop-blur-md relative overflow-hidden group hover:shadow-xs transition-all duration-300">
+          <CardContent className="p-3 md:p-4 flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-wider">Paid Revenue</p>
+              <h3 className="text-base md:text-xl font-extrabold text-emerald-600 leading-none">{formatCurrency(metrics.totalPaid)}</h3>
+            </div>
+            <div className="p-2 bg-emerald-50 rounded-xl text-emerald-600 group-hover:scale-110 transition-transform">
+              <CircleDollarSign className="h-4 w-4 md:h-5 md:w-5" />
+            </div>
+          </CardContent>
+          <div className="absolute bottom-0 inset-x-0 h-[3px] bg-emerald-500" />
+        </Card>
+
+        <Card className="border-border/40 shadow-2xs bg-white/50 backdrop-blur-md relative overflow-hidden group hover:shadow-xs transition-all duration-300">
+          <CardContent className="p-3 md:p-4 flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-wider">Pending Balance</p>
+              <h3 className="text-base md:text-xl font-extrabold text-rose-600 leading-none">{formatCurrency(metrics.totalPending)}</h3>
+            </div>
+            <div className="p-2 bg-rose-50 rounded-xl text-rose-600 group-hover:scale-110 transition-transform">
+              <CreditCard className="h-4 w-4 md:h-5 md:w-5" />
+            </div>
+          </CardContent>
+          <div className="absolute bottom-0 inset-x-0 h-[3px] bg-rose-500" />
+        </Card>
+
+        <Card className="border-border/40 shadow-2xs bg-white/50 backdrop-blur-md relative overflow-hidden group hover:shadow-xs transition-all duration-300">
+          <CardContent className="p-3 md:p-4 flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-wider">Unpaid / Due</p>
+              <h3 className="text-base md:text-xl font-extrabold text-amber-600 leading-none">{metrics.unpaidCount}</h3>
+            </div>
+            <div className="p-2 bg-amber-50 rounded-xl text-amber-600 group-hover:scale-110 transition-transform">
+              <AlertCircle className="h-4 w-4 md:h-5 md:w-5" />
+            </div>
+          </CardContent>
+          <div className="absolute bottom-0 inset-x-0 h-[3px] bg-amber-500" />
+        </Card>
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-2xl">Invoices</h2>
         <UiBadge variant="secondary">{invoices.length} total</UiBadge>

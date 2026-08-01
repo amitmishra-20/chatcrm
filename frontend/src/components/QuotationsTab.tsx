@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Trash2, Pencil, FileText, Plus, Minus, Mail, Link } from "lucide-react";
+import { Trash2, Pencil, FileText, Plus, Minus, Mail, Link, CircleDollarSign, CheckCircle2, TrendingUp, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardContent, CardTitle } from "@/components/ui/card";
@@ -139,8 +139,89 @@ export default function QuotationsTab({
     }
   };
 
+  // Dashboard Calculations for Quotations
+  const metrics = React.useMemo(() => {
+    let totalCount = filteredQuotations.length;
+    let totalValue = 0;
+    let acceptedCount = 0;
+    let acceptedValue = 0;
+    let pendingCount = 0;
+
+    filteredQuotations.forEach((q) => {
+      totalValue += q.total_value || 0;
+      if (q.status === "accepted") {
+        acceptedCount += 1;
+        acceptedValue += q.total_value || 0;
+      } else if (["sent", "viewed", "counter_offer", "negotiating"].includes(q.status)) {
+        pendingCount += 1;
+      }
+    });
+
+    return {
+      totalCount,
+      totalValue,
+      acceptedCount,
+      acceptedValue,
+      pendingCount,
+    };
+  }, [filteredQuotations]);
+
   return (
     <div className="space-y-4">
+      {/* Quotation Metrics Dashboard */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+        <Card className="border-border/40 shadow-2xs bg-white/50 backdrop-blur-md relative overflow-hidden group hover:shadow-xs transition-all duration-300">
+          <CardContent className="p-3 md:p-4 flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-wider">Total Value</p>
+              <h3 className="text-base md:text-xl font-extrabold text-slate-900 leading-none">{formatCurrency(metrics.totalValue)}</h3>
+            </div>
+            <div className="p-2 bg-indigo-50 rounded-xl text-indigo-600 group-hover:scale-110 transition-transform">
+              <CircleDollarSign className="h-4 w-4 md:h-5 md:w-5" />
+            </div>
+          </CardContent>
+          <div className="absolute bottom-0 inset-x-0 h-[3px] bg-indigo-500" />
+        </Card>
+
+        <Card className="border-border/40 shadow-2xs bg-white/50 backdrop-blur-md relative overflow-hidden group hover:shadow-xs transition-all duration-300">
+          <CardContent className="p-3 md:p-4 flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-wider">Total Quotes</p>
+              <h3 className="text-base md:text-xl font-extrabold text-slate-900 leading-none">{metrics.totalCount}</h3>
+            </div>
+            <div className="p-2 bg-blue-50 rounded-xl text-blue-600 group-hover:scale-110 transition-transform">
+              <Layers className="h-4 w-4 md:h-5 md:w-5" />
+            </div>
+          </CardContent>
+          <div className="absolute bottom-0 inset-x-0 h-[3px] bg-blue-500" />
+        </Card>
+
+        <Card className="border-border/40 shadow-2xs bg-white/50 backdrop-blur-md relative overflow-hidden group hover:shadow-xs transition-all duration-300">
+          <CardContent className="p-3 md:p-4 flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-wider">Accepted Value</p>
+              <h3 className="text-base md:text-xl font-extrabold text-emerald-600 leading-none">{formatCurrency(metrics.acceptedValue)}</h3>
+            </div>
+            <div className="p-2 bg-emerald-50 rounded-xl text-emerald-600 group-hover:scale-110 transition-transform">
+              <CheckCircle2 className="h-4 w-4 md:h-5 md:w-5" />
+            </div>
+          </CardContent>
+          <div className="absolute bottom-0 inset-x-0 h-[3px] bg-emerald-500" />
+        </Card>
+
+        <Card className="border-border/40 shadow-2xs bg-white/50 backdrop-blur-md relative overflow-hidden group hover:shadow-xs transition-all duration-300">
+          <CardContent className="p-3 md:p-4 flex items-center justify-between">
+            <div className="space-y-1">
+              <p className="text-[10px] md:text-xs font-bold text-slate-500 uppercase tracking-wider">Pending Quotes</p>
+              <h3 className="text-base md:text-xl font-extrabold text-amber-600 leading-none">{metrics.pendingCount}</h3>
+            </div>
+            <div className="p-2 bg-amber-50 rounded-xl text-amber-600 group-hover:scale-110 transition-transform">
+              <TrendingUp className="h-4 w-4 md:h-5 md:w-5" />
+            </div>
+          </CardContent>
+          <div className="absolute bottom-0 inset-x-0 h-[3px] bg-amber-500" />
+        </Card>
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-2xl">Quotations</h2>
         <select
