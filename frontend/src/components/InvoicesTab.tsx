@@ -12,6 +12,7 @@ import { toast } from "sonner";
 interface InvoicesTabProps {
   role: string;
   invoices: any[];
+  orders?: any[];
   invoiceOrderId: string;
   setInvoiceOrderId: (val: string) => void;
   eligibleOrdersForInvoice: any[];
@@ -36,6 +37,7 @@ interface InvoicesTabProps {
 export default function InvoicesTab({
   role,
   invoices,
+  orders = [],
   invoiceOrderId,
   setInvoiceOrderId,
   eligibleOrdersForInvoice,
@@ -175,23 +177,97 @@ export default function InvoicesTab({
         </Card>
       </div>
 
-      {/* Invoices Cash Flow Donut Chart */}
-      {invoices.length > 0 && (
-        <Card className="border-border/40 bg-white/50 backdrop-blur-md shadow-2xs overflow-hidden mt-4">
+      {/* Invoices Charts */}
+      <div className={`grid grid-cols-1 ${invoices.length > 0 ? "lg:grid-cols-2" : ""} gap-4 mt-4`}>
+        {/* Invoices Cash Flow Donut Chart */}
+        {invoices.length > 0 && (
+          <Card className="border-border/40 bg-white/50 backdrop-blur-md shadow-2xs overflow-hidden">
+            <CardHeader className="py-3 px-4 border-b">
+              <CardTitle className="text-xs md:text-sm font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                <TrendingUp className="h-4 w-4 text-indigo-500" /> Revenue Collection Rate
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-4 md:p-6 flex flex-col md:flex-row items-center gap-6">
+              <div className="w-full max-w-[240px] flex justify-center">
+                {(() => {
+                  const total = metrics.totalInvoiced || 1;
+                  const paid = metrics.totalPaid;
+                  const rate = Math.round((paid / total) * 100);
+                  const r = 50;
+                  const circ = 2 * Math.PI * r;
+                  const strokeOffset = circ - (paid / total) * circ;
+
+                  return (
+                    <div className="relative h-32 w-32 md:h-36 md:w-36 flex items-center justify-center">
+                      <svg className="absolute inset-0 w-full h-full transform -rotate-90" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="60" cy="60" r={r} fill="transparent" stroke="#E2E8F0" strokeWidth="12" />
+                        <circle
+                          cx="60"
+                          cy="60"
+                          r={r}
+                          fill="transparent"
+                          stroke="#10B981"
+                          strokeWidth="12"
+                          strokeDasharray={circ}
+                          strokeDashoffset={strokeOffset}
+                          strokeLinecap="round"
+                          className="transition-all duration-1000 ease-out"
+                        />
+                      </svg>
+                      <div className="text-center z-10 space-y-0.5">
+                        <span className="text-xl md:text-2xl font-extrabold text-slate-900 leading-none">{rate}%</span>
+                        <p className="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider">Collected</p>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* Side breakdown metrics */}
+              <div className="flex-1 w-full space-y-3.5">
+                <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wide">Cash Flow Summary</h4>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 bg-emerald-50/20 text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                      <span className="text-slate-600 font-medium">Collected (Paid)</span>
+                    </div>
+                    <span className="font-extrabold text-emerald-600">{formatCurrency(metrics.totalPaid)}</span>
+                  </div>
+                  <div className="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 bg-rose-50/20 text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
+                      <span className="text-slate-600 font-medium">Pending (Due)</span>
+                    </div>
+                    <span className="font-extrabold text-rose-600">{formatCurrency(metrics.totalPending)}</span>
+                  </div>
+                  <div className="border-t pt-2 flex justify-between text-xs font-bold text-slate-700">
+                    <span>Total Invoiced</span>
+                    <span>{formatCurrency(metrics.totalInvoiced)}</span>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Order vs Invoice Fulfillment Chart */}
+        <Card className="border-border/40 bg-white/50 backdrop-blur-md shadow-2xs overflow-hidden">
           <CardHeader className="py-3 px-4 border-b">
             <CardTitle className="text-xs md:text-sm font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-              <TrendingUp className="h-4 w-4 text-indigo-500" /> Revenue Collection Rate
+              <Layers className="h-4 w-4 text-indigo-500" /> Order vs Invoice Fulfillment
             </CardTitle>
           </CardHeader>
           <CardContent className="p-4 md:p-6 flex flex-col md:flex-row items-center gap-6">
             <div className="w-full max-w-[240px] flex justify-center">
               {(() => {
-                const total = metrics.totalInvoiced || 1;
-                const paid = metrics.totalPaid;
-                const rate = Math.round((paid / total) * 100);
+                const total = orders.length || 1;
+                const pending = eligibleOrdersForInvoice.length;
+                const invoiced = orders.length - pending;
+                const rate = Math.round((invoiced / total) * 100);
                 const r = 50;
                 const circ = 2 * Math.PI * r;
-                const strokeOffset = circ - (paid / total) * circ;
+                const strokeOffset = circ - (invoiced / total) * circ;
 
                 return (
                   <div className="relative h-32 w-32 md:h-36 md:w-36 flex items-center justify-center">
@@ -202,7 +278,7 @@ export default function InvoicesTab({
                         cy="60"
                         r={r}
                         fill="transparent"
-                        stroke="#10B981"
+                        stroke="#6366F1"
                         strokeWidth="12"
                         strokeDasharray={circ}
                         strokeDashoffset={strokeOffset}
@@ -212,7 +288,7 @@ export default function InvoicesTab({
                     </svg>
                     <div className="text-center z-10 space-y-0.5">
                       <span className="text-xl md:text-2xl font-extrabold text-slate-900 leading-none">{rate}%</span>
-                      <p className="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider">Collected</p>
+                      <p className="text-[9px] md:text-[10px] font-bold text-slate-400 uppercase tracking-wider">Invoiced</p>
                     </div>
                   </div>
                 );
@@ -221,31 +297,35 @@ export default function InvoicesTab({
 
             {/* Side breakdown metrics */}
             <div className="flex-1 w-full space-y-3.5">
-              <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wide">Cash Flow Summary</h4>
+              <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wide">Fulfillment Summary</h4>
               <div className="space-y-2">
-                <div className="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 bg-emerald-50/20 text-xs">
+                <div className="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 bg-[#E0E7FF] text-xs">
                   <div className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                    <span className="text-slate-600 font-medium">Collected (Paid)</span>
+                    <span className="h-2.5 w-2.5 rounded-full bg-indigo-500" />
+                    <span className="text-slate-600 font-medium">Invoiced (Created)</span>
                   </div>
-                  <span className="font-extrabold text-emerald-600">{formatCurrency(metrics.totalPaid)}</span>
+                  <span className="font-extrabold text-indigo-600">
+                    {orders.length - eligibleOrdersForInvoice.length}
+                  </span>
                 </div>
-                <div className="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 bg-rose-50/20 text-xs">
+                <div className="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 bg-[#FEF3C7] text-xs">
                   <div className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
-                    <span className="text-slate-600 font-medium">Pending (Due)</span>
+                    <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                    <span className="text-slate-600 font-medium">Not Invoiced (Pending)</span>
                   </div>
-                  <span className="font-extrabold text-rose-600">{formatCurrency(metrics.totalPending)}</span>
+                  <span className="font-extrabold text-amber-600">
+                    {eligibleOrdersForInvoice.length}
+                  </span>
                 </div>
                 <div className="border-t pt-2 flex justify-between text-xs font-bold text-slate-700">
-                  <span>Total Invoiced</span>
-                  <span>{formatCurrency(metrics.totalInvoiced)}</span>
+                  <span>Total Orders</span>
+                  <span>{orders.length}</span>
                 </div>
               </div>
             </div>
           </CardContent>
         </Card>
-      )}
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-2xl">Invoices</h2>

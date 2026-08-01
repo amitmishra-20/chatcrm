@@ -4096,6 +4096,7 @@ export default function Home() {
               <InvoicesTab
                 role={role}
                 invoices={invoices}
+                orders={orders}
                 invoiceOrderId={invoiceOrderId}
                 setInvoiceOrderId={setInvoiceOrderId}
                 eligibleOrdersForInvoice={eligibleOrdersForInvoice}
