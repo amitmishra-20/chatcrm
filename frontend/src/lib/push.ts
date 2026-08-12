@@ -148,13 +148,14 @@ export async function triggerTestSystemNotification(): Promise<boolean> {
 
     const reg = await registerServiceWorker();
     if (reg) {
-      await reg.showNotification("ChatCRM Mobile Alert", {
+      const options: NotificationOptions & { vibrate: number[] } = {
         body: "System mobile bar notification is working perfectly!",
         icon: "/icon.png",
         badge: "/icon.png",
         tag: "test_notification",
         vibrate: [200, 100, 200],
-      } as any);
+      };
+      await reg.showNotification("ChatCRM Mobile Alert", options);
       return true;
     }
   } catch (err) {

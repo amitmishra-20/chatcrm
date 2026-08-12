@@ -30,8 +30,9 @@ export function setActiveTimezone(timezone: string): void {
 
 export function getAllTimezones(): string[] {
   try {
-    if (typeof Intl !== "undefined" && (Intl as any).supportedValuesOf) {
-      return (Intl as any).supportedValuesOf("timeZone");
+    const intlAny = Intl as unknown as { supportedValuesOf?: (key: string) => string[] };
+    if (intlAny.supportedValuesOf) {
+      return intlAny.supportedValuesOf("timeZone");
     }
   } catch (e) {
     console.warn("Intl.supportedValuesOf not supported, using fallback timezones:", e);

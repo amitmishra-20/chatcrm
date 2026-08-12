@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ChatCRM · Premium Redesign Preview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    /* Terracotta + Slate — warm orange accent, cool grey neutrals */
+    --bg:#F7F8FA;            /* cool paper */
+    --surface:#FFFFFF;
+    --surface-2:#F0F2F5;     /* muted fill */
+    --surface-3:#E9ECF0;
+    --border:#E4E7EC;
+    --border-strong:#CBD1D9;
+    --text:#1A1D23;
+    --text-2:#3F444D;
+    --muted:#6B7280;
+    --faint:#9AA1AB;
+
+    --primary:#C2410C;       /* terracotta — AA on white */
+    --primary-hover:#9F3408;
+    --primary-soft:rgba(194,65,12,.09);
+    --primary-softer:rgba(194,65,12,.05);
+    --primary-border:rgba(194,65,12,.22);
+    --on-primary:#FFFFFF;
+
+    --accent:#2563EB;        /* blue — secondary info only */
+    --accent-soft:rgba(37,99,235,.08);
+
+    --success:#059669;
+    --success-soft:rgba(5,150,105,.12);
+    --warning:#B45309;
+    --warning-soft:rgba(180,83,9,.14);
+    --danger:#DC2626;
+    --danger-soft:rgba(220,38,38,.1);
+
+    --font-ui:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;
+    --font-mono:'JetBrains Mono',ui-monospace,SFMono-Regular,monospace;
+
+    --r-lg:14px;
+    --r-md:10px;
+    --r-pill:999px;
+
+    --sh-sm:0 1px 2px rgba(26,29,35,.05),0 1px 3px rgba(26,29,35,.04);
+    --sh-md:0 1px 2px rgba(26,29,35,.05),0 6px 20px -4px rgba(26,29,35,.10);
+    --sh-lg:0 2px 4px rgba(26,29,35,.06),0 16px 40px -8px rgba(26,29,35,.16);
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:var(--font-ui);
+    color:var(--text);
+    background:
+      radial-gradient(1200px 500px at 85% -10%, rgba(194,65,12,.05), transparent 60%),
+      var(--bg);
+    -webkit-font-smoothing:antialiased;
+    line-height:1.5;
+  }
+  ::selection{background:var(--primary-soft)}
+  a{color:var(--primary);text-decoration:none}
+
+  /* ---------- frame & nav ---------- */
+  .frame{max-width:1280px;margin:0 auto;padding:0 24px}
+  .topnav{
+    position:sticky;top:0;z-index:50;
+    display:flex;align-items:center;gap:20px;
+    padding:12px 0;
+    background:rgba(247,248,250,.86);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--border);
+  }
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.01em}
+  .brand .mark{width:30px;height:30px;border-radius:9px;background:var(--primary);color:#fff;display:grid;place-items:center}
+  .nav-links{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+  .nav-links a{
+    font-size:12.5px;font-weight:600;color:var(--text-2);
+    padding:7px 11px;border-radius:var(--r-pill);transition:.15s;
+  }
+  .nav-links a:hover{background:var(--surface-2);color:var(--text)}
+  .nav-links a.active{background:var(--primary-soft);color:var(--primary)}
+
+  .section-tag{
+    display:inline-flex;align-items:center;gap:8px;
+    font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--primary);
+  }
+  .section-tag::before{content:"";width:18px;height:2px;background:var(--primary);border-radius:2px}
+  .screen-label{
+    display:flex;align-items:center;gap:10px;margin:56px 0 20px;
+  }
+  .screen-label h2{font-size:20px;font-weight:700;letter-spacing:-.02em}
+  .screen-label span{font-size:12px;color:var(--muted);font-weight:500}
+
+  /* ---------- design system ---------- */
+  .sys-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .swatch{border:1px solid var(--border);border-radius:var(--r-md);overflow:hidden;background:var(--surface);box-shadow:var(--sh-sm)}
+  .swatch .chip{height:64px}
+  .swatch .meta{padding:9px 11px;border-top:1px solid var(--border)}
+  .swatch .meta b{display:block;font-size:12.5px;font-weight:700}
+  .swatch .meta i{font-style:normal;font-size:11px;color:var(--muted);font-family:var(--font-mono)}
+
+  .type-row{display:flex;align-items:baseline;gap:20px;padding:12px 0;border-bottom:1px dashed var(--border-strong)}
+  .type-row:last-child{border-bottom:none}
+  .type-row .sample{flex:1;color:var(--text)}
+  .type-row .spec{width:180px;font-family:var(--font-mono);font-size:11px;color:var(--muted);text-align:right}
+
+  .radius-strip{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  .r-box{width:84px;height:56px;background:var(--primary-soft);border:1px solid var(--primary-border)}
+  .r-box.r14{border-radius:14px}.r-box.r10{border-radius:10px}.r-box.r999{border-radius:999px}
+
+  /* ---------- screen canvases ---------- */
+  .canvas{
+    border:1px solid var(--border);border-radius:18px;overflow:hidden;
+    background:var(--surface);box-shadow:var(--sh-lg);
+  }
+  .canvas .chrome{
+    display:flex;align-items:center;gap:8px;padding:10px 14px;
+    border-bottom:1px solid var(--border);background:var(--surface-2);
+  }
+  .dot{width:10px;height:10px;border-radius:50%;background:var(--border-strong)}
+  .dot:nth-child(2){background:var(--border-strong)}
+  .dot:nth-child(3){background:var(--border-strong)}
+  .chrome .url{margin-left:8px;flex:1;font-size:11.5px;color:var(--muted);background:#fff;border:1px solid var(--border);border-radius:var(--r-pill);padding:4px 12px;max-width:340px}
+
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    font-family:var(--font-ui);font-size:13.5px;font-weight:600;
+    height:40px;padding:0 16px;border-radius:var(--r-md);cursor:pointer;
+    border:1px solid transparent;transition:transform .12s ease,box-shadow .15s,background .15s;
+    user-select:none;white-space:nowrap;
+  }
+  .btn:active{transform:translateY(1px) scale(.985)}
+  .btn:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  .btn-primary{background:var(--primary);color:var(--on-primary);box-shadow:var(--sh-sm)}
+  .btn-primary:hover{background:var(--primary-hover);box-shadow:var(--sh-md)}
+  .btn-secondary{background:var(--surface);border-color:var(--border-strong);color:var(--text-2)}
+  .btn-secondary:hover{background:var(--surface-2)}
+  .btn-ghost{background:transparent;color:var(--text-2)}
+  .btn-ghost:hover{background:var(--surface-2)}
+  .btn-danger{background:var(--danger);color:#fff}
+  .btn-danger:hover{background:#B91C1C}
+  .btn-sm{height:32px;padding:0 12px;font-size:12.5px}
+  .btn-lg{height:46px;padding:0 22px;font-size:14px}
+  .btn[disabled]{opacity:.5;pointer-events:none}
+
+  .input{
+    font-family:var(--font-ui);font-size:13.5px;color:var(--text);
+    height:40px;padding:0 13px;border-radius:var(--r-md);
+    border:1px solid var(--border-strong);background:var(--surface);width:100%;
+    transition:border .15s,box-shadow .15s;
+  }
+  .input::placeholder{color:var(--faint)}
+  .input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  .field label{display:block;font-size:12.5px;font-weight:600;color:var(--text-2);margin-bottom:6px}
+  .field .hint{font-size:12px;color:var(--muted);margin-top:6px}
+
+  .badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;letter-spacing:.01em;padding:3px 9px;border-radius:var(--r-pill);border:1px solid transparent}
+  .badge .d{width:6px;height:6px;border-radius:50%}
+  .badge-success{background:var(--success-soft);color:var(--success)} .badge-success .d{background:var(--success)}
+  .badge-warning{background:var(--warning-soft);color:var(--warning)} .badge-warning .d{background:var(--warning)}
+  .badge-danger{background:var(--danger-soft);color:var(--danger)} .badge-danger .d{background:var(--danger)}
+  .badge-neutral{background:var(--surface-2);color:var(--text-2)}
+  .badge-outline{background:var(--surface);border-color:var(--border-strong);color:var(--text-2)}
+
+  .num{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+
+  /* skeleton */
+  .skel{position:relative;overflow:hidden;background:var(--surface-3);border-radius:6px}
+  .skel::after{content:"";position:absolute;inset:0;transform:translateX(-100%);
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);
+    animation:shimmer 1.4s infinite}
+  @keyframes shimmer{to{transform:translateX(100%)}}
+
+  /* ================= LOGIN ================= */
+  .login{display:grid;grid-template-columns:1.05fr 1fr;min-height:600px}
+  .login-side{background:linear-gradient(160deg,#9F3408,#C2410C 46%,#E2703A);color:#fff;padding:52px 48px;display:flex;flex-direction:column;position:relative;overflow:hidden}
+  .login-side::before{content:"";position:absolute;right:-120px;top:-120px;width:360px;height:360px;border-radius:50%;background:rgba(255,255,255,.10)}
+  .login-side::after{content:"";position:absolute;right:60px;bottom:-160px;width:300px;height:300px;border-radius:50%;background:rgba(0,0,0,.08)}
+  .login-side .mark{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.16);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.22);display:grid;place-items:center}
+  .login-side h1{font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1.08;margin:auto 0 14px;max-width:15ch}
+  .login-side p{font-size:14px;opacity:.85;max-width:34ch;line-height:1.6}
+  .login-side .foot{display:flex;gap:8px;font-size:12px;font-weight:600;opacity:.75}
+  .login-form{display:flex;flex-direction:column;justify-content:center;padding:52px 56px}
+  .login-form h2{font-size:22px;font-weight:700;letter-spacing:-.02em;margin-bottom:4px}
+  .login-form .sub{font-size:13.5px;color:var(--muted);margin-bottom:26px}
+  .login-form .field+.field{margin-top:14px}
+  .login-form .btn{width:100%;margin-top:22px}
+  .login-form .alt{display:flex;align-items:center;gap:10px;margin:22px 0 14px;color:var(--faint);font-size:11.5px;font-weight:600}
+  .login-form .alt::before,.login-form .alt::after{content:"";flex:1;height:1px;background:var(--border)}
+  .login-form .foot-note{text-align:center;font-size:12px;color:var(--muted);margin-top:18px}
+
+  /* ================= SHELL ================= */
+  .shell{display:flex;height:660px}
+  .sidebar{width:230px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:14px 12px}
+  .side-brand{display:flex;align-items:center;gap:10px;padding:6px 8px 16px;border-bottom:1px solid var(--border)}
+  .side-brand .mark{width:32px;height:32px;border-radius:9px;background:var(--primary);color:#fff;display:grid;place-items:center}
+  .side-brand b{font-size:14px;font-weight:700;letter-spacing:-.01em}
+  .side-brand small{display:block;font-size:10.5px;font-weight:600;color:var(--faint);letter-spacing:.06em;text-transform:uppercase}
+  .side-nav{flex:1;display:flex;flex-direction:column;gap:2px;padding:14px 0;overflow-y:auto}
+  .side-item{display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:var(--r-md);font-size:13px;font-weight:600;color:var(--text-2);cursor:pointer;transition:.14s;position:relative}
+  .side-item:hover{background:var(--surface-2);color:var(--text)}
+  .side-item.active{background:var(--primary-soft);color:var(--primary)}
+  .side-item.active::before{content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--primary)}
+  .side-item svg{flex-shrink:0}
+  .side-item .cnt{margin-left:auto;font-size:10.5px;font-weight:700;background:var(--primary);color:#fff;border-radius:var(--r-pill);min-width:18px;height:18px;display:grid;place-items:center;padding:0 5px}
+  .side-foot{border-top:1px solid var(--border);padding-top:12px}
+  .side-user{display:flex;align-items:center;gap:10px;padding:8px 8px;border-radius:var(--r-md);cursor:pointer}
+  .side-user:hover{background:var(--surface-2)}
+  .avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;background:var(--primary);flex-shrink:0}
+  .avatar.cool{background:#334155}
+  .avatar.green{background:var(--success)}
+  .avatar.blue{background:var(--accent)}
+
+  .conv-col{width:292px;border-right:1px solid var(--border);display:flex;flex-direction:column;background:var(--surface)}
+  .conv-head{padding:14px 16px 12px;border-bottom:1px solid var(--border)}
+  .conv-head .row{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .conv-head h3{font-size:16px;font-weight:700;letter-spacing:-.01em}
+  .search{position:relative}
+  .search input{height:36px;font-size:12.5px;padding:0 12px 0 34px;border-radius:var(--r-md);border:1px solid var(--border-strong);width:100%;background:var(--surface-2)}
+  .search input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);background:#fff}
+  .search svg{position:absolute;left:11px;top:10px;color:var(--faint)}
+  .conv-list{flex:1;overflow-y:auto}
+  .conv{display:flex;gap:11px;padding:12px 14px;cursor:pointer;transition:.12s;border-left:3px solid transparent}
+  .conv:hover{background:var(--surface-2)}
+  .conv.active{background:var(--primary-soft);border-left-color:var(--primary)}
+  .conv .body{flex:1;min-width:0}
+  .conv .t{display:flex;justify-content:space-between;gap:6px}
+  .conv .t b{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .conv .t time{font-size:10.5px;color:var(--faint);white-space:nowrap}
+  .conv .p{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+  .conv .meta{display:flex;align-items:center;justify-content:space-between;margin-top:5px}
+  .conv .unread{font-size:10px;font-weight:800;background:var(--primary);color:#fff;border-radius:var(--r-pill);min-width:17px;height:17px;display:grid;place-items:center;padding:0 5px}
+  .conv .live{font-size:10px;font-weight:700;color:var(--success)}
+
+  .chat-col{flex:1;display:flex;flex-direction:column;min-width:0}
+  .chat-top{display:flex;align-items:center;gap:12px;padding:11px 18px;border-bottom:1px solid var(--border)}
+  .chat-top .info{flex:1;min-width:0}
+  .chat-top .info b{font-size:14px;font-weight:700}
+  .chat-top .info span{display:block;font-size:11.5px;color:var(--muted)}
+  .chat-top .icon-btn{width:36px;height:36px;border-radius:var(--r-md);display:grid;place-items:center;color:var(--text-2);cursor:pointer;transition:.13s}
+  .chat-top .icon-btn:hover{background:var(--surface-2);color:var(--text)}
+  .thread{flex:1;overflow-y:auto;padding:20px 22px;display:flex;flex-direction:column;gap:4px}
+  .day-divider{align-self:center;font-size:10.5px;font-weight:700;color:var(--muted);background:var(--surface-2);border:1px solid var(--border);padding:3px 12px;border-radius:var(--r-pill);margin:10px 0}
+  .msg{max-width:70%;display:flex;flex-direction:column;gap:3px}
+  .msg .meta{font-size:10px;color:var(--faint);padding:0 6px}
+  .msg .bubble{padding:9px 13px;font-size:13.5px;line-height:1.5;border-radius:14px}
+  .msg.in{align-self:flex-start}
+  .msg.in .bubble{background:var(--surface);border:1px solid var(--border);border-bottom-left-radius:4px}
+  .msg.out{align-self:flex-end;align-items:flex-end}
+  .msg.out .bubble{background:var(--primary);color:#fff;border-bottom-right-radius:4px}
+  .msg .card-msg{margin-top:10px}
+  .chat-composer{display:flex;align-items:flex-end;gap:10px;padding:12px 16px;border-top:1px solid var(--border);background:var(--surface)}
+  .chat-composer textarea{flex:1;resize:none;border:1px solid var(--border-strong);border-radius:16px;padding:10px 14px;font-family:var(--font-ui);font-size:13.5px;min-height:42px;max-height:120px;transition:.15s}
+  .chat-composer textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  .send-btn{width:42px;height:42px;border-radius:50%;background:var(--primary);color:#fff;display:grid;place-items:center;cursor:pointer;transition:.15s;border:none;flex-shrink:0}
+  .send-btn:hover{background:var(--primary-hover);transform:translateY(-1px)}
+  .send-btn:active{transform:scale(.95)}
+  .attach{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:var(--muted);cursor:pointer}
+  .attach:hover{background:var(--surface-2);color:var(--text)}
+
+  .right-col{width:290px;border-left:1px solid var(--border);background:var(--surface);padding:18px 16px;overflow-y:auto}
+  .rc-head{display:flex;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--border)}
+  .rc-head .avatar{width:48px;height:48px;font-size:16px}
+  .rc-head b{font-size:14.5px;font-weight:700}
+  .rc-head span{display:block;font-size:12px;color:var(--success);font-weight:600}
+  .rc-label{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin:18px 0 8px}
+  .rc-card{border:1px solid var(--border);border-radius:var(--r-lg);padding:13px;box-shadow:var(--sh-sm)}
+  .rc-card .name{font-size:13px;font-weight:700}
+  .rc-card .sku{font-size:11px;color:var(--faint);font-family:var(--font-mono)}
+  .rc-card .price{margin-top:10px;font-size:15px;font-weight:700;color:var(--primary);font-family:var(--font-mono)}
+  .rc-card .row{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)}
+  .rc-card .row b{color:var(--text);font-weight:700}
+
+  /* ================= DASHBOARD ================= */
+  .dash{padding:24px}
+  .dash-top{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+  .dash-top h2{font-size:22px;font-weight:800;letter-spacing:-.02em}
+  .dash-top .sub{font-size:13px;color:var(--muted);margin-top:2px}
+  .kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px 18px;box-shadow:var(--sh-sm);position:relative;overflow:hidden}
+  .kpi .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .kpi .ic{width:36px;height:36px;border-radius:var(--r-md);display:grid;place-items:center}
+  .kpi .ic.orange{background:var(--primary-soft);color:var(--primary)}
+  .kpi .ic.green{background:var(--success-soft);color:var(--success)}
+  .kpi .ic.blue{background:var(--accent-soft);color:var(--accent)}
+  .kpi .ic.amber{background:var(--warning-soft);color:var(--warning)}
+  .kpi .trend{font-size:11px;font-weight:700;padding:2px 7px;border-radius:var(--r-pill)}
+  .kpi .trend.up{background:var(--success-soft);color:var(--success)}
+  .kpi .trend.down{background:var(--danger-soft);color:var(--danger)}
+  .kpi .label{font-size:12px;color:var(--muted);font-weight:600}
+  .kpi .value{font-size:27px;font-weight:800;letter-spacing:-.03em;margin:2px 0 1px;font-variant-numeric:tabular-nums}
+  .kpi .delta{font-size:11.5px;color:var(--muted)}
+  .kpi .spark{position:absolute;right:0;bottom:0;left:0;height:34px;opacity:.5}
+
+  .dash-grid{display:grid;grid-template-columns:1.6fr 1fr;gap:14px;margin-top:14px}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--sh-sm);padding:18px 20px}
+  .panel .ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+  .panel .ph h4{font-size:14px;font-weight:700;letter-spacing:-.01em}
+  .panel .ph .legend{display:flex;gap:14px;font-size:11.5px;color:var(--muted);font-weight:600}
+  .panel .ph .legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  .bar-row{display:flex;align-items:center;gap:10px;padding:9px 0;font-size:12.5px}
+  .bar-row .n{width:130px;font-weight:600;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar-row .track{flex:1;height:7px;background:var(--surface-2);border-radius:var(--r-pill);overflow:hidden}
+  .bar-row .fill{height:100%;border-radius:var(--r-pill)}
+  .bar-row .v{width:52px;text-align:right;font-family:var(--font-mono);font-weight:600;font-size:12px}
+
+  /* ================= TABLE ================= */
+  .table-wrap{overflow:auto}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  thead th{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);text-align:left;padding:11px 14px;border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:0}
+  tbody td{padding:12px 14px;border-bottom:1px solid var(--border);color:var(--text-2);vertical-align:middle}
+  tbody tr{transition:background .1s}
+  tbody tr:hover{background:var(--surface-2)}
+  tbody tr:last-child td{border-bottom:none}
+  .cell-name{display:flex;align-items:center;gap:11px}
+  .prod-ic{width:34px;height:34px;border-radius:9px;background:var(--primary-softer);border:1px solid var(--primary-border);display:grid;place-items:center;color:var(--primary)}
+  .cell-name b{font-size:13px;color:var(--text);display:block}
+  .cell-name span{font-size:11.5px;color:var(--faint);font-family:var(--font-mono)}
+  .row-actions{display:flex;gap:6px;justify-content:flex-end}
+  .mini-btn{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--muted);cursor:pointer;border:1px solid transparent;transition:.12s}
+  .mini-btn:hover{background:var(--surface-2);color:var(--text);border-color:var(--border)}
+  .mini-btn.danger:hover{background:var(--danger-soft);color:var(--danger);border-color:transparent}
+
+  /* ================= MODAL ================= */
+  .modal-scrim{position:relative;background:rgba(26,29,35,.42);backdrop-filter:blur(3px);border-radius:18px;padding:48px;display:grid;place-items:center;overflow:hidden}
+  .modal{width:400px;background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--sh-lg);overflow:hidden}
+  .modal .mhead{display:flex;align-items:flex-start;justify-content:space-between;padding:18px 20px 0}
+  .modal .mhead h4{font-size:15px;font-weight:700;letter-spacing:-.01em}
+  .modal .mhead p{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .modal .mbody{padding:16px 20px 20px}
+  .modal .mfoot{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;background:var(--surface-2);border-top:1px solid var(--border)}
+
+  /* ================= TOAST ================= */
+  .toast{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--border);border-radius:var(--r-md);box-shadow:var(--sh-lg);padding:12px 16px;width:340px}
+  .toast .t-ic{width:26px;height:26px;border-radius:50%;background:var(--success-soft);color:var(--success);display:grid;place-items:center;flex-shrink:0}
+  .toast b{font-size:13px;font-weight:700;display:block}
+  .toast span{font-size:12px;color:var(--muted)}
+  .toast .close{margin-left:auto;color:var(--faint);cursor:pointer;font-size:16px;line-height:1}
+
+  .foot-note{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:40px 0 60px;color:var(--muted);font-size:12px}
+  .foot-note span{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-pill);padding:6px 14px;font-weight:600}
+
+  @media (max-width:960px){
+    .login{grid-template-columns:1fr}.login-side{display:none}
+    .kpi-grid{grid-template-columns:repeat(2,1fr)}
+    .dash-grid{grid-template-columns:1fr}
+    .right-col{display:none}
+  }
+  @media (max-width:640px){
+    .kpi-grid{grid-template-columns:1fr}
+    .conv-col{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  }
+</style>
+</head>
+<body>
+
+<!-- ══════════ TOP NAV ══════════ -->
+<div class="frame">
+  <nav class="topnav">
+    <div class="brand">
+      <span class="mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>
+      ChatCRM
+    </div>
+    <div class="nav-links">
+      <a href="#system">Design system</a>
+      <a href="#login">Login</a>
+      <a href="#shell">Workspace</a>
+      <a href="#dash">Dashboard</a>
+      <a href="#table">Products</a>
+      <a href="#comps">Components</a>
+    </div>
+  </nav>
+</div>
+
+<!-- ══════════ DESIGN SYSTEM ══════════ -->
+<div class="frame" id="system" style="margin-top:40px">
+  <div class="screen-label"><div><div class="section-tag">01 · Foundation</div><h2>Design system</h2></div></div>
+  <p style="max-width:60ch;color:var(--text-2);font-size:13.5px;margin-bottom:22px">
+    Direction: <b>Terracotta + Slate</b> — a warm rust-orange accent held against cool grey surfaces. One accent, locked. Type set in <b>Plus Jakarta Sans</b> (UI) + <b>JetBrains Mono</b> (numbers, SKUs, timestamps). One radius scale, tinted shadows, no pure black, no glows.
+  </p>
+
+  <div class="sys-grid" style="margin-bottom:34px">
+    <div class="swatch"><div class="chip" style="background:var(--primary)"></div><div class="meta"><b>Primary</b><i>#C2410C · AA</i></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--primary-soft)"></div><div class="meta"><b>Primary soft</b><i>rgba(194,65,12,.09)</i></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--text)"></div><div class="meta"><b>Foreground</b><i>#1A1D23</i></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--muted)"></div><div class="meta"><b>Muted</b><i>#6B7280</i></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--surface-2)"></div><div class="meta"><b>Surface-2</b><i>#F0F2F5</i></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--border)"></div><div class="meta"><b>Border</b><i>#E4E7EC</i></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--success)"></div><div class="meta"><b>Success</b><i>#059669</i></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--warning)"></div><div class="meta"><b>Warning</b><i>#B45309</i></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--danger)"></div><div class="meta"><b>Danger</b><i>#DC2626</i></div></div>
+    <div class="swatch"><div class="chip" style="background:var(--accent)"></div><div class="meta"><b>Accent (info)</b><i>#2563EB · sparingly</i></div></div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1.35fr .9fr;gap:26px">
+    <div>
+      <div class="rc-label" style="margin-top:0">Type scale</div>
+      <div class="type-row"><div class="sample" style="font-size:28px;font-weight:800;letter-spacing:-.02em">Page heading · 28/800</div><div class="spec">28px · ExtraBold · -2%</div></div>
+      <div class="type-row"><div class="sample" style="font-size:19px;font-weight:700;letter-spacing:-.01em">Panel title · 19/700</div><div class="spec">19px · Bold · -1%</div></div>
+      <div class="type-row"><div class="sample" style="font-size:15px;font-weight:700">Section label · 15/700</div><div class="spec">15px · Bold</div></div>
+      <div class="type-row"><div class="sample" style="font-size:13.5px;font-weight:500;color:var(--text-2)">Body copy for chat, tables, forms. 13.5px regular.</div><div class="spec">13.5px · Regular</div></div>
+      <div class="type-row"><div class="sample" style="font-size:12px;color:var(--muted);font-weight:600">Meta / captions / table headers — 12px minimum, nothing below.</div><div class="spec">12px · Muted</div></div>
+      <div class="type-row"><div class="sample" style="font-size:13px;font-weight:600" class="num"><span class="num">₹1,28,450.00</span> · <span style="font-family:var(--font-mono)">SKU-4F9X</span></div><div class="spec">JetBrains Mono · tabular</div></div>
+    </div>
+    <div>
+      <div class="rc-label" style="margin-top:0">Radius & elevation</div>
+      <div class="radius-strip" style="margin-bottom:18px">
+        <div class="r-box r14"></div><span style="font-size:12px;color:var(--muted)">14px · cards</span>
+        <div class="r-box r10" style="width:120px;height:40px"></div><span style="font-size:12px;color:var(--muted)">10px · inputs/buttons</span>
+        <div class="r-box r999" style="width:80px;height:30px"></div><span style="font-size:12px;color:var(--muted)">pill · badges</span>
+      </div>
+      <div style="display:flex;gap:14px">
+        <div style="flex:1;background:#fff;border:1px solid var(--border);border-radius:var(--r-md);height:56px;box-shadow:var(--sh-sm)"></div>
+        <div style="flex:1;background:#fff;border:1px solid var(--border);border-radius:var(--r-md);height:56px;box-shadow:var(--sh-md)"></div>
+        <div style="flex:1;background:#fff;border:1px solid var(--border);border-radius:var(--r-md);height:56px;box-shadow:var(--sh-lg)"></div>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin-top:8px">Tinted slate shadows — no pure black. Radius is a system: cards 14, controls 10, badges pill.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ LOGIN ══════════ -->
+<div class="frame" id="login">
+  <div class="screen-label"><div><div class="section-tag">02 · Auth</div><h2>Sign in</h2></div><span>Split layout · brand panel + focused form</span></div>
+  <div class="canvas"><div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">chatcrm.app /signin</span></div>
+    <div class="login">
+      <div class="login-side">
+        <div class="mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></div>
+        <h1>Your shop, every conversation, one inbox.</h1>
+        <p>Quotations, orders and payments handled where your customers already are — on WhatsApp.</p>
+        <div class="foot"><span>WhatsApp-linked</span><span>·</span><span>Quotes to orders in 2 taps</span></div>
+      </div>
+      <div class="login-form">
+        <h2>Welcome back</h2>
+        <p class="sub">Sign in to your ChatCRM workspace.</p>
+        <div class="field">
+          <label>Email or username</label>
+          <input class="input" type="text" placeholder="you@shop.com" value="priya@bloomceramics.in" />
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input class="input" type="password" placeholder="••••••••" />
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+          <label style="display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--text-2);cursor:pointer">
+            <input type="checkbox" checked style="accent-color:var(--primary)" /> Remember me
+          </label>
+          <a href="#" style="font-size:12.5px;font-weight:600">Forgot password?</a>
+        </div>
+        <button class="btn btn-primary btn-lg" style="width:100%;margin-top:22px">Sign in
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </button>
+        <div class="alt">or</div>
+        <button class="btn btn-secondary" style="width:100%">Continue with Google</button>
+        <p class="foot-note">New here? <a href="#" style="font-weight:700">Create a workspace</a></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ WORKSPACE / CHAT ══════════ -->
+<div class="frame" id="shell">
+  <div class="screen-label"><div><div class="section-tag">03 · Workspace</div><h2>Chat hub</h2></div><span>Sidebar · conversation list · thread · live product panel</span></div>
+  <div class="canvas" style="overflow:hidden"><div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">chatcrm.app /chat</span></div>
+    <div class="shell">
+      <!-- SIDEBAR -->
+      <aside class="sidebar">
+        <div class="side-brand">
+          <span class="mark"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>
+          <div><b>ChatCRM</b><small>Workspace</small></div>
+        </div>
+        <nav class="side-nav">
+          <div class="side-item active"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>Chats <span class="cnt">4</span></div>
+          <div class="side-item"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Dashboard</div>
+          <div class="side-item"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 12 22 2 12 7 7m9-2 3-3 3 3-3 3M4 9 3 12l3 1m13.5-6.5L21 10"/></svg>Products</div>
+          <div class="side-item"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18M16 10a4 4 0 0 1-8 0"/></svg>Orders <span class="cnt" style="background:var(--success)">7</span></div>
+          <div class="side-item"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h6"/></svg>Invoices</div>
+          <div class="side-item"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>Quotations <span class="cnt" style="background:var(--warning)">2</span></div>
+        </nav>
+        <div class="side-foot">
+          <div class="side-user">
+            <span class="avatar">PB</span>
+            <div style="flex:1;min-width:0"><div style="font-size:12.5px;font-weight:700">Priya Bajaj</div><div style="font-size:11px;color:var(--muted)">Business</div></div>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--faint)"><path d="M9 18l6-6-6-6"/></svg>
+          </div>
+        </div>
+      </aside>
+
+      <!-- CONVERSATIONS -->
+      <div class="conv-col">
+        <div class="conv-head">
+          <div class="row"><h3>Chats</h3><button class="btn btn-ghost btn-sm">New chat</button></div>
+          <div class="search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input placeholder="Search conversations…" />
+          </div>
+        </div>
+        <div class="conv-list">
+          <div class="conv active">
+            <span class="avatar">RK</span>
+            <div class="body">
+              <div class="t"><b>Ravi Khanna</b><time>2:14 PM</time></div>
+              <div class="p">Perfect, I’ll take the 6-seat set. Send the invoice…</div>
+              <div class="meta"><span class="live">● Online</span><span class="unread">2</span></div>
+            </div>
+          </div>
+          <div class="conv">
+            <span class="avatar green">SG</span>
+            <div class="body">
+              <div class="t"><b>Sneha Gupta</b><time>1:47 PM</time></div>
+              <div class="p">Can you quote the rose bowl in midnight blue?</div>
+              <div class="meta"><span style="font-size:10px;color:var(--faint)">Quote sent</span></div>
+            </div>
+          </div>
+          <div class="conv">
+            <span class="avatar cool">AM</span>
+            <div class="body">
+              <div class="t"><b>Arjun Mehta</b><time>11:02 AM</time></div>
+              <div class="p">Payment done via UPI. Reference: 8847…</div>
+              <div class="meta"><span class="live">● Online</span></div>
+            </div>
+          </div>
+          <div class="conv">
+            <span class="avatar blue">NP</span>
+            <div class="body">
+              <div class="t"><b>Nisha Patel</b><time>Yesterday</time></div>
+              <div class="p">Great, order confirmed. Thank you!</div>
+              <div class="meta"><span style="font-size:10px;color:var(--faint)">Order #1042</span></div>
+            </div>
+          </div>
+          <div class="conv">
+            <span class="avatar">KA</span>
+            <div class="body">
+              <div class="t"><b>Karan Arora</b><time>Yesterday</time></div>
+              <div class="p">Do you restock the marble coasters?</div>
+              <div class="meta"><span style="font-size:10px;color:var(--faint)">Product asked</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- THREAD -->
+      <div class="chat-col">
+        <div class="chat-top">
+          <span class="avatar">RK</span>
+          <div class="info"><b>Ravi Khanna</b><span class="live">● Online</span></div>
+          <div class="icon-btn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
+          <div class="icon-btn"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></div>
+        </div>
+        <div class="thread">
+          <span class="day-divider">Today · 12:58 PM</span>
+          <div class="msg in"><div class="bubble">Hi Priya! Can you send me the price list for the <b>terracotta dinner set</b>?</div><span class="meta">12:58</span></div>
+          <div class="msg in">
+            <div class="card-msg">
+              <div class="rc-card" style="max-width:230px">
+                <div class="name">Terracotta Dinner Set · 18 pcs</div>
+                <div class="sku">SKU-TCD18</div>
+                <div class="price">₹8,999.00</div>
+                <div class="row"><span>Stock</span><b class="num" style="color:var(--success)">214 units</b></div>
+              </div>
+            </div>
+            <span class="meta">1:02</span>
+          </div>
+          <div class="msg out"><div class="bubble">Sure! Here’s the set — I can do ₹8,599 if you take 6 or more. 🎉</div><span class="meta">1:03 · ✓✓</span></div>
+          <div class="msg in"><div class="bubble">That works. Let me check with the family and confirm.</div><span class="meta">1:05</span></div>
+          <div class="msg in"><div class="bubble">Perfect, I’ll take the 6-seat set. Send the invoice please.</div><span class="meta">2:14 · ✓✓</span></div>
+          <div class="msg out">
+            <div class="bubble" style="background:var(--surface);color:var(--text);border:1px solid var(--border);border-bottom-right-radius:4px">
+              <b style="color:var(--primary);font-size:13.5px">Quotation #QT-2041 sent</b>
+              <div style="font-size:12px;color:var(--muted);margin-top:2px">3× Terracotta Dinner Set — <span class="num">₹25,797</span></div>
+            </div>
+            <span class="meta">2:15 · ✓✓✓</span>
+          </div>
+        </div>
+        <div class="chat-composer">
+          <div class="attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></div>
+          <textarea placeholder="Type a message…">Can I send the order confirmation now?</textarea>
+          <button class="send-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></button>
+        </div>
+      </div>
+
+      <!-- RIGHT PANEL -->
+      <div class="right-col">
+        <div class="rc-head">
+          <span class="avatar">RK</span>
+          <div><b>Ravi Khanna</b><span>● Online now</span></div>
+        </div>
+        <div class="rc-label">Active quote</div>
+        <div class="rc-card" style="border-color:var(--primary-border);box-shadow:var(--sh-md)">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span class="name">QT-2041</span>
+            <span class="badge badge-warning"><span class="d"></span>Awaiting</span>
+          </div>
+          <div class="sku">Ravi Khanna · 2 min ago</div>
+          <div class="row"><span>Items</span><b class="num">3</b></div>
+          <div class="row"><span>Total</span><b class="num" style="color:var(--primary)">₹25,797</b></div>
+          <div style="display:flex;gap:8px;margin-top:13px">
+            <button class="btn btn-primary btn-sm" style="flex:1">Confirm order</button>
+            <button class="btn btn-ghost btn-sm">Edit</button>
+          </div>
+        </div>
+        <div class="rc-label">Suggested product</div>
+        <div class="rc-card">
+          <div class="name">Marble Coaster Set · 4</div>
+          <div class="sku">SKU-MBC4</div>
+          <div class="price">₹1,299.00</div>
+          <div class="row"><span>Stock</span><b class="num" style="color:var(--warning)">8 units</b></div>
+          <button class="btn btn-secondary btn-sm" style="width:100%;margin-top:12px">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+            Share in chat
+          </button>
+        </div>
+        <div class="rc-label">Order history</div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div class="rc-card" style="display:flex;justify-content:space-between;align-items:center">
+            <div><div style="font-size:12.5px;font-weight:700">#1042</div><div style="font-size:11px;color:var(--faint)">2 Feb</div></div>
+            <span class="badge badge-success"><span class="d"></span>Delivered</span>
+          </div>
+          <div class="rc-card" style="display:flex;justify-content:space-between;align-items:center">
+            <div><div style="font-size:12.5px;font-weight:700">#0987</div><div style="font-size:11px;color:var(--faint)">18 Jan</div></div>
+            <span class="badge badge-success"><span class="d"></span>Delivered</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ DASHBOARD ══════════ -->
+<div class="frame" id="dash">
+  <div class="screen-label"><div><div class="section-tag">04 · Analytics</div><h2>Dashboard</h2></div><span>KPI cards with sparklines · revenue trend · order mix</span></div>
+  <div class="canvas"><div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">chatcrm.app /dashboard</span></div>
+    <div class="dash">
+      <div class="dash-top">
+        <div><h2>Good morning, Priya 👋</h2><div class="sub">Here’s how your shop performed in the last 30 days.</div></div>
+        <div style="margin-left:auto;display:flex;gap:10px">
+          <button class="btn btn-ghost btn-sm">Last 30 days</button>
+          <button class="btn btn-primary btn-sm">Export report</button>
+        </div>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="top"><span class="ic orange"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span><span class="trend up">+12.4%</span></div>
+          <div class="label">Revenue</div>
+          <div class="value num">₹4,82,190</div>
+          <div class="delta">vs ₹4,29,010 last month</div>
+          <canvas class="spark" data-spark="[8,10,7,11,9,13,12,15,14,17,16,19]" data-color="rgba(194,65,12,.9)"></canvas>
+        </div>
+        <div class="kpi">
+          <div class="top"><span class="ic green"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg></span><span class="trend up">+6.1%</span></div>
+          <div class="label">Orders</div>
+          <div class="value num">186</div>
+          <div class="delta">142 delivered · 31 in transit</div>
+          <canvas class="spark" data-spark="[4,5,4,6,7,6,8,7,9,10,9,11]" data-color="rgba(5,150,105,.9)"></canvas>
+        </div>
+        <div class="kpi">
+          <div class="top"><span class="ic amber"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span><span class="trend down">₹48,220 due</span></div>
+          <div class="label">Outstanding</div>
+          <div class="value num">₹48,220</div>
+          <div class="delta">12 invoices past due</div>
+          <canvas class="spark" data-spark="[9,8,9,7,8,6,7,6,5,6,5,4]" data-color="rgba(180,83,9,.9)"></canvas>
+        </div>
+        <div class="kpi">
+          <div class="top"><span class="ic blue"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span><span class="trend up">+18 chat</span></div>
+          <div class="label">Conversations</div>
+          <div class="value num">1,204</div>
+          <div class="delta">214 new this month</div>
+          <canvas class="spark" data-spark="[6,7,6,8,9,8,10,11,10,12,13,12]" data-color="rgba(37,99,235,.9)"></canvas>
+        </div>
+      </div>
+      <div class="dash-grid">
+        <div class="panel">
+          <div class="ph"><h4>Revenue trend</h4><div class="legend"><span><i style="background:var(--primary)"></i>This year</span><span><i style="background:var(--border-strong)"></i>Last year</span></div></div>
+          <div style="height:220px"><canvas id="revChart"></canvas></div>
+        </div>
+        <div class="panel">
+          <div class="ph"><h4>Order mix</h4></div>
+          <div class="bar-row"><span class="n">Terracotta Dinner Set</span><div class="track"><div class="fill" style="width:78%;background:var(--primary)"></div></div><span class="v num">38</span></div>
+          <div class="bar-row"><span class="n">Marble Coaster Set</span><div class="track"><div class="fill" style="width:56%;background:var(--primary)" style="opacity:.8"></div></div><span class="v num">27</span></div>
+          <div class="bar-row"><span class="n">Midnight Vases</span><div class="track"><div class="fill" style="width:43%;background:var(--primary)" style="opacity:.6"></div></div><span class="v num">21</span></div>
+          <div class="bar-row"><span class="n">Rose Bowl · small</span><div class="track"><div class="fill" style="width:31%;background:var(--primary)" style="opacity:.45"></div></div><span class="v num">15</span></div>
+          <div class="bar-row"><span class="n">Wall Plates · set 3</span><div class="track"><div class="fill" style="width:18%;background:var(--primary)" style="opacity:.3"></div></div><span class="v num">9</span></div>
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted)">
+            <span>Low stock alerts</span><a href="#" style="font-weight:700">Review 8 items →</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ PRODUCTS TABLE ══════════ -->
+<div class="frame" id="table">
+  <div class="screen-label"><div><div class="section-tag">05 · Data</div><h2>Products</h2></div><span>Dense table · status pills · sticky header · row actions</span></div>
+  <div class="canvas"><div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">chatcrm.app /products</span></div>
+    <div style="display:flex;gap:10px;align-items:center;padding:16px;border-bottom:1px solid var(--border);flex-wrap:wrap">
+      <div class="search" style="flex:1;min-width:220px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input placeholder="Search products…" /></div>
+      <button class="btn btn-secondary btn-sm">All categories</button>
+      <button class="btn btn-secondary btn-sm">All status</button>
+      <button class="btn btn-ghost btn-sm">Reset</button>
+      <button class="btn btn-primary btn-sm" style="margin-left:auto">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>Add product
+      </button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Product</th><th>Category</th><th style="text-align:right">Price</th><th style="text-align:right">Stock</th><th>Status</th><th style="text-align:right">Actions</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><div class="cell-name"><span class="prod-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span><div><b>Terracotta Dinner Set</b><span>SKU-TCD18</span></div></div></td>
+            <td>Kitchen</td>
+            <td class="num" style="text-align:right">₹8,999</td>
+            <td class="num" style="text-align:right;color:var(--success);font-weight:700">214</td>
+            <td><span class="badge badge-success"><span class="d"></span>In stock</span></td>
+            <td><div class="row-actions"><span class="mini-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg></span><span class="mini-btn danger"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span></div></td>
+          </tr>
+          <tr>
+            <td><div class="cell-name"><span class="prod-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span><div><b>Marble Coaster Set</b><span>SKU-MBC4</span></div></div></td>
+            <td>Decor</td>
+            <td class="num" style="text-align:right">₹1,299</td>
+            <td class="num" style="text-align:right;color:var(--warning);font-weight:700">8</td>
+            <td><span class="badge badge-warning"><span class="d"></span>Low stock</span></td>
+            <td><div class="row-actions"><span class="mini-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg></span><span class="mini-btn danger"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span></div></td>
+          </tr>
+          <tr>
+            <td><div class="cell-name"><span class="prod-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span><div><b>Midnight Blue Vase</b><span>SKU-MBV12</span></div></div></td>
+            <td>Decor</td>
+            <td class="num" style="text-align:right">₹2,450</td>
+            <td class="num" style="text-align:right">0</td>
+            <td><span class="badge badge-danger"><span class="d"></span>Out of stock</span></td>
+            <td><div class="row-actions"><span class="mini-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg></span><span class="mini-btn danger"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span></div></td>
+          </tr>
+          <tr>
+            <td><div class="cell-name"><span class="prod-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span><div><b>Rose Bowl · small</b><span>SKU-RBS3</span></div></div></td>
+            <td>Tableware</td>
+            <td class="num" style="text-align:right">₹649</td>
+            <td class="num" style="text-align:right;color:var(--success);font-weight:700">96</td>
+            <td><span class="badge badge-success"><span class="d"></span>In stock</span></td>
+            <td><div class="row-actions"><span class="mini-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg></span><span class="mini-btn danger"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span></div></td>
+          </tr>
+          <tr>
+            <td><div class="cell-name"><span class="prod-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span><div><b>Wall Plates · set of 3</b><span>SKU-WP33</span></div></div></td>
+            <td>Decor</td>
+            <td class="num" style="text-align:right">₹2,899</td>
+            <td class="num" style="text-align:right;color:var(--success);font-weight:700">142</td>
+            <td><span class="badge badge-success"><span class="d"></span>In stock</span></td>
+            <td><div class="row-actions"><span class="mini-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg></span><span class="mini-btn danger"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span></div></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ COMPONENTS ══════════ -->
+<div class="frame" id="comps">
+  <div class="screen-label"><div><div class="section-tag">06 · Primitives</div><h2>Components</h2></div><span>Buttons · badges · modal · toast · skeleton · empty state</span></div>
+
+  <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:18px">
+    <div class="canvas" style="padding:26px">
+      <div class="rc-label" style="margin-top:0">Buttons</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:24px">
+        <button class="btn btn-primary">Primary action</button>
+        <button class="btn btn-secondary">Secondary</button>
+        <button class="btn btn-ghost">Ghost</button>
+        <button class="btn btn-danger">Danger</button>
+        <button class="btn btn-primary" disabled>Disabled</button>
+        <button class="btn btn-secondary btn-sm">Small</button>
+      </div>
+      <div class="rc-label">Badges</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px">
+        <span class="badge badge-success"><span class="d"></span>Delivered</span>
+        <span class="badge badge-warning"><span class="d"></span>Awaiting</span>
+        <span class="badge badge-danger"><span class="d"></span>Overdue</span>
+        <span class="badge badge-neutral">In transit</span>
+        <span class="badge badge-outline">Draft</span>
+      </div>
+      <div class="rc-label">Form fields</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:520px">
+        <div class="field"><label>Product name</label><input class="input" value="Terracotta Dinner Set" /></div>
+        <div class="field"><label>Price (₹)</label><input class="input num" value="8,999.00" /></div>
+        <div class="field" style="grid-column:1/-1"><label>Notes</label><input class="input" placeholder="e.g. Received shipment from warehouse" /><div class="hint">Helper text explains expectations here.</div></div>
+      </div>
+      <div class="rc-label" style="margin-top:26px">Skeleton & empty state</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start">
+        <div class="rc-card">
+          <div class="skel" style="height:12px;width:55%;margin-bottom:8px"></div>
+          <div class="skel" style="height:12px;width:85%"></div>
+          <div class="skel" style="height:12px;width:70%;margin-top:8px"></div>
+        </div>
+        <div style="border:1px dashed var(--border-strong);border-radius:var(--r-lg);padding:26px;text-align:center;color:var(--muted)">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:8px"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+          <div style="font-size:13px;font-weight:700;color:var(--text-2)">No products yet</div>
+          <div style="font-size:12px;margin:4px 0 12px">Add your first product to start sharing in chat.</div>
+          <button class="btn btn-primary btn-sm">Add product</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:18px">
+      <div class="modal-scrim">
+        <div class="modal">
+          <div class="mhead">
+            <div><h4>Quick adjust stock</h4><p>Terracotta Dinner Set · SKU-TCD18</p></div>
+            <span style="width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--faint);cursor:pointer">✕</span>
+          </div>
+          <div class="mbody">
+            <div class="field"><label>Adjustment type</label>
+              <div style="position:relative"><select class="input" style="appearance:none"><option>Restock / Add stock</option><option>Damaged / Stock loss</option></select>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;right:12px;top:13px;color:var(--faint)"><path d="M6 9l6 6 6-6"/></svg></div>
+            </div>
+            <div class="field" style="margin-top:12px"><label>Quantity (units)</label>
+              <div style="display:flex;align-items:stretch">
+                <button class="btn btn-secondary" style="border-radius:10px 0 0 10px;width:44px;padding:0">−</button>
+                <input class="input num" style="border-radius:0;text-align:center" value="12" />
+                <button class="btn btn-secondary" style="border-radius:0 10px 10px 0;width:44px;padding:0">+</button>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-top:16px;padding:11px 13px;background:var(--surface-2);border-radius:var(--r-md);font-size:12.5px">
+              <span style="color:var(--muted)">Current stock</span><b class="num">202</b>
+              <span style="color:var(--faint)">→</span><span style="color:var(--muted)">Expected</span><b class="num" style="color:var(--primary)">214</b>
+            </div>
+          </div>
+          <div class="mfoot"><button class="btn btn-ghost btn-sm">Cancel</button><button class="btn btn-primary btn-sm">Save adjustment</button></div>
+        </div>
+      </div>
+      <div class="toast">
+        <span class="t-ic"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+        <div><b>Quotation sent</b><span>QT-2041 delivered to Ravi on WhatsApp.</span></div>
+        <span class="close">✕</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="foot-note">
+  <span>One accent — locked</span><span>WCAG AA buttons</span><span>12px type floor</span><span>44px touch targets</span><span>Reduced-motion respected</span><span>Skeletons, not spinners</span><span>Accessible modals</span>
+</div>
+
+<script>
+  // sparklines
+  document.querySelectorAll('.spark').forEach(c=>{
+    const data = JSON.parse(c.dataset.spark);
+    const g = c.getContext('2d');
+    const w = c.offsetWidth, h = 34;
+    c.width = w * devicePixelRatio; c.height = h * devicePixelRatio; c.style.width = w+'px'; c.style.height = h+'px';
+    g.scale(devicePixelRatio,devicePixelRatio);
+    const max = Math.max(...data), min = Math.min(...data);
+    const px = i => (i/(data.length-1))*w, py = v => h-6-((v-min)/(max-min||1))*(h-12);
+    g.beginPath(); data.forEach((v,i)=> i?g.lineTo(px(i),py(v)):g.moveTo(px(0),py(v)));
+    g.strokeStyle = c.dataset.color; g.lineWidth = 2; g.lineJoin='round'; g.stroke();
+  });
+  // revenue chart
+  const rev = document.getElementById('revChart');
+  const ctx = rev.getContext('2d');
+  new Chart(ctx,{
+    type:'line',
+    data:{labels:['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar'],
+      datasets:[
+        {data:[24,30,28,36,33,42,39,48,45,54,60,58],borderColor:'rgba(194,65,12,.95)',backgroundColor:ctx=>{const grd=ctx.chart.ctx.createLinearGradient(0,0,0,220);grd.addColorStop(0,'rgba(194,65,12,.22)');grd.addColorStop(1,'rgba(194,65,12,0)');return grd;},fill:true,tension:.38,borderWidth:2.2,pointRadius:0,pointHoverRadius:4},
+        {data:[18,22,24,23,27,29,31,33,36,38,41,43],borderColor:'#CBD1D9',borderDash:[4,4],tension:.38,borderWidth:1.6,pointRadius:0,pointHoverRadius:4}
+      ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:'#1A1D23',padding:10,cornerRadius:8,titleFont:{family:'Plus Jakarta Sans',weight:700},bodyFont:{family:'Plus Jakarta Sans'}}},scales:{x:{grid:{display:false},ticks:{font:{family:'Plus Jakarta Sans',size:11},color:'#9AA1AB'}},y:{grid:{color:'#E9ECF0'},border:{display:false},ticks:{font:{family:'Plus Jakarta Sans',size:11},color:'#9AA1AB',maxTicksLimit:5}}}}
+  });
+</script>
+</body>
+</html>

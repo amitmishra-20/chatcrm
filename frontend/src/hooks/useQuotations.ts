@@ -1,0 +1,433 @@
+"use client";
+
+import {
+  FormEvent,
+  useEffect,
+  useMemo,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
+
+import { apiRequest, apiUrl } from "@/lib/api";
+import type {
+  ChatSearchUser,
+  Offer,
+  Product,
+  ProfileDraft,
+  QuoteLine,
+  QuotationCreateResult,
+  User,
+} from "@/types";
+
+export interface UseQuotationsOptions {
+  token: string;
+  currentUser: User | null;
+  selectedConversation: number | null;
+  products: Product[];
+  activeProducts: Product[];
+  profileForm: ProfileDraft;
+  invoicePaidDraft: Record<number, number>;
+  searchUsers: (q: string) => Promise<ChatSearchUser[]>;
+  authedLoad: () => Promise<void>;
+  notifySuccess: (message: string) => void;
+  notifyWarning: (message: string) => void;
+  notifyError: (message: string) => void;
+  parseError: (err: unknown) => string;
+  apiRequest: typeof apiRequest;
+  apiUrl: typeof apiUrl;
+}
+
+export function useQuotations(options: UseQuotationsOptions) {
+  const {
+    token,
+    currentUser,
+    selectedConversation,
+    products,
+    activeProducts,
+    profileForm,
+    invoicePaidDraft,
+    searchUsers,
+    authedLoad,
+    notifySuccess,
+    notifyWarning,
+    notifyError,
+    parseError,
+    apiRequest,
+    apiUrl,
+  } = options;
+
+  const getSevenDaysLaterDate = () => {
+    const d = new Date();
+    d.setDate(d.getDate() + 7);
+    return d.toISOString().split("T")[0];
+  };
+
+  const [quoteCustomerQuery, setQuoteCustomerQuery] = useState("");
+  const [quoteCustomerResults, setQuoteCustomerResults] = useState<
+    ChatSearchUser[]
+  >([]);
+  const [selectedQuoteCustomer, setSelectedQuoteCustomer] =
+    useState<ChatSearchUser | null>(null);
+  const [quoteValidity, setQuoteValidity] = useState(getSevenDaysLaterDate());
+  const [quoteDiscount, setQuoteDiscount] = useState(0);
+  const [quoteShipping, setQuoteShipping] = useState(0);
+  const [quoteLines, setQuoteLines] = useState<QuoteLine[]>([
+    { productId: "", quantity: 1 },
+  ]);
+
+  const [chatQuoteValidity, setChatQuoteValidity] = useState(getSevenDaysLaterDate());
+  const [chatQuoteDiscount, setChatQuoteDiscount] = useState(0);
+  const [chatQuoteShipping, setChatQuoteShipping] = useState(0);
+  const [chatQuoteLines, setChatQuoteLines] = useState<QuoteLine[]>([
+    { productId: "", quantity: 1 },
+  ]);
+  const [quoteCreationMode, setQuoteCreationMode] = useState<"registered" | "external">("registered");
+  const [quoteExtName, setQuoteExtName] = useState("");
+  const [quoteExtMobile, setQuoteExtMobile] = useState("");
+  const [deliveryAddressByQuotation, setDeliveryAddressByQuotation] = useState<
+    Record<number, string>
+  >({});
+
+  const [offersByQuotation, setOffersByQuotation] = useState<
+    Record<number, Offer[]>
+  >({});
+  const [openedOfferPanel, setOpenedOfferPanel] = useState<number | null>(null);
+  const [offerAmount, setOfferAmount] = useState<Record<number, number>>({});
+  const [offerComment, setOfferComment] = useState<Record<number, string>>({});
+
+  useEffect(() => {
+    const savedQuoteDraft = localStorage.getItem("chatcrm_quote_draft");
+    if (savedQuoteDraft) setQuoteLines(JSON.parse(savedQuoteDraft));
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem("chatcrm_quote_draft", JSON.stringify(quoteLines));
+  }, [quoteLines]);
+
+  const searchQuotationCustomers = async () => {
+    const result = await searchUsers(quoteCustomerQuery);
+    setQuoteCustomerResults(result.filter((u) => u.role === "customer" && u.id !== currentUser?.id));
+  };
+
+  const updateLine = (
+    index: number,
+    patch: Partial<QuoteLine>,
+    setter: Dispatch<SetStateAction<QuoteLine[]>>,
+  ) => {
+    setter((prev) =>
+      prev.map((line, i) => (i === index ? { ...line, ...patch } : line)),
+    );
+  };
+
+  const addLine = (setter: Dispatch<SetStateAction<QuoteLine[]>>) => {
+    setter((prev) => [...prev, { productId: "", quantity: 1 }]);
+  };
+
+  const removeLine = (
+    index: number,
+    setter: Dispatch<SetStateAction<QuoteLine[]>>,
+  ) => {
+    setter((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const toItems = (lines: QuoteLine[]) =>
+    lines
+      .filter((x) => x.productId && x.quantity > 0)
+      .map((x) => ({
+        product_id: Number(x.productId),
+        quantity: Number(x.quantity),
+      }));
+
+  const quotePreview = useMemo(() => {
+    const items = quoteLines
+      .filter((line) => line.productId && line.quantity > 0)
+      .map((line) => ({
+        product_id: Number(line.productId),
+        quantity: Number(line.quantity),
+      }));
+    let gross = 0;
+    let tax = 0;
+    for (const item of items) {
+      const product = activeProducts.find((p) => p.id === item.product_id);
+      if (!product) continue;
+      const subtotal = product.unit_price * item.quantity;
+      gross += subtotal;
+      tax += subtotal * (product.tax_percentage / 100);
+    }
+    return {
+      gross,
+      tax,
+      shipping: quoteShipping,
+      total: gross + tax + quoteShipping - quoteDiscount,
+    };
+  }, [quoteLines, activeProducts, quoteDiscount, quoteShipping]);
+
+  const saveQuotation = async (e: FormEvent) => {
+    e.preventDefault();
+    if (quoteCreationMode === "registered" && !selectedQuoteCustomer) {
+      notifyWarning("Select a customer first");
+      return;
+    }
+    if (quoteCreationMode === "external") {
+      if (!quoteExtName.trim()) {
+        notifyWarning("Enter external customer name");
+        return;
+      }
+      if (!quoteExtMobile.trim()) {
+        notifyWarning("Enter external customer WhatsApp number");
+        return;
+      }
+    }
+    const items = toItems(quoteLines);
+    if (!items.length) {
+      notifyWarning("Add at least one valid product line");
+      return;
+    }
+
+    const payload: {
+      items: { product_id: number; quantity: number }[];
+      discount: number;
+      shipping_charges: number;
+      validity_date?: string;
+      customer_id?: number;
+      external_customer_name?: string;
+      external_customer_mobile?: string;
+    } = {
+      items,
+      discount: quoteDiscount,
+      shipping_charges: quoteShipping,
+      validity_date: quoteValidity,
+    };
+
+    if (quoteCreationMode === "registered") {
+      payload.customer_id = selectedQuoteCustomer?.id;
+    } else {
+      payload.external_customer_name = quoteExtName;
+      payload.external_customer_mobile = quoteExtMobile;
+    }
+
+    try {
+      const res = await apiRequest<QuotationCreateResult>(
+        "/quotations",
+        "POST",
+        payload,
+        token,
+      );
+      notifySuccess("Quotation generated successfully");
+
+      // Reset inputs
+      setQuoteLines([{ productId: "", quantity: 1 }]);
+      setQuoteDiscount(0);
+      setQuoteShipping(0);
+      setSelectedQuoteCustomer(null);
+      setQuoteCustomerQuery("");
+      setQuoteExtName("");
+      setQuoteExtMobile("");
+      await authedLoad();
+
+      if (quoteCreationMode === "external") {
+        const qNum = res.quotation_number || "Proposal";
+        const val = res.total || items.reduce((acc, it) => {
+          const prod = products.find((p) => p.id === it.product_id);
+          return acc + (prod ? prod.unit_price * it.quantity : 0);
+        }, 0);
+        const messageText = `Hi ${quoteExtName},\n\nWe have generated Quotation #${qNum} for your request.\n\nDownload/View PDF: ${apiUrl(`/quotations/public/${res.quotation_id}/pdf`)}\n\nGenerated via ChatCRM - Grow and manage your business conversations seamlessly. Join free today!`;
+        const waUrl = `https://api.whatsapp.com/send?phone=${encodeURIComponent(quoteExtMobile)}&text=${encodeURIComponent(messageText)}`;
+        window.open(waUrl, "_blank");
+      }
+    } catch (err) {
+      notifyError(parseError(err));
+    }
+  };
+
+  const saveChatQuotation = async () => {
+    if (!selectedConversation) return;
+    const items = toItems(chatQuoteLines);
+    if (!items.length) {
+      notifyWarning("Add at least one product item");
+      return;
+    }
+    await apiRequest(
+      `/chat/conversations/${selectedConversation}/quotations`,
+      "POST",
+      {
+        items,
+        discount: chatQuoteDiscount,
+        shipping_charges: chatQuoteShipping,
+        validity_date: chatQuoteValidity,
+      },
+      token,
+    );
+    notifySuccess("Quotation shared in chat");
+    setChatQuoteLines([{ productId: "", quantity: 1 }]);
+    setChatQuoteDiscount(0);
+    setChatQuoteShipping(0);
+    await authedLoad();
+  };
+
+  const respondQuotation = async (
+    id: number,
+    action: "accept" | "reject" | "negotiate",
+  ) => {
+    const amount = offerAmount[id] ?? undefined;
+    const comment = offerComment[id] ?? undefined;
+    if (action === "negotiate" && (!amount || amount <= 0)) {
+      notifyWarning("Enter a valid proposed amount to negotiate");
+      return;
+    }
+    await apiRequest(
+      `/quotations/${id}/respond`,
+      "POST",
+      { action, proposed_amount: amount, negotiation_comment: comment },
+      token,
+    );
+    notifySuccess(`Quotation ${action}ed`);
+    await authedLoad();
+  };
+
+  const placeCounterOffer = async (
+    id: number,
+    amount?: number,
+    comment?: string,
+  ) => {
+    const finalAmount = amount !== undefined ? amount : offerAmount[id];
+    const finalComment = comment !== undefined ? comment : offerComment[id];
+    if (!finalAmount || finalAmount <= 0) {
+      notifyWarning("Enter a proposed amount");
+      return;
+    }
+    await apiRequest(
+      `/quotations/${id}/negotiate`,
+      "POST",
+      { proposed_amount: finalAmount, comment: finalComment },
+      token,
+    );
+    notifySuccess("Negotiation offer sent");
+    await authedLoad();
+  };
+
+  const finalizeOffer = async (quotationId: number, offerId: number) => {
+    await apiRequest(
+      `/quotations/${quotationId}/finalize`,
+      "POST",
+      { negotiation_id: offerId },
+      token,
+    );
+    notifySuccess("Negotiation offer finalized");
+    await authedLoad();
+  };
+
+  const confirmOrderFromQuotation = async (
+    quotationId: number,
+    deliveryAddressInput?: string,
+  ): Promise<boolean> => {
+    const deliveryAddress =
+      (deliveryAddressInput || "").trim() ||
+      (profileForm.default_address || "").trim();
+    if (!deliveryAddress) {
+      notifyWarning("Delivery address is required to confirm order");
+      return false;
+    }
+
+    try {
+      await apiRequest(
+        `/quotations/${quotationId}/confirm-order`,
+        "POST",
+        { delivery_address: deliveryAddress },
+        token,
+      );
+      notifySuccess("Order confirmed from quotation");
+      await authedLoad();
+      return true;
+    } catch (e) {
+      notifyError(parseError(e));
+      return false;
+    }
+  };
+
+  const updateInvoicePaymentStatus = async (
+    invoiceId: number,
+    paymentStatus: string,
+    amountPaid?: number,
+  ) => {
+    await apiRequest(
+      `/invoices/${invoiceId}/payment-status`,
+      "PATCH",
+      {
+        payment_status: paymentStatus,
+        amount_paid:
+          amountPaid !== undefined
+            ? amountPaid
+            : (invoicePaidDraft[invoiceId] ?? undefined),
+      },
+      token,
+    );
+    notifySuccess(`Invoice marked as ${paymentStatus}`);
+    await authedLoad();
+  };
+
+  const loadOffers = async (quotationId: number) => {
+    const offers = await apiRequest<Offer[]>(
+      `/quotations/${quotationId}/negotiations`,
+      "GET",
+      undefined,
+      token,
+    );
+    setOffersByQuotation((prev) => ({ ...prev, [quotationId]: offers }));
+  };
+
+  return {
+    quoteCustomerQuery,
+    setQuoteCustomerQuery,
+    quoteCustomerResults,
+    setQuoteCustomerResults,
+    selectedQuoteCustomer,
+    setSelectedQuoteCustomer,
+    quoteValidity,
+    setQuoteValidity,
+    quoteDiscount,
+    setQuoteDiscount,
+    quoteShipping,
+    setQuoteShipping,
+    quoteLines,
+    setQuoteLines,
+    chatQuoteValidity,
+    setChatQuoteValidity,
+    chatQuoteDiscount,
+    setChatQuoteDiscount,
+    chatQuoteShipping,
+    setChatQuoteShipping,
+    chatQuoteLines,
+    setChatQuoteLines,
+    quoteCreationMode,
+    setQuoteCreationMode,
+    quoteExtName,
+    setQuoteExtName,
+    quoteExtMobile,
+    setQuoteExtMobile,
+    deliveryAddressByQuotation,
+    setDeliveryAddressByQuotation,
+    offersByQuotation,
+    setOffersByQuotation,
+    openedOfferPanel,
+    setOpenedOfferPanel,
+    offerAmount,
+    setOfferAmount,
+    offerComment,
+    setOfferComment,
+    searchQuotationCustomers,
+    updateLine,
+    addLine,
+    removeLine,
+    saveQuotation,
+    saveChatQuotation,
+    respondQuotation,
+    placeCounterOffer,
+    finalizeOffer,
+    confirmOrderFromQuotation,
+    updateInvoicePaymentStatus,
+    loadOffers,
+    quotePreview,
+  };
+}

@@ -6,6 +6,8 @@
 const DB_NAME = "chatcrm_offline_db";
 const DB_VERSION = 1;
 
+import type { Conversation, Message } from "@/types";
+
 // Encryption key cache to avoid re-deriving on every operation
 let derivedKeyCache: CryptoKey | null = null;
 let lastUsedToken: string | null = null;
@@ -40,7 +42,7 @@ export async function getEncryptionKey(token: string): Promise<CryptoKey> {
 /**
  * Encrypts an object into a ciphertext buffer and IV.
  */
-async function encryptObject(data: any, key: CryptoKey): Promise<{ ciphertext: ArrayBuffer; iv: Uint8Array }> {
+async function encryptObject(data: unknown, key: CryptoKey): Promise<{ ciphertext: ArrayBuffer; iv: Uint8Array<ArrayBuffer> }> {
   const jsonString = JSON.stringify(data);
   const encoder = new TextEncoder();
   const encoded = encoder.encode(jsonString);
@@ -58,10 +60,10 @@ async function encryptObject(data: any, key: CryptoKey): Promise<{ ciphertext: A
 /**
  * Decrypts a ciphertext buffer and IV back into the original object.
  */
-async function decryptObject<T>(ciphertext: ArrayBuffer, iv: Uint8Array, key: CryptoKey): Promise<T | null> {
+async function decryptObject<T>(ciphertext: ArrayBuffer, iv: Uint8Array<ArrayBuffer>, key: CryptoKey): Promise<T | null> {
   try {
     const decrypted = await crypto.subtle.decrypt(
-      { name: "AES-GCM", iv: iv as any },
+      { name: "AES-GCM", iv },
       key,
       ciphertext
     );
@@ -92,7 +94,7 @@ export function initDb(): Promise<IDBDatabase> {
     request.onerror = () => reject(request.error);
     request.onsuccess = () => resolve(request.result);
 
-    request.onupgradeneeded = (event) => {
+    request.onupgradeneeded = () => {
       const db = request.result;
 
       // 1. Conversations store (unencrypted key: conversation_id)
@@ -124,7 +126,7 @@ export function initDb(): Promise<IDBDatabase> {
 // CONVERSATIONS OPERATIONS
 // ==========================================
 
-export async function saveOfflineConversations(conversations: any[], token: string): Promise<void> {
+export async function saveOfflineConversations(conversations: Conversation[], token: string): Promise<void> {
   const db = await initDb();
   const key = await getEncryptionKey(token);
   
@@ -153,7 +155,7 @@ export async function saveOfflineConversations(conversations: any[], token: stri
   });
 }
 
-export async function getOfflineConversations(token: string): Promise<any[]> {
+export async function getOfflineConversations(token: string): Promise<Conversation[]> {
   const db = await initDb();
   const key = await getEncryptionKey(token);
 
@@ -165,11 +167,11 @@ export async function getOfflineConversations(token: string): Promise<any[]> {
     request.onerror = () => reject(request.error);
     request.onsuccess = async () => {
       const records = request.result;
-      const decryptedList: any[] = [];
+      const decryptedList: Conversation[] = [];
       let decryptionFailed = false;
 
       for (const record of records) {
-        const decrypted = await decryptObject<any>(record.ciphertext, record.iv, key);
+        const decrypted = await decryptObject<Conversation>(record.ciphertext, record.iv, key);
         if (decrypted) {
           decryptedList.push(decrypted);
         } else {
@@ -199,7 +201,7 @@ export async function getOfflineConversations(token: string): Promise<any[]> {
 // MESSAGES OPERATIONS
 // ==========================================
 
-export async function saveOfflineMessages(messages: any[], conversationId: number, token: string): Promise<void> {
+export async function saveOfflineMessages(messages: Message[], conversationId: number, token: string): Promise<void> {
   const db = await initDb();
   const key = await getEncryptionKey(token);
 
@@ -227,7 +229,7 @@ export async function saveOfflineMessages(messages: any[], conversationId: numbe
   });
 }
 
-export async function getOfflineMessages(conversationId: number, token: string): Promise<any[]> {
+export async function getOfflineMessages(conversationId: number, token: string): Promise<Message[]> {
   const db = await initDb();
   const key = await getEncryptionKey(token);
 
@@ -240,11 +242,11 @@ export async function getOfflineMessages(conversationId: number, token: string):
     request.onerror = () => reject(request.error);
     request.onsuccess = async () => {
       const records = request.result;
-      const decryptedList: any[] = [];
+      const decryptedList: Message[] = [];
       let decryptionFailed = false;
 
       for (const record of records) {
-        const decrypted = await decryptObject<any>(record.ciphertext, record.iv, key);
+        const decrypted = await decryptObject<Message>(record.ciphertext, record.iv, key);
         if (decrypted) {
           decryptedList.push(decrypted);
         } else {
@@ -274,7 +276,7 @@ export async function getOfflineMessages(conversationId: number, token: string):
 // METADATA OPERATIONS (Unencrypted or Encrypted contextually)
 // ==========================================
 
-export async function saveOfflineMeta(metaKey: string, value: any): Promise<void> {
+export async function saveOfflineMeta(metaKey: string, value: unknown): Promise<void> {
   const db = await initDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction("meta", "readwrite");

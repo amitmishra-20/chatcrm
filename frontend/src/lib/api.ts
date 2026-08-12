@@ -4,14 +4,19 @@ export type ApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 // Track parallel refresh token rotation request states to avoid race conditions
 let isRefreshing = false;
-let refreshSubscribers: ((token: string) => void)[] = [];
+let refreshSubscribers: { resolve: (token: string) => void; reject: (err: Error) => void }[] = [];
 
-function subscribeTokenRefresh(cb: (token: string) => void) {
+function subscribeTokenRefresh(cb: { resolve: (token: string) => void; reject: (err: Error) => void }) {
   refreshSubscribers.push(cb);
 }
 
 function onRefreshed(token: string) {
-  refreshSubscribers.map((cb) => cb(token));
+  refreshSubscribers.forEach((cb) => cb.resolve(token));
+  refreshSubscribers = [];
+}
+
+function onRefreshFailed(err: Error) {
+  refreshSubscribers.forEach((cb) => cb.reject(err));
   refreshSubscribers = [];
 }
 
@@ -98,7 +103,9 @@ export async function apiRequest<T>(
               sessionStorage.removeItem("chatcrm_token");
               sessionStorage.removeItem("chatcrm_refresh_token");
               window.dispatchEvent(new Event("session-expired"));
-              throw new Error("Session expired");
+              const sessionError = new Error("Session expired");
+              onRefreshFailed(sessionError);
+              throw sessionError;
             }
           } catch (err) {
             isRefreshing = false;
@@ -107,13 +114,14 @@ export async function apiRequest<T>(
             sessionStorage.removeItem("chatcrm_token");
             sessionStorage.removeItem("chatcrm_refresh_token");
             window.dispatchEvent(new Event("session-expired"));
+            onRefreshFailed(err instanceof Error ? err : new Error("Session expired"));
             throw err;
           }
         }
 
         // Return a promise that resolves when the token refresh is complete and retries the request
-        const newToken = await new Promise<string>((resolve) => {
-          subscribeTokenRefresh((token) => resolve(token));
+        const newToken = await new Promise<string>((resolve, reject) => {
+          subscribeTokenRefresh({ resolve, reject });
         });
         response = await makeRequest(newToken);
       }
