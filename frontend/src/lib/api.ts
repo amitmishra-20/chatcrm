@@ -1,6 +1,3 @@
-// [DUMMY-AUTH] — Remove this import to revert
-import { MOCK_API_RESPONSES } from "@/lib/dummy-data";
-
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 export type ApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -30,14 +27,6 @@ export async function apiRequest<T>(
   token?: string,
   headers?: Record<string, string>,
 ): Promise<T> {
-  // [DUMMY-AUTH] — Remove this entire block to revert
-  // Intercept API calls and return mock data if path matches
-  for (const [mockPath, mockData] of Object.entries(MOCK_API_RESPONSES)) {
-    if (path === mockPath || path.startsWith(mockPath + "?")) {
-      await new Promise((r) => setTimeout(r, 150)); // simulate network latency
-      return mockData as T;
-    }
-  }
 
   const isFormData = body instanceof FormData;
   const isUrlEncoded = body instanceof URLSearchParams;

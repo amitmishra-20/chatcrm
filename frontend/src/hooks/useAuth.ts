@@ -3,8 +3,6 @@ import { apiRequest } from "@/lib/api";
 import { notifySuccess } from "@/lib/helpers";
 import * as db from "@/utils/db";
 import type { Role, User } from "@/types";
-// [DUMMY-AUTH] — Remove this import to revert
-import { DUMMY_TOKEN } from "@/lib/dummy-data";
 
 export function useAuth() {
   const [authHydrated, setAuthHydrated] = useState(false);
@@ -13,7 +11,6 @@ export function useAuth() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
 
   // Restore session from storage on mount
-  // [DUMMY-AUTH] — Revert this entire useEffect to original (see dummy-data.ts for instructions)
   useEffect(() => {
     const storedToken =
       localStorage.getItem("chatcrm_token") ||
@@ -23,12 +20,6 @@ export function useAuth() {
     if (storedToken && storedRole) {
       setToken(storedToken);
       setRole(storedRole);
-    } else {
-      // [DUMMY-AUTH] Auto-login: inject dummy token so the app skips the login screen
-      setToken(DUMMY_TOKEN);
-      setRole("business");
-      localStorage.setItem("chatcrm_token", DUMMY_TOKEN);
-      localStorage.setItem("chatcrm_role", "business");
     }
     setAuthHydrated(true);
   }, []);
