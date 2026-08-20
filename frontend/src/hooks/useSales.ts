@@ -69,11 +69,18 @@ export function useSales(options: UseSalesOptions) {
     [quotations, quotationFilter],
   );
 
-  const filteredOrders = useMemo(
-    () =>
-      orders.filter((o) => orderFilter === "all" || o.status === orderFilter),
-    [orders, orderFilter],
-  );
+  const filteredOrders = useMemo(() => {
+    if (orderFilter === "all") return orders;
+    const statusMap: Record<string, string[]> = {
+      pending: ["pending", "in_process", "quotation_generated", "under_negotiation"],
+      confirmed: ["confirmed", "packed"],
+      shipped: ["shipped"],
+      delivered: ["delivered", "completed"],
+      cancelled: ["cancelled", "returned", "refunded"],
+    };
+    const allowed = statusMap[orderFilter] || [orderFilter];
+    return orders.filter((o) => allowed.includes((o.status || "").toLowerCase()));
+  }, [orders, orderFilter]);
 
   const eligibleOrdersForInvoice = useMemo(() => {
     const invoicedOrderIds = new Set(

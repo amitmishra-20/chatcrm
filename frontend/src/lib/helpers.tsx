@@ -20,24 +20,49 @@ export const tabsByRole: Record<string, MainTab[]> = {
     "quotations",
     "orders",
     "invoices",
+    "customers",
     "search",
   ],
   admin: ["overview", "orders", "invoices", "search", "admin"],
   super_admin: ["overview", "orders", "invoices", "search", "admin"],
 };
 
+const titleMap: Record<string, string> = {
+  overview: "Overview",
+  chat: "Chat",
+  profile: "Profile & Settings",
+  quotations: "Quotations",
+  orders: "Orders",
+  invoices: "Invoices",
+  notifications: "Notifications",
+  search: "Search",
+  products: "Products",
+  customers: "Customers",
+  admin: "Admin",
+};
+
+const subtitleMap: Record<string, string> = {
+  overview: "Your shop at a glance · last 30 days",
+  products: "Your WhatsApp catalog",
+  quotations: "Draft, send and track quotes",
+  orders: "Track every sale from chat to delivery",
+  invoices: "Money you're owed, at a glance",
+  customers: "Everyone who buys from you",
+  profile: "Your account and business preferences",
+  notifications: "Payments, orders and low-stock alerts",
+};
+
 export function shellTitle(tab: MainTab): string {
-  if (tab === "overview") return "Command Center";
-  if (tab === "chat") return "Live Chat Hub";
-  if (tab === "profile") return "Profile Vault";
-  if (tab === "quotations") return "Quotation Studio";
-  if (tab === "orders") return "Orders Control";
-  if (tab === "invoices") return "Invoice Room";
-  if (tab === "notifications") return "Notification Stream";
-  if (tab === "search") return "Global Search";
-  if (tab === "products") return "Catalog Lab";
-  if (tab === "admin") return "Admin Sphere";
-  return "Command Center";
+  return titleMap[tab] || "Overview";
+}
+
+export function shellSubtitle(tab: MainTab): string {
+  return subtitleMap[tab] || "";
+}
+
+export function shellTitleFromPath(pathname: string): string {
+  const segment = pathname.split("/").filter(Boolean).pop() || "";
+  return titleMap[segment] || "Overview";
 }
 
 export const formatLastMessagePreview = (content?: string): string => {

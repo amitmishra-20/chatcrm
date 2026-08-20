@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { apiRequest } from "@/lib/api";
+import { PRODUCT_PAGE_SIZE } from "@/lib/constants";
 import { notifyError, notifySuccess, parseError } from "@/lib/helpers";
 import type { Product, ProductForm } from "@/types";
 
@@ -69,7 +70,7 @@ export function useProducts(options: UseProductsOptions) {
     productStockFilter,
   ]);
 
-  const productPageSize = 6;
+  const productPageSize = PRODUCT_PAGE_SIZE;
   const productPageCount = Math.max(
     1,
     Math.ceil(filteredProducts.length / productPageSize),
