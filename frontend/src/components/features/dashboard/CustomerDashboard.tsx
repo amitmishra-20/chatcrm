@@ -5,6 +5,8 @@ import { Search, MessageSquare, FileText, ShoppingCart, ChevronRight, Download }
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import DuePaymentRemindersMatrix, { DueReminderItem } from "@/components/features/dashboard/DuePaymentRemindersMatrix";
 import type { Conversation, Quotation, Order, Invoice } from "@/types";
 
@@ -54,26 +56,26 @@ export default function CustomerDashboard({
   };
 
   return (
-    <div className="space-y-6 rise-in">
+    <div className="space-y-5 rise-in">
       {/* 1. Global Search */}
       <form onSubmit={handleSearchSubmit} className="flex gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-muted-foreground z-10 pointer-events-none" />
-          <input
+          <Input
             type="text"
             placeholder="Search items, invoices, order numbers..."
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
-            className="soft-input !pl-11"
+            className="!pl-11"
           />
         </div>
-        <button type="submit" className="soft-button px-5 sm:px-6 shrink-0 cursor-pointer">
+        <button type="submit" className="border-none rounded-[var(--radius-ctrl)] py-[0.6rem] px-5 sm:px-6 text-on-primary bg-primary cursor-pointer font-bold transition-[background-color,box-shadow] hover:bg-primary-hover hover:shadow-md shrink-0">
           Search
         </button>
       </form>
 
       {!showOverview ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           {/* 2. Recent Chats Sidebar */}
           <Card className="border-border/40 lg:col-span-2 shadow-sm">
             <CardHeader className="pb-3">
@@ -91,7 +93,7 @@ export default function CustomerDashboard({
                     onSelectConversation(chat.conversation_id);
                     setSelectedTab("chat");
                   }}
-                  className="flex items-center justify-between p-3.5 rounded-xl border border-border hover:border-primary/20 hover:bg-primary/[0.09] cursor-pointer transition-all duration-200"
+                  className="flex items-center justify-between p-3.5 rounded-[14px] border border-border hover:border-primary/20 hover:bg-primary/[0.09] cursor-pointer transition-all duration-200"
                 >
                   <div className="space-y-0.5">
                     <p className="font-semibold text-sm text-foreground">
@@ -127,22 +129,22 @@ export default function CustomerDashboard({
                 Access and track your transactions history, custom proposals, purchase orders, and payment invoices in one secure space.
               </p>
               <div className="grid grid-cols-3 gap-2 pt-2 text-center text-xs">
-                <div className="bg-primary/[0.09] p-2.5 rounded-xl">
+                <div className="bg-primary/[0.09] p-2.5 rounded-[10px]">
                   <p className="font-bold text-primary text-base">{quotations.length}</p>
                   <p className="text-xs text-muted-foreground">Quotes</p>
                 </div>
-                <div className="bg-success/[0.12] p-2.5 rounded-xl">
+                <div className="bg-success/[0.12] p-2.5 rounded-[10px]">
                   <p className="font-bold text-success text-base">{orders.length}</p>
                   <p className="text-xs text-muted-foreground">Orders</p>
                 </div>
-                <div className="bg-warning/[0.12] p-2.5 rounded-xl">
+                <div className="bg-warning/[0.12] p-2.5 rounded-[10px]">
                   <p className="font-bold text-warning text-base">{invoices.length}</p>
                   <p className="text-xs text-muted-foreground">Invoices</p>
                 </div>
               </div>
             </div>
             <Button
-              className="w-full h-12 text-sm font-semibold bg-primary hover:bg-primary/[0.9] text-white border-none mt-6 shadow-xs"
+              className="w-full h-12 text-sm font-semibold mt-6"
               onClick={() => setShowOverview(true)}
             >
               Purchase Overview
@@ -151,7 +153,7 @@ export default function CustomerDashboard({
         </div>
       ) : (
         <div className="space-y-4 animate-slide-up">
-          <div className="flex justify-between items-center bg-card p-3 rounded-xl border border-border shadow-sm">
+          <div className="flex justify-between items-center bg-card p-3 rounded-[14px] border border-border shadow-sm">
             <span className="text-xs text-muted-foreground">Purchase Vault Navigation</span>
             <Button
               variant="outline"
@@ -171,24 +173,24 @@ export default function CustomerDashboard({
                   <ShoppingCart className="h-5 w-5" />
                   <CardTitle className="text-lg">Purchase Overview</CardTitle>
                 </div>
-                <div className="segmented">
+                <div className="flex bg-surface-2 rounded-[var(--radius-ctrl)] p-[3px]">
                   <button
                     type="button"
-                    className={purchaseTab === "quotations" ? "seg-active" : "seg"}
+                    className={cn("px-3 py-1.5 text-[12.5px] font-bold rounded-[8px] transition-colors cursor-pointer", purchaseTab === "quotations" ? "bg-surface shadow-sm text-text" : "text-muted hover:text-text")}
                     onClick={() => setPurchaseTab("quotations")}
                   >
                     Quotations
                   </button>
                   <button
                     type="button"
-                    className={purchaseTab === "orders" ? "seg-active" : "seg"}
+                    className={cn("px-3 py-1.5 text-[12.5px] font-bold rounded-[8px] transition-colors cursor-pointer", purchaseTab === "orders" ? "bg-surface shadow-sm text-text" : "text-muted hover:text-text")}
                     onClick={() => setPurchaseTab("orders")}
                   >
                     Orders
                   </button>
                   <button
                     type="button"
-                    className={purchaseTab === "invoices" ? "seg-active" : "seg"}
+                    className={cn("px-3 py-1.5 text-[12.5px] font-bold rounded-[8px] transition-colors cursor-pointer", purchaseTab === "invoices" ? "bg-surface shadow-sm text-text" : "text-muted hover:text-text")}
                     onClick={() => setPurchaseTab("invoices")}
                   >
                     Invoices
@@ -205,7 +207,7 @@ export default function CustomerDashboard({
                   {quotations.map((q) => (
                     <div
                       key={q.id}
-                      className="flex items-center justify-between p-3.5 rounded-xl border border-border bg-card hover:shadow-sm transition-all"
+                      className="flex items-center justify-between p-3.5 rounded-[14px] border border-border bg-card hover:shadow-sm transition-all"
                     >
                       <div>
                         <p className="font-semibold text-sm text-foreground">{q.quotation_number}</p>
@@ -240,12 +242,12 @@ export default function CustomerDashboard({
                   {orders.map((o) => (
                     <div
                       key={o.id}
-                      className="flex items-center justify-between p-3.5 rounded-xl border border-border bg-card hover:shadow-sm transition-all"
+                      className="flex items-center justify-between p-3.5 rounded-[14px] border border-border bg-card hover:shadow-sm transition-all"
                     >
                       <div>
                         <p className="font-semibold text-sm text-foreground">{o.order_id}</p>
                         <p className="text-xs text-muted-foreground mt-0.5">
-                          Tracking: <span className="font-mono bg-muted px-1 py-0.5 rounded text-xs">{o.tracking_number}</span>
+                          Tracking: <span className="font-mono bg-muted px-1 py-0.5 rounded-[10px] text-xs">{o.tracking_number}</span>
                         </p>
                       </div>
                       <div className="flex items-center gap-3">
@@ -275,7 +277,7 @@ export default function CustomerDashboard({
                   {invoices.map((i) => (
                     <div
                       key={i.id}
-                      className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-border bg-card hover:shadow-sm transition-all"
+                      className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-[14px] border border-border bg-card hover:shadow-sm transition-all"
                     >
                       <div className="space-y-0.5">
                         <p className="font-semibold text-sm text-foreground">{i.invoice_number}</p>
@@ -299,13 +301,13 @@ export default function CustomerDashboard({
                             href={invoiceDownloadUrl(i.invoice_number)}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center justify-center text-xs font-semibold px-3 py-1.5 rounded-[10px] border border-border hover:bg-muted cursor-pointer"
+                            className="inline-flex items-center justify-center text-xs font-semibold h-9 px-3 rounded-[10px] border border-border hover:bg-muted cursor-pointer"
                           >
                             PDF
                           </a>
                           <button
                             onClick={() => shareInvoice(i.invoice_number)}
-                            className="inline-flex items-center justify-center text-xs font-semibold px-3 py-1.5 rounded-[10px] border border-border hover:bg-muted cursor-pointer"
+                            className="inline-flex items-center justify-center text-xs font-semibold h-9 px-3 rounded-[10px] border border-border hover:bg-muted cursor-pointer"
                           >
                             Share
                           </button>

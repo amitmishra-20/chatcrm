@@ -1,14 +1,29 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge as UiBadge } from "@/components/ui/badge";
+import React from "react";
+import { useRouter } from "next/navigation";
 import { Bell, Menu, MessageSquare, Search, X } from "@/components/icons";
 import { apiRequest, apiUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { formatToLocaleTimeString } from "@/utils/timezone";
+import { formatCurrency, statusTone, formatLastMessagePreview } from "@/lib/helpers";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import ChatHub from "./ChatHub";
 import ChatDrawer from "./ChatDrawer";
+import { useAppContext } from "@/contexts/AppContext";
+import * as db from "@/utils/db";
+import {
+  UserPlus,
+  Plus,
+  ChatsTeardrop,
+  MagnifyingGlass,
+  UsersThree,
+  HandWaving,
+  WifiSlash,
+} from "@phosphor-icons/react";
 import type {
   ChatCardProduct,
   ChatSearchUser,
@@ -25,322 +40,239 @@ import type {
   User,
 } from "@/types";
 
-export interface ChatFeatureProps {
-  token: string;
-  role: Role;
-  currentUser: User | null;
-  selectedConversation: number | null;
-  conversations: Conversation[];
-  messages: Message[];
-  socket: WebSocket | null;
-  apiRequest: typeof apiRequest;
-  onSendMessage: (content: string) => void;
-  onDeleteMessageLocal: (id: number | string) => void;
-  onlineUsers: number[];
-  quotations: Quotation[];
-  offersByQuotation: Record<number, Offer[]>;
-  onRespondQuotation: (id: number, action: "accept" | "reject" | "negotiate") => Promise<void>;
-  onPlaceCounterOffer: (id: number, amount?: number, comment?: string) => Promise<void>;
-  onFinalizeOffer: (quotationId: number, offerId: number) => Promise<void>;
-  onConfirmOrder: (quotationId: number, deliveryAddressInput?: string) => Promise<boolean>;
-  onRequestQuotation: (product: Product | ChatCardProduct) => Promise<void>;
-  formatCurrency: (value: number) => string;
-  statusTone: (status: string) => "success" | "warning" | "danger" | "secondary";
-  quotationDownloadUrl: (qId: number) => string;
-  invoiceDownloadUrl: (invoiceNumber: string) => string;
-  onRedirectToRecord: (type: "quotation" | "order" | "invoice") => void;
-  activeTimezone: string;
-  chatLoading: boolean;
-  isOnline: boolean;
-  isSyncing: boolean;
-  draftsCache: React.MutableRefObject<Record<number, string>>;
-  scrollPositionCache: React.MutableRefObject<Record<number, number>>;
-  onDraftChange: (conversationId: number, text: string) => void;
-  onScrollPositionChange: (conversationId: number, scrollTop: number) => void;
-  selectedConversationMeta: { peer_id: number | null } | null;
-  conversationsSidebarOpen: boolean;
-  setConversationsSidebarOpen: (open: boolean) => void;
-  showMobileRecords: boolean;
-  setShowMobileRecords: (open: boolean) => void;
-  mobileProfileDropdownOpen: boolean;
-  setMobileProfileDropdownOpen: (open: boolean) => void;
-  unreadNotificationCount: number;
-  setMobileMenuOpen: (open: boolean) => void;
-  setActiveTab: (tab: MainTab) => void;
-  setSelectedConversation: (id: number | null) => void;
-  setZoomedDp: (dp: { url: string; name: string } | null) => void;
-  signOut: () => void;
-  onCloseConversation: () => void;
-  onCloseRecordsDrawer: () => void;
-  chatListQuery: string;
-  setChatListQuery: (query: string) => void;
-  chatQuery: string;
-  setChatQuery: (query: string) => void;
-  chatResults: ChatSearchUser[];
-  setChatResults: (results: ChatSearchUser[]) => void;
-  searchDebounceRef: React.MutableRefObject<NodeJS.Timeout | null>;
-  searchChatUsers: (customQuery?: string, showToast?: boolean) => Promise<void>;
-  connectUser: (peer: ChatSearchUser) => Promise<void>;
-  visibleConversations: Conversation[];
-  formatLastMessagePreview: (content: string) => string;
-  handleSendProductCard: (product: Product) => void;
-  saveChatQuotation: () => Promise<void>;
-  handleCreateDirectOrder: (payload: {
-    delivery_address: string;
-    items: { product_id: number; quantity: number; unit_price: number }[];
-    discount: number;
-    shipping_charges: number;
-  }) => Promise<void>;
-  orders: Order[];
-  invoices: Invoice[];
-  products: Product[];
-  peerProducts: Product[];
-  chatQuoteValidity: string;
-  setChatQuoteValidity: (value: string) => void;
-  chatQuoteDiscount: number;
-  setChatQuoteDiscount: (value: number) => void;
-  chatQuoteShipping: number;
-  setChatQuoteShipping: (value: number) => void;
-  chatQuoteLines: QuoteLine[];
-  setChatQuoteLines: React.Dispatch<React.SetStateAction<QuoteLine[]>>;
-  onViewQuotation: (quotation: Quotation) => void;
-  onViewOrder: (order: Order) => void;
-  onViewInvoice: (invoice: Invoice) => void;
-}
+const filterTabs = ["all", "unread", "business", "customer"] as const;
+type FilterType = typeof filterTabs[number];
 
-export default function ChatFeature({
-  token,
-  role,
-  currentUser,
-  selectedConversation,
-  conversations,
-  messages,
-  socket,
-  apiRequest,
-  onSendMessage,
-  onDeleteMessageLocal,
-  onlineUsers,
-  quotations,
-  offersByQuotation,
-  onRespondQuotation,
-  onPlaceCounterOffer,
-  onFinalizeOffer,
-  onConfirmOrder,
-  onRequestQuotation,
-  formatCurrency,
-  statusTone,
-  quotationDownloadUrl,
-  invoiceDownloadUrl,
-  onRedirectToRecord,
-  activeTimezone,
-  chatLoading,
-  isOnline,
-  isSyncing,
-  draftsCache,
-  scrollPositionCache,
-  onDraftChange,
-  onScrollPositionChange,
-  selectedConversationMeta,
-  conversationsSidebarOpen,
-  setConversationsSidebarOpen,
-  showMobileRecords,
-  setShowMobileRecords,
-  mobileProfileDropdownOpen,
-  setMobileProfileDropdownOpen,
-  unreadNotificationCount,
-  setMobileMenuOpen,
-  setActiveTab,
-  setSelectedConversation,
-  setZoomedDp,
-  signOut,
-  onCloseConversation,
-  onCloseRecordsDrawer,
-  chatListQuery,
-  setChatListQuery,
-  chatQuery,
-  setChatQuery,
-  chatResults,
-  setChatResults,
-  searchDebounceRef,
-  searchChatUsers,
-  connectUser,
-  visibleConversations,
-  formatLastMessagePreview,
-  handleSendProductCard,
-  saveChatQuotation,
-  handleCreateDirectOrder,
-  orders,
-  invoices,
-  products,
-  peerProducts,
-  chatQuoteValidity,
-  setChatQuoteValidity,
-  chatQuoteDiscount,
-  setChatQuoteDiscount,
-  chatQuoteShipping,
-  setChatQuoteShipping,
-  chatQuoteLines,
-  setChatQuoteLines,
-  onViewQuotation,
-  onViewOrder,
-  onViewInvoice,
-}: ChatFeatureProps) {
+export default function ChatFeature() {
+  const ctx = useAppContext();
+  const router = useRouter();
+  const [convFilter, setConvFilter] = React.useState<FilterType>("all");
+
+  const {
+    token,
+    role,
+    currentUser,
+    selectedConversation,
+    setSelectedConversation,
+    conversations,
+    messages,
+    socket,
+    onlineUsers,
+    isOnline,
+    isSyncing,
+    chatLoading,
+    quotations,
+    offersByQuotation,
+    activeTimezone,
+    showMobileRecords,
+    setShowMobileRecords,
+    conversationsSidebarOpen,
+    setConversationsSidebarOpen,
+    mobileProfileDropdownOpen,
+    setMobileProfileDropdownOpen,
+    unreadNotificationCount,
+    setMobileMenuOpen,
+    setZoomedDp,
+    signOut,
+    chatListQuery,
+    setChatListQuery,
+    chatQuery,
+    setChatQuery,
+    chatResults,
+    setChatResults,
+    searchDebounceRef,
+    searchChatUsers,
+    connectUser,
+    visibleConversations,
+    handleSendMessage,
+    handleDeleteMessageLocal,
+    handleSendProductCard,
+    handleCreateDirectOrder,
+    saveChatQuotation,
+    respondQuotation,
+    placeCounterOffer,
+    finalizeOffer,
+    confirmOrderFromQuotation,
+    requestQuotationForProduct,
+    quotationDownloadUrl,
+    invoiceDownloadUrl,
+    handleRedirectToRecord,
+    draftsCache,
+    scrollPositionCache,
+    setDraft,
+    setScrollPosition,
+    selectedConversationMeta,
+    orders,
+    invoices,
+    products,
+    peerProducts,
+    chatQuoteValidity,
+    setChatQuoteValidity,
+    chatQuoteDiscount,
+    setChatQuoteDiscount,
+    chatQuoteShipping,
+    setChatQuoteShipping,
+    chatQuoteLines,
+    setChatQuoteLines,
+  } = ctx;
+
+  const onDraftChange = React.useCallback(
+    (convId: number, text: string) => {
+      setDraft(convId, text);
+      db.saveOfflineMeta(String(convId), { draft: text }).catch(() => {});
+    },
+    [setDraft],
+  );
+
+  const onScrollPositionChange = React.useCallback(
+    (convId: number, scrollTop: number) => {
+      setScrollPosition(convId, scrollTop);
+      db.saveOfflineMeta(String(convId), { scrollTop }).catch(() => {});
+    },
+    [setScrollPosition],
+  );
+
+  const onCloseConversation = React.useCallback(() => {
+    setSelectedConversation(null);
+    setShowMobileRecords(false);
+  }, [setSelectedConversation, setShowMobileRecords]);
+
+  const onCloseRecordsDrawer = React.useCallback(() => {
+    setShowMobileRecords(false);
+  }, [setShowMobileRecords]);
+
+  const onRedirectToRecord = React.useCallback(
+    (type: "quotation" | "order" | "invoice") => {
+      handleRedirectToRecord(type);
+    },
+    [handleRedirectToRecord],
+  );
+
+  const onViewQuotation = React.useCallback(
+    (_quotation: Quotation) => {
+      window.location.href = "/quotations";
+    },
+    [],
+  );
+
+  const onViewOrder = React.useCallback(
+    (_order: Order) => {
+      window.location.href = "/orders";
+    },
+    [],
+  );
+
+  const onViewInvoice = React.useCallback(
+    (_invoice: Invoice) => {
+      window.location.href = "/invoices";
+    },
+    [],
+  );
+
+  const setActiveTab = React.useCallback(
+    (tab: MainTab) => {
+      router.push(`/${tab === "overview" ? "" : tab}`);
+    },
+    [router],
+  );
+
+  const filteredConversations = visibleConversations.filter((c) => {
+    if (convFilter === "unread") return (c.unread_count || 0) > 0;
+    if (convFilter === "business") return c.peer_role === "business";
+    if (convFilter === "customer") return c.peer_role === "customer";
+    return true;
+  });
+
+  const unreadCount = conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0);
+
+  const getImgUrl = (url: string | null | undefined) => {
+    if (!url) return "";
+    if (url.startsWith("http://") || url.startsWith("https://")) return url;
+    const cleanPath = url.startsWith("/") ? url : `/${url}`;
+    return apiUrl(cleanPath);
+  };
+
   return (
-    <div className={cn(
-      "flex flex-col lg:flex-row w-full flex-1 min-h-0 overflow-hidden relative animate-enter ease-[cubic-bezier(0.32,0.72,0,1)] bg-transparent",
-      selectedConversation
-        ? "gap-0 lg:gap-4"
-        : "gap-4"
-    )}>
-
-      {/* Left sidebar: active conversations selector */}
+    <>
+      {/* ===== Conversation Panel ===== */}
       <div className={cn(
-        "bg-card flex flex-col h-full shrink-0 transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
-        // If no conversation is selected, show it as the main panel
-        !selectedConversation
-          ? "w-full lg:w-80 rounded-none border-x-0 border-y-0 shadow-none border-r border-[hsl(var(--border))] flex"
-          : cn(
-            // On desktop the list is always visible; on mobile it slides over
-            conversationsSidebarOpen
-              ? "absolute inset-y-0 left-0 z-30 w-80 border-r border-[hsl(var(--border))] shadow-[var(--shadow-soft)] flex animate-slide-in-left rounded-none lg:static lg:z-auto lg:w-80 lg:shadow-none lg:translate-x-0 lg:animate-none"
-              : "hidden lg:flex lg:w-80 lg:border-r lg:border-[hsl(var(--border))]"
-          )
+        "w-[336px] shrink-0 border-r border-border flex flex-col bg-surface min-h-0 max-[821px]:absolute max-[821px]:inset-0 max-[821px]:w-full max-[821px]:z-2",
+        selectedConversation && !conversationsSidebarOpen && "hidden min-[822px]:flex"
       )}>
-        <div className="p-3 lg:py-4 lg:pr-4 lg:pl-7 space-y-0 lg:space-y-3.5 shrink-0 border-b border-[hsl(var(--border))] bg-transparent">
-          <div className="hidden lg:flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="lg:hidden h-8 w-8 text-foreground"
-                onClick={() => setMobileMenuOpen(true)}
-              >
-                <Menu className="h-4.5 w-4.5" />
-              </Button>
-              <h2 className="text-md font-bold text-foreground tracking-tight">Conversations</h2>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Button variant="ghost" size="icon" className="h-8 w-8 rounded-[10px] text-muted-foreground hover:bg-muted cursor-pointer" onClick={() => searchChatUsers()}>
-                <Search className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="lg:hidden relative h-8 w-8 text-muted-foreground"
-                onClick={() => setActiveTab("notifications")}
-              >
-                <Bell className="h-4 w-4" />
-                {unreadNotificationCount > 0 && (
-                  <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-[hsl(var(--primary))] text-xs font-bold text-white">
-                    {unreadNotificationCount}
-                  </span>
-                )}
-              </Button>
-              <div className="lg:hidden relative">
-                <button
-                  onClick={() => setMobileProfileDropdownOpen(!mobileProfileDropdownOpen)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full overflow-hidden border border-border focus:outline-none hover:ring-2 hover:ring-primary/20 transition-all cursor-pointer"
-                >
-                  {currentUser?.profile_photo_url ? (
-                    <img
-                      src={currentUser.profile_photo_url.startsWith("http") ? currentUser.profile_photo_url : apiUrl(currentUser.profile_photo_url)}
-                      alt="Profile"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-primary text-white font-bold text-xs">
-                      {((currentUser?.first_name?.charAt(0) || "") + (currentUser?.last_name?.charAt(0) || "")).toUpperCase() || "U"}
-                    </div>
-                  )}
-                </button>
-                {mobileProfileDropdownOpen && (
-                  <>
-                    <div className="fixed inset-0 z-30" onClick={() => setMobileProfileDropdownOpen(false)} />
-                    <div className="absolute right-0 mt-2 w-48 rounded-xl border border-border bg-white p-2.5 shadow-[var(--shadow-card)] z-40 animate-fade">
-                      <div className="mb-2 px-2 py-1.5 border-b border-border">
-                        <p className="text-xs font-bold text-foreground truncate">
-                          {currentUser?.first_name} {currentUser?.last_name}
-                        </p>
-                        <p className="text-xs text-muted-foreground truncate mt-0.5">
-                          {currentUser?.user_id || currentUser?.email}
-                        </p>
-                      </div>
-                      <div className="space-y-0.5">
-                        <button
-                          onClick={() => {
-                            setActiveTab("profile");
-                            setMobileProfileDropdownOpen(false);
-                          }}
-                          className="flex w-full items-center rounded-[10px] px-2 py-1.5 text-left text-xs font-medium text-foreground hover:bg-muted transition-colors"
-                        >
-                          Settings
-                        </button>
-                        <button
-                          onClick={() => {
-                            signOut();
-                            setMobileProfileDropdownOpen(false);
-                          }}
-                          className="flex w-full items-center rounded-[10px] px-2 py-1.5 text-left text-xs font-semibold text-[hsl(var(--destructive))] hover:bg-[hsl(var(--destructive)/0.08)] transition-colors"
-                        >
-                          Sign Out
-                        </button>
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
+        <div className="h-[70px] px-[18px] flex items-center gap-[10px] border-b border-border shrink-0">
+          <div className="flex-1 min-w-0">
+            <h1 className="font-[family-name:var(--font-head)] text-[19px] tracking-[-0.02em]">Live Chat</h1>
+            <p className="text-[11.5px] text-muted leading-tight mt-[2px]">{unreadCount > 0 ? `${unreadCount} unread conversation${unreadCount > 1 ? "s" : ""}` : `${conversations.length} conversation${conversations.length !== 1 ? "s" : ""}`}</p>
           </div>
-
-          {/* Search & Add partner integrated input */}
-          <div className="relative flex items-center gap-1.5 w-full">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-              <Input
-                placeholder="Search & add new users..."
-                value={chatListQuery}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setChatListQuery(val);
-                  setChatQuery(val);
-                  if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-                  if (val.trim()) {
-                    searchDebounceRef.current = setTimeout(() => {
-                      searchChatUsers(val, false);
-                    }, 300);
-                  } else {
-                    setChatResults([]);
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-                    searchChatUsers(chatListQuery, true);
-                  }
-                }}
-                className="text-xs h-9 pl-9 bg-[hsl(var(--secondary))] border-[hsl(var(--input))] rounded-[10px] focus-visible:ring-[3px] focus-visible:ring-[hsl(var(--primary)/0.09)] w-full"
-              />
-            </div>
-            <Button
-              size="sm"
-              className="h-9 px-3 rounded-xl bg-primary text-white font-semibold cursor-pointer shadow-xs hover:shadow-md transition-all border-none shrink-0"
-              onClick={() => {
-                if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
-                searchChatUsers(chatListQuery, true);
-              }}
-            >
-              Find Users
-            </Button>
-          </div>
+          <button
+            className="w-[34px] h-[34px] inline-flex items-center justify-center rounded-[10px] text-muted transition-[background,color] border border-border cursor-pointer hover:bg-primary-soft hover:text-primary"
+            title="Search & add users"
+            onClick={() => searchChatUsers()}
+          >
+            <UserPlus weight="regular" size={17} />
+          </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-3 lg:py-3 lg:pr-3 lg:pl-6 space-y-2.5 bg-transparent">
+        <div className="relative mx-[18px] mt-[10px] mb-[2px]">
+          <MagnifyingGlass weight="regular" size={18} className="absolute left-[13px] top-1/2 -translate-y-1/2 text-faint pointer-events-none" />
+          <input
+            className="w-full h-[42px] pl-[38px] pr-[14px] text-[13px] rounded-[var(--radius-ctrl)] border border-border bg-surface-2 text-text placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/30"
+            placeholder="Search conversations…"
+            value={chatListQuery}
+            onChange={(e) => {
+              const val = e.target.value;
+              setChatListQuery(val);
+              setChatQuery(val);
+              if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+              if (val.trim()) {
+                searchDebounceRef.current = setTimeout(() => {
+                  searchChatUsers(val, false);
+                }, 300);
+              } else {
+                setChatResults([]);
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+                searchChatUsers(chatListQuery, true);
+              }
+            }}
+          />
+        </div>
+
+        <div className="flex items-center gap-2 mt-[10px] px-[18px] mb-[12px]">
+          <Button variant="outline" size="sm" onClick={() => searchChatUsers()}>
+            <MagnifyingGlass weight="regular" size={14} />Find Users
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => searchChatUsers()}>
+            <Plus weight="regular" size={14} />New chat
+          </Button>
+        </div>
+
+        <div className="flex gap-1.5 px-[18px] pb-3 border-b border-border mb-2">
+          {filterTabs.map((f) => (
+            <button
+              key={f}
+              className={cn(
+                "py-[5px] px-[12px] rounded-full text-[11.5px] font-bold text-muted border border-border bg-surface-2 cursor-pointer transition-[background,color] hover:text-text",
+                convFilter === f && "bg-primary-soft text-primary border-primary-border"
+              )}
+              onClick={() => setConvFilter(f)}
+            >
+              {f.charAt(0).toUpperCase() + f.slice(1)}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-[10px] pb-[12px]">
+          {/* Search results */}
           {chatResults.map((user) => {
             const isAlreadyContacted = conversations.some((c) => c.peer_id === user.id);
             return (
               <button
                 key={`search-${user.id}`}
-                className="flex w-full items-center justify-between rounded-xl border border-border bg-muted p-3 text-left text-xs hover:bg-muted/80 transition-all cursor-pointer gap-3"
+                className="w-full flex gap-3 py-3 px-2.5 rounded-[14px] cursor-pointer transition-colors hover:bg-surface-2 text-left"
                 onClick={() => {
                   connectUser(user);
                   setChatResults([]);
@@ -349,61 +281,65 @@ export default function ChatFeature({
                   setConversationsSidebarOpen(false);
                 }}
               >
-                {/* Search result avatar */}
                 <div className="relative shrink-0">
-                  <div className="h-8 w-8 rounded-full overflow-hidden border border-border bg-muted flex items-center justify-center font-bold text-xs text-[hsl(var(--primary))]">
+                  <div className="w-[38px] h-[38px] rounded-full flex items-center justify-center font-extrabold text-[12.5px] text-white shrink-0" style={{ background: "var(--primary)", color: "#fff" }}>
                     {user.profile_photo_url ? (
                       <img
                         src={user.profile_photo_url.startsWith("http") ? user.profile_photo_url : apiUrl(user.profile_photo_url)}
                         alt={user.full_name}
-                        className="h-full w-full object-cover"
+                        style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "50%" }}
                       />
                     ) : (
                       <span>{(user.full_name || "U").charAt(0).toUpperCase()}</span>
                     )}
                   </div>
                 </div>
-
-                <div className="min-w-0 flex-1">
-                  <p className="font-bold text-foreground">{user.full_name}</p>
-                  <p className="text-xs text-muted-foreground truncate">{user.user_id}</p>
+                <div className="flex-1 min-w-0 flex flex-col">
+                  <div className="flex items-center">
+                    <span className="text-[13.5px] font-bold whitespace-nowrap overflow-hidden text-ellipsis">{user.full_name}</span>
+                  </div>
+                  <div className="text-xs text-muted whitespace-nowrap overflow-hidden text-ellipsis mt-[3px] flex items-center gap-[5px] min-w-0">
+                    <span>{user.user_id}</span>
+                  </div>
                 </div>
                 {!isAlreadyContacted && (
-                  <UiBadge variant="success" className="text-xs shrink-0 font-bold">New</UiBadge>
+                  <div className="flex flex-col items-end gap-1.5 shrink-0 h-[38px] justify-between">
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-success-soft text-success text-[10px] font-bold">New</span>
+                  </div>
                 )}
               </button>
             );
           })}
 
-          {visibleConversations.map((c) => {
+          {/* Conversation list */}
+          {filteredConversations.map((c) => {
             const isSelected = selectedConversation === c.conversation_id;
             const peerName = c.peer_business_name || c.peer_name || "User";
-            const isOnline = onlineUsers.includes(c.peer_id);
+            const peerOnline = onlineUsers.includes(c.peer_id);
 
             return (
               <button
                 key={c.conversation_id}
+                className={cn(
+                  "w-full flex gap-3 py-3 px-2.5 rounded-[14px] cursor-pointer transition-colors hover:bg-surface-2 text-left",
+                  isSelected && "bg-primary-soft"
+                )}
                 onClick={() => {
                   setSelectedConversation(c.conversation_id);
                   setShowMobileRecords(false);
+                  setConversationsSidebarOpen(false);
                 }}
-                className={cn(
-                  "flex w-full items-center gap-3 p-3 rounded-xl border text-left transition-all cursor-pointer relative",
-                  isSelected
-                    ? "border-[hsl(var(--primary)/0.15)] bg-[hsl(var(--primary)/0.09)] font-semibold border-l-3 border-l-[hsl(var(--primary))]"
-                    : "border-transparent bg-transparent hover:bg-muted/60"
-                )}
               >
-                {/* Initial Avatar / Profile Photo */}
                 <div className="relative shrink-0">
                   <div
                     className={cn(
-                      "h-9 w-9 rounded-full overflow-hidden flex items-center justify-center font-bold text-xs shadow-xs transition-all",
-                      c.peer_profile_photo_url ? "cursor-pointer hover:ring-2 hover:ring-[hsl(var(--primary)/0.25)] animate-fade" : "",
-                      isSelected
-                        ? "bg-primary text-white"
-                        : "bg-[hsl(var(--primary)/0.06)] border border-[hsl(var(--primary)/0.15)] text-[hsl(var(--primary))]"
+                      "w-[38px] h-[38px] rounded-full flex items-center justify-center font-extrabold text-[12.5px] text-white shrink-0"
                     )}
+                    style={{
+                      background: c.peer_profile_photo_url ? "transparent" : "var(--primary)",
+                      color: "#fff",
+                      cursor: c.peer_profile_photo_url ? "pointer" : "default",
+                    }}
                     onClick={(e) => {
                       if (c.peer_profile_photo_url) {
                         e.stopPropagation();
@@ -418,82 +354,67 @@ export default function ChatFeature({
                       <img
                         src={c.peer_profile_photo_url.startsWith("http") ? c.peer_profile_photo_url : apiUrl(c.peer_profile_photo_url)}
                         alt={peerName}
-                        className="h-full w-full object-cover"
+                        style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "50%" }}
                       />
                     ) : (
                       <span>{peerName.charAt(0).toUpperCase()}</span>
                     )}
                   </div>
-                  {isOnline && (
-                    <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-success ring-2 ring-white" />
+                  {peerOnline && (
+                    <span className="absolute bottom-[-1px] right-[-1px] w-[10px] h-[10px] rounded-full bg-success border-2 border-surface" />
                   )}
                 </div>
 
-                {/* Content info */}
-                <div className="min-w-0 flex-1 flex flex-col justify-center">
-                  <div className="flex items-center justify-between">
-                    <span className={cn(
-                      "text-xs truncate max-w-[130px]",
-                      c.unread_count && c.unread_count > 0
-                        ? "text-foreground font-extrabold"
-                        : isSelected
-                          ? "text-[hsl(var(--primary))] font-bold"
-                          : "text-foreground font-semibold"
-                    )}>
-                      {peerName}
-                    </span>
-                    {c.last_message_time && (
-                      <span className={cn(
-                        "text-xs shrink-0 font-medium",
-                        c.unread_count && c.unread_count > 0 ? "text-[hsl(var(--primary))] font-bold" : "text-muted-foreground"
-                      )}>
-                        {formatToLocaleTimeString(c.last_message_time, { hour: "2-digit", minute: "2-digit" })}
-                      </span>
+                <div className="flex-1 min-w-0 flex flex-col">
+                  <div className="flex items-center">
+                    <span className="text-[13.5px] font-bold whitespace-nowrap overflow-hidden text-ellipsis">{peerName}</span>
+                  </div>
+                  <div className="text-xs text-muted whitespace-nowrap overflow-hidden text-ellipsis mt-[3px] flex items-center gap-[5px] min-w-0">
+                    {c.last_message_sender_id === currentUser?.id && (
+                      <span className="text-muted font-semibold">You: </span>
                     )}
+                    <span>{c.last_message_content ? formatLastMessagePreview(c.last_message_content) : "No messages yet"}</span>
                   </div>
-                  <div className="flex items-center justify-between mt-1">
-                    <p className={cn(
-                      "text-xs truncate pr-2 flex-1",
-                      c.unread_count && c.unread_count > 0
-                        ? "text-foreground font-bold"
-                        : "text-muted-foreground font-normal"
-                    )}>
-                      {c.last_message_content ? (
-                        <>
-                          {c.last_message_sender_id === currentUser?.id ? (
-                            <span className="text-muted-foreground font-medium mr-0.5">You: </span>
-                          ) : null}
-                          {formatLastMessagePreview(c.last_message_content)}
-                        </>
-                      ) : (
-                        <span className="italic text-muted-foreground">No messages yet</span>
-                      )}
-                    </p>
-                    {c.unread_count && c.unread_count > 0 ? (
-                      <span className="flex h-4.5 min-w-4.5 px-1 items-center justify-center rounded-full bg-[hsl(var(--primary))] text-xs font-bold text-white shrink-0">
-                        {c.unread_count}
-                      </span>
-                    ) : null}
-                  </div>
+                </div>
+
+                <div className="flex flex-col items-end gap-1.5 shrink-0 h-[38px] justify-between">
+                  {c.last_message_time && (
+                    <span className="text-[10.5px] text-faint whitespace-nowrap">{formatToLocaleTimeString(c.last_message_time, { hour: "2-digit", minute: "2-digit" })}</span>
+                  )}
+                  {(c.unread_count || 0) > 0 && (
+                    <span className="inline-flex items-center justify-center min-w-[20px] h-[20px] px-[6px] rounded-full bg-primary text-white text-[10px] font-extrabold">{c.unread_count}</span>
+                  )}
                 </div>
               </button>
             );
           })}
+
+          {/* Empty state */}
+          {!chatResults.length && filteredConversations.length === 0 && (
+            <div className="py-[34px] px-4 text-center text-faint text-xs font-semibold leading-[1.6]">
+              {conversations.length === 0 ? (
+                <div className="flex flex-col items-center">
+                  <div className="w-14 h-14 rounded-[16px] bg-surface-2 flex items-center justify-center mb-3">
+                    <ChatsTeardrop weight="regular" size={26} className="text-faint" />
+                  </div>
+                  <div className="text-text text-[13px] font-bold">No conversations yet</div>
+                  <div className="text-muted text-[11.5px] mt-1 leading-relaxed">
+                    Search for users above or tap &quot;Find Users&quot; to start chatting
+                  </div>
+                </div>
+              ) : (
+                "No conversations match this filter."
+              )}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Desktop slide-over backdrop overlay */}
-      {selectedConversation && conversationsSidebarOpen && (
-        <div
-          className="hidden lg:block absolute inset-0 bg-[rgba(26,29,35,0.2)] backdrop-blur-xs z-20 cursor-pointer lg:rounded-[14px] animate-fade-in"
-          onClick={() => setConversationsSidebarOpen(false)}
-        />
-      )}
-
-      {/* Middle & Right: Chat Area + Chat Drawer records side-by-side */}
+      {/* ===== Thread Area ===== */}
       {selectedConversation ? (
         <div className={cn(
-          "flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden bg-card rounded-none border-0 shadow-none"
+          "flex-1 flex flex-col min-[822px]:flex-row min-h-0 overflow-hidden max-[821px]:absolute max-[821px]:inset-0 max-[821px]:z-3 max-[821px]:bg-surface",
+            showMobileRecords && "min-[822px]:flex"
         )}>
           <div className="flex-1 min-w-0 flex flex-col min-h-0">
             <ChatHub
@@ -504,17 +425,17 @@ export default function ChatFeature({
               messages={messages}
               socket={socket}
               apiRequest={apiRequest}
-              onSendMessage={onSendMessage}
-              onDeleteMessageLocal={onDeleteMessageLocal}
+              onSendMessage={handleSendMessage}
+              onDeleteMessageLocal={handleDeleteMessageLocal}
               onlineUsers={onlineUsers}
               role={role}
               quotations={quotations}
               offersByQuotation={offersByQuotation}
-              onRespondQuotation={onRespondQuotation}
-              onPlaceCounterOffer={onPlaceCounterOffer}
-              onFinalizeOffer={onFinalizeOffer}
-              onConfirmOrder={onConfirmOrder}
-              onRequestQuotation={onRequestQuotation}
+              onRespondQuotation={respondQuotation}
+              onPlaceCounterOffer={placeCounterOffer}
+              onFinalizeOffer={finalizeOffer}
+              onConfirmOrder={confirmOrderFromQuotation}
+              onRequestQuotation={requestQuotationForProduct}
               formatCurrency={formatCurrency}
               statusTone={statusTone}
               quotationDownloadUrl={quotationDownloadUrl}
@@ -535,13 +456,19 @@ export default function ChatFeature({
             />
           </div>
 
-          {/* Responsive Chat Records sidebar panel: drawer on mobile, permanent right panel on desktop */}
-          <div className={cn("bg-card border-l border-[hsl(var(--border))] flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] transform", "fixed inset-y-0 right-0 z-50 w-80 shadow-[var(--shadow-soft)] lg:static lg:z-auto lg:flex lg:w-[300px] lg:translate-x-0 lg:shadow-none lg:h-auto", showMobileRecords ? "translate-x-0" : "translate-x-full lg:translate-x-0")}>
-            <div className="flex items-center justify-between p-3.5 border-b bg-muted shrink-0 lg:hidden">
-              <span className="text-xs font-bold text-foreground">Record Vault Drawer</span>
-              <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground cursor-pointer" onClick={onCloseRecordsDrawer}>
+          {/* Records Drawer */}
+          <div className={cn(
+            "flex flex-col w-[300px] shrink-0 min-h-0 border-l border-border bg-surface max-[821px]:absolute max-[821px]:inset-0 max-[821px]:w-full max-[821px]:z-50 max-[821px]:border-0 max-[821px]:transition-transform max-[821px]:duration-200",
+            showMobileRecords ? "max-[821px]:translate-x-0" : "max-[821px]:translate-x-full"
+          )}>
+            <div className="flex items-center justify-between gap-[10px] px-[18px] pt-[20px] pb-[14px] border-b border-border">
+              <div>
+                <h3 className="font-[family-name:var(--font-head)] text-[15.5px]">Records & actions</h3>
+                <small className="text-muted text-[11.5px]">For this conversation</small>
+              </div>
+              <button className="w-9 h-9 inline-flex items-center justify-center rounded-[9px] text-muted transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text ml-auto" aria-label="Close records drawer" onClick={onCloseRecordsDrawer}>
                 <X className="h-4 w-4" />
-              </Button>
+              </button>
             </div>
             <div className="flex-1 overflow-y-auto">
               <ChatDrawer
@@ -562,7 +489,7 @@ export default function ChatFeature({
                 setChatQuoteLines={setChatQuoteLines}
                 onSendProductCard={handleSendProductCard}
                 onSendChatQuotation={saveChatQuotation}
-                onRequestQuotation={onRequestQuotation}
+                onRequestQuotation={requestQuotationForProduct}
                 onSendDirectOrder={handleCreateDirectOrder}
                 onViewQuotation={onViewQuotation}
                 onViewOrder={onViewOrder}
@@ -573,22 +500,34 @@ export default function ChatFeature({
             </div>
           </div>
 
-          {/* Backdrop for records drawer (mobile only) */}
           {showMobileRecords && (
-            <div className="fixed inset-0 bg-[rgba(26,29,35,0.42)] backdrop-blur-xs z-40 lg:hidden" onClick={onCloseRecordsDrawer} />
+            <div className="fixed inset-0 bg-[hsl(var(--overlay)/0.42)] backdrop-blur-xs z-40 min-[822px]:hidden" onClick={onCloseRecordsDrawer} />
           )}
         </div>
       ) : (
-        <div className="hidden lg:flex flex-1 rounded-none border-0 flex-col items-center justify-center p-8 text-center bg-white shadow-none">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
-            <MessageSquare className="h-6 w-6" />
+        /* ===== Thread Empty State ===== */
+        <div className="flex-1 flex flex-col min-w-0 bg-surface items-center justify-center max-[821px]:absolute max-[821px]:inset-0 max-[821px]:z-1">
+          <div className="text-center max-w-[320px] px-6">
+            <div className="w-[72px] h-[72px] rounded-[20px] bg-primary-soft flex items-center justify-center mx-auto mb-5">
+              <ChatsTeardrop weight="regular" size={32} className="text-primary" />
+            </div>
+            <h3 className="font-[family-name:var(--font-head)] text-lg font-bold text-text mb-2">
+              Select a conversation
+            </h3>
+            <p className="text-[13px] text-muted leading-relaxed">
+              Pick a chat from the left panel to start messaging, or find new users to connect with.
+            </p>
+            <Button
+              variant="default"
+              size="sm"
+              className="mt-5"
+              onClick={() => searchChatUsers()}
+            >
+              <UserPlus weight="regular" size={16} />Find Users
+            </Button>
           </div>
-          <h3 className="mt-4 text-lg font-extrabold tracking-tight text-foreground">Open a conversation to begin</h3>
-          <p className="text-xs text-muted-foreground max-w-sm mt-2 leading-relaxed">
-            Select from recent chats on the left or add a partner username to start chatting.
-          </p>
         </div>
       )}
-    </div>
+    </>
   );
 }

@@ -1,122 +1,63 @@
 "use client";
 
 import React from "react";
-import { Trash2, Pencil, FileText, Plus, Minus, Mail, Link, CircleDollarSign, CheckCircle2, TrendingUp, Layers } from "@/components/icons";
+import {
+  FileText,
+  PaperPlaneTilt,
+  CheckCircle,
+  TrendUp,
+  Plus,
+  DotsThreeVertical,
+  Trash,
+  X,
+} from "@phosphor-icons/react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardHeader, CardContent, CardTitle } from "@/components/ui/card";
-import { Badge as UiBadge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { useAppContext } from "@/contexts/AppContext";
+import { formatCurrency, statusTone } from "@/lib/helpers";
 import type { ChatSearchUser, Offer, Product, Quotation, QuoteLine, User } from "@/types";
+import { quotationSchema } from "@/lib/validation";
+import { useFormValidation } from "@/hooks/useFormValidation";
+import { FieldError } from "@/components/ui/field-error";
 
-interface QuotationsTabProps {
-  role: string;
-  quotationFilter: string;
-  setQuotationFilter: (val: string) => void;
-  quoteCustomerQuery: string;
-  setQuoteCustomerQuery: (val: string) => void;
-  searchQuotationCustomers: () => void;
-  selectedQuoteCustomer: ChatSearchUser | null;
-  setSelectedQuoteCustomer: React.Dispatch<React.SetStateAction<ChatSearchUser | null>>;
-  quoteCustomerResults: ChatSearchUser[];
-  setQuoteCustomerResults: React.Dispatch<React.SetStateAction<ChatSearchUser[]>>;
-  quoteDiscount: number;
-  setQuoteDiscount: (val: number) => void;
-  quoteShipping: number;
-  setQuoteShipping: (val: number) => void;
-  quoteValidity: string;
-  setQuoteValidity: (val: string) => void;
-  quoteLines: QuoteLine[];
-  setQuoteLines: React.Dispatch<React.SetStateAction<QuoteLine[]>>;
-  activeProducts: Product[];
-  formatCurrency: (value: number) => string;
-  updateLine: (index: number, patch: Partial<QuoteLine>, setter: React.Dispatch<React.SetStateAction<QuoteLine[]>>) => void;
-  removeLine: (index: number, setter: React.Dispatch<React.SetStateAction<QuoteLine[]>>) => void;
-  addLine: (setter: React.Dispatch<React.SetStateAction<QuoteLine[]>>) => void;
-  saveQuotation: (e: React.FormEvent) => void;
-  filteredQuotations: Quotation[];
-  statusTone: (status: string) => "success" | "warning" | "danger" | "secondary";
-  openedOfferPanel: number | null;
-  setOpenedOfferPanel: (val: number | null) => void;
-  loadOffers: (id: number) => void;
-  offersByQuotation: Record<number, Offer[]>;
-  currentUser: User | null;
-  finalizeOffer: (qId: number, offId: number) => void;
-  offerAmount: Record<number, number>;
-  setOfferAmount: (val: Record<number, number>) => void;
-  offerComment: Record<number, string>;
-  setOfferComment: (val: Record<number, string>) => void;
-  placeCounterOffer: (id: number) => void;
-  deliveryAddressByQuotation: Record<number, string>;
-  setDeliveryAddressByQuotation: (val: Record<number, string>) => void;
-  confirmOrderFromQuotation: (id: number, addr: string) => void;
-  quoteCreationMode?: "registered" | "external";
-  setQuoteCreationMode?: (mode: "registered" | "external") => void;
-  quoteExtName?: string;
-  setQuoteExtName?: (name: string) => void;
-  quoteExtMobile?: string;
-  setQuoteExtMobile?: (mobile: string) => void;
-  quotationDownloadUrl?: (qId: number) => string;
-  shareQuotationViaEmail?: (qId: number, email: string) => Promise<void>;
+function hashStr(s: string): number {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+  return Math.abs(h);
 }
 
-export default function QuotationsTab({
-  role,
-  quotationFilter,
-  setQuotationFilter,
-  quoteCustomerQuery,
-  setQuoteCustomerQuery,
-  searchQuotationCustomers,
-  selectedQuoteCustomer,
-  setSelectedQuoteCustomer,
-  quoteCustomerResults,
-  setQuoteCustomerResults,
-  quoteDiscount,
-  setQuoteDiscount,
-  quoteShipping,
-  setQuoteShipping,
-  quoteValidity,
-  setQuoteValidity,
-  quoteLines,
-  setQuoteLines,
-  activeProducts,
-  formatCurrency,
-  updateLine,
-  removeLine,
-  addLine,
-  saveQuotation,
-  filteredQuotations,
-  statusTone,
-  openedOfferPanel,
-  setOpenedOfferPanel,
-  loadOffers,
-  offersByQuotation,
-  currentUser,
-  finalizeOffer,
-  offerAmount,
-  setOfferAmount,
-  offerComment,
-  setOfferComment,
-  placeCounterOffer,
-  deliveryAddressByQuotation,
-  setDeliveryAddressByQuotation,
-  confirmOrderFromQuotation,
-  quoteCreationMode = "registered",
-  setQuoteCreationMode,
-  quoteExtName = "",
-  setQuoteExtName,
-  quoteExtMobile = "",
-  setQuoteExtMobile,
-  quotationDownloadUrl,
-  shareQuotationViaEmail,
-}: QuotationsTabProps) {
+const AVATAR_COLORS = [
+  "#E2A23B", "#7BA7FF", "#B488D9", "#D9806E", "#8AC6A8",
+  "#9CC46A", "#D9A066", "#E7B84B", "#7FBFD9", "#C9B17F",
+];
+
+function getAvatarBg(name: string): string {
+  return AVATAR_COLORS[hashStr(name) % AVATAR_COLORS.length];
+}
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return name.slice(0, 2).toUpperCase();
+}
+
+export default function QuotationsTab() {
+  const ctx = useAppContext();
+  const { errors: quoteErrors, validate: quoteValidate, validateField: quoteValidateField } = useFormValidation(quotationSchema);
+
+  const [quoteModalOpen, setQuoteModalOpen] = React.useState(false);
   const [emailInputOpen, setEmailInputOpen] = React.useState<Record<number, boolean>>({});
   const [shareEmail, setShareEmail] = React.useState<Record<number, string>>({});
   const [emailSending, setEmailSending] = React.useState<Record<number, boolean>>({});
 
   const copyShareableLink = (qId: number) => {
-    if (quotationDownloadUrl) {
-      navigator.clipboard.writeText(quotationDownloadUrl(qId));
+    if (ctx.quotationDownloadUrl) {
+      navigator.clipboard.writeText(ctx.quotationDownloadUrl(qId));
       toast.success("Public shareable link copied to clipboard!");
     }
   };
@@ -129,20 +70,20 @@ export default function QuotationsTab({
     }
     setEmailSending((prev) => ({ ...prev, [qId]: true }));
     try {
-      if (shareQuotationViaEmail) {
-        await shareQuotationViaEmail(qId, email);
+      if (ctx.shareQuotationViaEmail) {
+        await ctx.shareQuotationViaEmail(qId, email);
       }
       setEmailInputOpen((prev) => ({ ...prev, [qId]: false }));
-    } catch (e) {
+    } catch {
       // errors handled by parent
     } finally {
       setEmailSending((prev) => ({ ...prev, [qId]: false }));
     }
   };
 
-  // Dashboard Calculations for Quotations
+  /* ── Metrics ── */
   const metrics = React.useMemo(() => {
-    let totalCount = filteredQuotations.length;
+    let totalCount = ctx.filteredQuotations.length;
     let totalValue = 0;
     let acceptedCount = 0;
     let acceptedValue = 0;
@@ -154,7 +95,7 @@ export default function QuotationsTab({
     let rejected = 0;
     let counterOffer = 0;
 
-    filteredQuotations.forEach((q) => {
+    ctx.filteredQuotations.forEach((q) => {
       totalValue += q.total_value || 0;
       const status = (q.status || "").toLowerCase();
 
@@ -172,539 +113,580 @@ export default function QuotationsTab({
       }
     });
 
+    const conversionRate = totalCount > 0 ? Math.round((acceptedCount / totalCount) * 100) : 0;
+
     return {
       totalCount,
       totalValue,
       acceptedCount,
       acceptedValue,
       pendingCount,
-      statusCounts: {
-        sent,
-        viewed,
-        accepted,
-        rejected,
-        counterOffer,
-      }
+      conversionRate,
+      statusCounts: { sent, viewed, accepted, rejected, counterOffer },
     };
-  }, [filteredQuotations]);
+  }, [ctx.filteredQuotations]);
+
+  /* ── Segmented-control tab counts ── */
+  const segCounts = React.useMemo(() => {
+    let draft = 0;
+    let sentActive = 0;
+    let acceptedActive = 0;
+    let expired = 0;
+
+    ctx.filteredQuotations.forEach((q) => {
+      const s = (q.status || "").toLowerCase();
+      if (s === "draft") draft += 1;
+      else if (s === "sent" || s === "viewed" || s === "counter_offer" || s === "negotiating") sentActive += 1;
+      else if (s === "accepted") acceptedActive += 1;
+      else if (s === "expired" || s === "rejected") expired += 1;
+    });
+
+    return { draft, sent: sentActive, accepted: acceptedActive, expired };
+  }, [ctx.filteredQuotations]);
+
+  /* ── Map filter → actual statuses for filtering ── */
+  const segToStatuses = (seg: string): string[] => {
+    switch (seg) {
+      case "draft": return ["draft"];
+      case "sent": return ["sent", "viewed", "counter_offer", "negotiating"];
+      case "accepted": return ["accepted"];
+      case "expired": return ["expired", "rejected"];
+      default: return [];
+    }
+  };
+
+  const displayQuotations = React.useMemo(() => {
+    if (ctx.quotationFilter === "all") return ctx.filteredQuotations;
+    const statuses = segToStatuses(ctx.quotationFilter);
+    return ctx.filteredQuotations.filter((q) => statuses.includes(q.status));
+  }, [ctx.filteredQuotations, ctx.quotationFilter]);
 
   return (
-    <div className="space-y-6">
-      {/* Quotation Metrics Dashboard */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-        <Card className="border-border/40 shadow-sm relative overflow-hidden group hover:shadow-md transition-all duration-300">
-          <CardContent className="p-6 flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-xs md:text-xs font-bold text-muted-foreground uppercase tracking-wider">Total Value</p>
-              <h3 className="text-base md:text-xl font-extrabold text-foreground leading-none tabular-nums">{formatCurrency(metrics.totalValue)}</h3>
-            </div>
-            <div className="p-2 bg-primary/[0.09] rounded-xl text-primary group-hover:scale-110 transition-transform">
-              <CircleDollarSign className="h-4 w-4 md:h-5 md:w-5" />
-            </div>
-          </CardContent>
-          <div className="absolute bottom-0 inset-x-0 h-[3px] bg-primary" />
-        </Card>
-
-        <Card className="border-border/40 shadow-sm relative overflow-hidden group hover:shadow-md transition-all duration-300">
-          <CardContent className="p-6 flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-xs md:text-xs font-bold text-muted-foreground uppercase tracking-wider">Total Quotes</p>
-              <h3 className="text-base md:text-xl font-extrabold text-foreground leading-none tabular-nums">{metrics.totalCount}</h3>
-            </div>
-            <div className="p-2 bg-primary/[0.09] rounded-xl text-primary group-hover:scale-110 transition-transform">
-              <Layers className="h-4 w-4 md:h-5 md:w-5" />
-            </div>
-          </CardContent>
-          <div className="absolute bottom-0 inset-x-0 h-[3px] bg-primary" />
-        </Card>
-
-        <Card className="border-border/40 shadow-sm relative overflow-hidden group hover:shadow-md transition-all duration-300">
-          <CardContent className="p-6 flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-xs md:text-xs font-bold text-muted-foreground uppercase tracking-wider">Accepted Value</p>
-              <h3 className="text-base md:text-xl font-extrabold text-success leading-none tabular-nums">{formatCurrency(metrics.acceptedValue)}</h3>
-            </div>
-            <div className="p-2 bg-success/[0.12] rounded-xl text-success group-hover:scale-110 transition-transform">
-              <CheckCircle2 className="h-4 w-4 md:h-5 md:w-5" />
-            </div>
-          </CardContent>
-          <div className="absolute bottom-0 inset-x-0 h-[3px] bg-success" />
-        </Card>
-
-        <Card className="border-border/40 shadow-sm relative overflow-hidden group hover:shadow-md transition-all duration-300">
-          <CardContent className="p-6 flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-xs md:text-xs font-bold text-muted-foreground uppercase tracking-wider">Pending Quotes</p>
-              <h3 className="text-base md:text-xl font-extrabold text-warning leading-none tabular-nums">{metrics.pendingCount}</h3>
-            </div>
-            <div className="p-2 bg-warning/[0.12] rounded-xl text-warning group-hover:scale-110 transition-transform">
-              <TrendingUp className="h-4 w-4 md:h-5 md:w-5" />
-            </div>
-          </CardContent>
-          <div className="absolute bottom-0 inset-x-0 h-[3px] bg-warning" />
-        </Card>
-      </div>
-
-      {/* Quotation Status Distribution Bar Chart */}
-      <Card className="border-border/40 shadow-sm overflow-hidden">
-        <CardHeader className="py-3 px-4 border-b">
-          <CardTitle className="text-xs md:text-sm font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
-            <TrendingUp className="h-4 w-4 text-primary" /> Status Distribution
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-4 md:p-6 flex flex-col md:flex-row items-center gap-6">
-          <div className="w-full max-w-[450px]">
-            {(() => {
-              const counts = metrics.statusCounts;
-              const categories = [
-                { label: "Sent", val: counts.sent, color: "hsl(var(--primary))", bg: "hsl(var(--primary) / 0.15)" },
-                { label: "Viewed", val: counts.viewed, color: "hsl(var(--primary) / 0.55)", bg: "hsl(var(--primary) / 0.1)" },
-                { label: "Accepted", val: counts.accepted, color: "hsl(var(--success))", bg: "hsl(var(--success) / 0.15)" },
-                { label: "Rejected", val: counts.rejected, color: "hsl(var(--destructive))", bg: "hsl(var(--destructive) / 0.15)" },
-                { label: "Counter Offer", val: counts.counterOffer, color: "hsl(var(--warning))", bg: "hsl(var(--warning) / 0.15)" },
-              ];
-              const maxVal = Math.max(...categories.map(c => c.val), 1);
-
-              return (
-                <svg className="w-full h-auto" viewBox="0 0 420 180" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  {/* Grid Lines */}
-                  {[0, 0.25, 0.5, 0.75, 1].map((ratio, i) => {
-                    const y = 20 + (1 - ratio) * 120;
-                    const val = Math.round(ratio * maxVal);
-                    return (
-                      <g key={i}>
-                        <line x1="45" y1={y} x2="400" y2={y} stroke="hsl(var(--border))" strokeDasharray="3 3" strokeWidth="1" />
-                        <text x="35" y={y + 4} fill="hsl(var(--muted-foreground))" fontSize="11" fontWeight="bold" textAnchor="end">{val}</text>
-                      </g>
-                    );
-                  })}
-
-                  {/* Bars */}
-                  {categories.map((c, idx) => {
-                    const barWidth = 32;
-                    const x = 70 + idx * 70;
-                    const barHeight = (c.val / maxVal) * 120;
-                    const y = 140 - barHeight;
-
-                    return (
-                      <g key={idx} className="group cursor-pointer">
-                        {/* Shadow/Hover Background */}
-                        <rect x={x - 8} y="20" width={barWidth + 16} height="120" fill="transparent" className="group-hover:fill-[hsl(var(--secondary))] transition-colors" rx="8" />
-                        
-                        {/* Actual Bar with rounded top */}
-                        <path
-                          d={`M ${x} 140 L ${x} ${y + 4} Q ${x} ${y} ${x + 4} ${y} L ${x + barWidth - 4} ${y} Q ${x + barWidth} ${y} ${x + barWidth} ${y + 4} L ${x + barWidth} 140 Z`}
-                          fill={c.color}
-                          opacity="0.85"
-                          className="group-hover:opacity-100 transition-opacity duration-300"
-                        />
-
-                        {/* Value text on top of bar */}
-                        {c.val > 0 && (
-                          <text x={x + barWidth / 2} y={y - 6} fill={c.color} fontSize="11" fontWeight="extrabold" textAnchor="middle" className="opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                            {c.val}
-                          </text>
-                        )}
-
-                        {/* X Axis Labels */}
-                        <text x={x + barWidth / 2} y="160" fill="hsl(var(--muted-foreground))" fontSize="11" fontWeight="bold" textAnchor="middle">{c.label}</text>
-                      </g>
-                    );
-                  })}
-                  <line x1="45" y1="140" x2="400" y2="140" stroke="hsl(var(--border))" strokeWidth="1.5" />
-                </svg>
-              );
-            })()}
+    <div className="flex flex-col gap-5">
+      {/* ── KPI Grid ── */}
+      <div className="grid grid-cols-4 gap-5 max-xl:grid-cols-2 max-lg:grid-cols-1">
+        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden">
+          <div className="flex justify-between items-center">
+            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-primary-soft text-primary">
+              <FileText size={18} weight="fill" />
+            </span>
+            {metrics.pendingCount > 0 && (
+              <span className="inline-flex items-center gap-1 text-[11.5px] font-extrabold text-success"><TrendUp size={12} weight="fill" /> +{metrics.pendingCount}</span>
+            )}
           </div>
-
-          {/* Side Legend/Detail panel */}
-          <div className="flex-1 w-full space-y-3">
-            <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Breakdown Summary</h4>
-            <div className="grid grid-cols-2 gap-2.5">
-              {(() => {
-                const counts = metrics.statusCounts;
-                return [
-                  { label: "Sent", val: counts.sent, color: "bg-primary" },
-                  { label: "Viewed", val: counts.viewed, color: "bg-primary/60" },
-                  { label: "Accepted", val: counts.accepted, color: "bg-success" },
-                  { label: "Rejected", val: counts.rejected, color: "bg-[hsl(var(--destructive))]" },
-                  { label: "Negotiating", val: counts.counterOffer, color: "bg-warning" },
-                ].map((item, idx) => (
-                  <div key={idx} className="flex items-center justify-between p-2 rounded-xl border border-border/70 bg-muted/50">
-                    <div className="flex items-center gap-2">
-                      <span className={`h-2.5 w-2.5 rounded-full ${item.color}`} />
-                      <span className="text-muted-foreground text-xs font-medium">{item.label}</span>
-                    </div>
-                    <span className="font-extrabold text-foreground text-xs">{item.val}</span>
-                  </div>
-                ));
-              })()}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="space-y-1">
-          <span className="eyebrow">Quotes & proposals</span>
-          <h2 className="text-[28px] font-extrabold tracking-tight text-foreground">Quotations</h2>
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Total quotes</div>
+          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums">{metrics.totalCount}</div>
+          <p className="text-muted text-[12.5px] mt-1.5">
+            {formatCurrency(metrics.totalValue)} total value
+          </p>
         </div>
-        <select
-          className="soft-input max-w-[150px]"
-          value={quotationFilter}
-          onChange={(e) => setQuotationFilter(e.target.value)}
-        >
-          <option value="all">All</option>
-          <option value="sent">Sent</option>
-          <option value="viewed">Viewed</option>
-          <option value="accepted">Accepted</option>
-          <option value="rejected">Rejected</option>
-          <option value="counter_offer">Counter Offer</option>
-        </select>
+
+        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden">
+          <div className="flex justify-between items-center">
+            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-warning-soft text-warning">
+              <PaperPlaneTilt size={18} weight="fill" />
+            </span>
+          </div>
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Sent</div>
+          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums">
+            {metrics.statusCounts.sent + metrics.statusCounts.viewed + metrics.statusCounts.counterOffer}
+          </div>
+          <p className="text-muted text-[12.5px] mt-1.5">awaiting reply</p>
+        </div>
+
+        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden">
+          <div className="flex justify-between items-center">
+            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-success-soft text-success">
+              <CheckCircle size={18} weight="fill" />
+            </span>
+          </div>
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Accepted</div>
+          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums text-success">
+            {metrics.acceptedCount}
+          </div>
+          <p className="text-muted text-[12.5px] mt-1.5">
+            {formatCurrency(metrics.acceptedValue)} won
+          </p>
+        </div>
+
+        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden">
+          <div className="flex justify-between items-center">
+            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-accent-soft text-accent">
+              <TrendUp size={18} weight="fill" />
+            </span>
+          </div>
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Conversion</div>
+          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums">{metrics.conversionRate}%</div>
+          <p className="text-muted text-[12.5px] mt-1.5">
+            {metrics.acceptedCount} of {metrics.totalCount} accepted
+          </p>
+        </div>
       </div>
 
-      {role === "business" && (
-        <Card className="border-border bg-white">
-          <CardHeader>
-            <CardTitle>Create Quotation</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={saveQuotation} className="space-y-3">
-              {/* Creation Mode Options */}
-              <div className="flex flex-col sm:flex-row gap-2.5 pb-2 border-b">
-                <label className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer text-foreground">
-                  <input
-                    type="radio"
-                    checked={quoteCreationMode === "registered"}
-                    onChange={() => setQuoteCreationMode?.("registered")}
-                    className="text-primary focus:ring-primary h-3.5 w-3.5"
-                  />
-                  Registered ChatCRM User
-                </label>
-                <label className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer text-foreground">
-                  <input
-                    type="radio"
-                    checked={quoteCreationMode === "external"}
-                    onChange={() => setQuoteCreationMode?.("external")}
-                    className="text-primary focus:ring-primary h-3.5 w-3.5"
-                  />
-                  External Customer (Send via WhatsApp)
-                </label>
-              </div>
+      {/* ── Segmented Control ── */}
+      <div className="max-w-full overflow-x-auto [scrollbar-width:none] shrink-0">
+        <div className="inline-flex min-w-max items-center gap-0.5 bg-surface-2 border border-border rounded-full p-[3px]">
+        {(["all", "draft", "sent", "accepted", "expired"] as const).map((key) => (
+          <button
+            key={key}
+            className={cn(
+              "py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text",
+              ctx.quotationFilter === key && "bg-surface text-text shadow-sm"
+            )}
+            onClick={() => ctx.setQuotationFilter(key)}
+          >
+            {key.charAt(0).toUpperCase() + key.slice(1)} <b>{key === "all" ? ctx.filteredQuotations.length : segCounts[key as keyof typeof segCounts]}</b>
+          </button>
+        ))}
+        </div>
+      </div>
 
-              {quoteCreationMode === "registered" ? (
-                <>
-                  <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-                    <label className="space-y-1.5 text-[13px] font-semibold text-muted-foreground">
-                      Customer Username / Email Lookup
-                      <Input
-                        placeholder="Type user ID to search"
-                        value={quoteCustomerQuery}
-                        onChange={(e) => setQuoteCustomerQuery(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            searchQuotationCustomers();
-                          }
-                        }}
-                      />
-                    </label>
-                    <div className="flex items-end gap-1">
-                      <Button type="button" onClick={searchQuotationCustomers}>Lookup</Button>
-                      {selectedQuoteCustomer && (
-                        <UiBadge variant="success" className="h-9 flex items-center">
-                          Selected: {selectedQuoteCustomer.full_name}
-                        </UiBadge>
+      {/* ── Table Card ── */}
+      <div className="bg-surface border border-border rounded-[var(--radius-card)] shadow-sm mt-5">
+        <div className="overflow-x-auto [-webkit-overflow-scrolling:touch]">
+          <table className="w-full border-collapse">
+            <thead>
+              <tr>
+                <th className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-faint pt-4 pb-2.5 px-4 text-left whitespace-nowrap">Customer</th>
+                <th className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-faint pt-4 pb-2.5 px-4 text-left whitespace-nowrap">Quote</th>
+                <th className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-faint pt-4 pb-2.5 px-4 text-left whitespace-nowrap">Details</th>
+                <th className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-faint pt-4 pb-2.5 px-4 text-left whitespace-nowrap text-right">Total</th>
+                <th className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-faint pt-4 pb-2.5 px-4 text-left whitespace-nowrap text-right">Status</th>
+                <th className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-faint pt-4 pb-2.5 px-4 text-left whitespace-nowrap text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {displayQuotations.map((q) => {
+                const customerName = q.customer_details?.name || `Customer #${q.customer_id}`;
+                const itemCount = q.items?.length || 0;
+                const detailsText = q.validity_date
+                  ? `${itemCount} item${itemCount !== 1 ? "s" : ""} · valid until ${q.validity_date}`
+                  : `${itemCount} item${itemCount !== 1 ? "s" : ""}`;
+
+                const chipVariant = (() => {
+                  const s = (q.status || "").toLowerCase();
+                  if (s === "accepted") return "accent" as const;
+                  if (s === "sent" || s === "viewed" || s === "counter_offer" || s === "negotiating") return "warning" as const;
+                  if (s === "expired" || s === "rejected") return "secondary" as const;
+                  if (s === "draft") return "outline" as const;
+                  return "secondary" as const;
+                })();
+
+                const chipLabel = (() => {
+                  const s = (q.status || "").toLowerCase();
+                  if (s === "counter_offer" || s === "negotiating") return "Counter Offer";
+                  return q.status.charAt(0).toUpperCase() + q.status.slice(1).toLowerCase();
+                })();
+
+                return (
+                  <tr key={q.id} className="transition-colors hover:bg-surface-2">
+                    <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border">
+                      <div className="flex items-center gap-3">
+                        <span className="w-[38px] h-[38px] rounded-full flex items-center justify-center font-extrabold text-[12.5px] text-white shrink-0" style={{ background: getAvatarBg(customerName) }}>
+                          {getInitials(customerName)}
+                        </span>
+                        <div className="font-bold">{customerName}</div>
+                      </div>
+                    </td>
+                    <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border">
+                      <span className="font-mono text-muted">
+                        {q.quotation_number}
+                      </span>
+                    </td>
+                    <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border text-muted">
+                      {detailsText}
+                    </td>
+                    <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border text-right">
+                      <span className="tabular-nums font-bold">
+                        {formatCurrency(q.total_value)}
+                      </span>
+                    </td>
+                    <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border text-right">
+                      <Badge variant={chipVariant}>{chipLabel}</Badge>
+                    </td>
+                    <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border">
+                      <div className="flex gap-1 justify-end">
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          title="View quotation"
+                          onClick={() => {
+                            ctx.setOpenedOfferPanel(ctx.openedOfferPanel === q.id ? null : q.id);
+                            if (ctx.openedOfferPanel !== q.id) ctx.loadOffers(q.id);
+                          }}
+                        >
+                          <FileText size={14} weight="bold" />
+                        </Button>
+                        {ctx.quotationDownloadUrl && (
+                          <a
+                            href={ctx.quotationDownloadUrl(q.id)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center justify-center h-[30px] w-[30px] rounded-[9px] text-text-2 hover:bg-surface-2 hover:text-text transition-all"
+                            title="Download PDF"
+                          >
+                            <PaperPlaneTilt size={14} weight="bold" />
+                          </a>
+                        )}
+                        <Button variant="ghost" size="icon-sm" title="More options">
+                          <DotsThreeVertical size={14} weight="bold" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+
+              {displayQuotations.length === 0 && (
+                <tr>
+                  <td className="py-10 px-4 text-[13px] align-middle border-t border-border text-center" colSpan={6}>
+                    <div className="flex flex-col items-center gap-2.5">
+                      <div className="w-[44px] h-[44px] rounded-full bg-surface-2 flex items-center justify-center text-faint">
+                        <FileText size={22} weight="bold" />
+                      </div>
+                      <p className="font-bold text-[13px]">No quotations yet</p>
+                      <p className="text-muted text-xs">
+                        Quotes created from conversations will appear here.
+                      </p>
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* ── Expanded Detail Panel (card below table for expanded quotation view) ── */}
+      {displayQuotations.map((q) => {
+        if (ctx.openedOfferPanel !== q.id) return null;
+        return (
+          <div key={`detail-${q.id}`} className="bg-surface border border-border rounded-[var(--radius-card)] shadow-sm animate-slide-down p-5">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-3">
+                <span className="w-[38px] h-[38px] rounded-full flex items-center justify-center font-extrabold text-[12.5px] text-white shrink-0" style={{ background: getAvatarBg(q.customer_details?.name || `Customer #${q.customer_id}`) }}>
+                  {getInitials(q.customer_details?.name || `Customer #${q.customer_id}`)}
+                </span>
+                <div>
+                  <div className="font-bold text-sm">
+                    {q.customer_details?.name || `Customer #${q.customer_id}`}
+                  </div>
+                  <div className="font-mono text-muted text-[12.5px]">
+                    {q.quotation_number}
+                  </div>
+                </div>
+              </div>
+              <Badge variant={statusTone(q.status) === "success" ? "success" : statusTone(q.status) === "warning" ? "warning" : statusTone(q.status) === "danger" ? "danger" : "secondary"}>
+                {q.status}
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3.5 mb-4">
+              <div className="py-3 px-3.5 bg-surface-2 rounded-[10px]">
+                <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted">Subtotal</div>
+                <div className="tabular-nums font-bold mt-1">{formatCurrency(q.subtotal || q.total_value)}</div>
+              </div>
+              <div className="py-3 px-3.5 bg-surface-2 rounded-[10px]">
+                <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted">Discount</div>
+                <div className="tabular-nums font-bold mt-1">{formatCurrency(q.discount || 0)}</div>
+              </div>
+              <div className="py-3 px-3.5 bg-surface-2 rounded-[10px]">
+                <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted">Shipping</div>
+                <div className="tabular-nums font-bold mt-1">{formatCurrency(q.shipping_charges || 0)}</div>
+              </div>
+            </div>
+
+            {q.items?.length > 0 && (
+              <div className="mb-4">
+                <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mb-2">Line Items</div>
+                {q.items.map((item) => (
+                  <div key={item.id} className="flex items-center justify-between py-2.5 border-t border-border">
+                    <div className="flex items-center gap-2.5">
+                      <span className="font-semibold text-[13px]">{item.product_name}</span>
+                      <span className="text-muted text-xs">×{item.quantity}</span>
+                    </div>
+                    <span className="tabular-nums font-semibold text-[13px]">{formatCurrency(item.subtotal)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Action buttons */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-border">
+              <div className="flex items-center gap-2.5">
+                {ctx.quotationDownloadUrl && (
+                  <Button variant="outline" size="sm" asChild>
+                    <a
+                      href={ctx.quotationDownloadUrl(q.id)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <FileText size={14} weight="bold" /> Download PDF
+                    </a>
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    copyShareableLink(q.id);
+                  }}
+                >
+                  Copy Link
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setEmailInputOpen((prev) => ({ ...prev, [q.id]: !prev[q.id] }));
+                    const customerEmail = q.customer_details?.email;
+                    if (!shareEmail[q.id] && customerEmail) {
+                      setShareEmail((prev) => ({ ...prev, [q.id]: customerEmail }));
+                    }
+                  }}
+                >
+                  Share via Email
+                </Button>
+              </div>
+            </div>
+
+            {/* Email Share Box */}
+            {emailInputOpen[q.id] && (
+              <div className="flex gap-2.5 items-center mt-3 p-3 bg-surface-2 rounded-[10px] border border-border">
+                <Input
+                  className="flex-1 h-9 text-xs"
+                  placeholder="Enter recipient email"
+                  type="email"
+                  value={shareEmail[q.id] || ""}
+                  onChange={(e) => setShareEmail({ ...shareEmail, [q.id]: e.target.value })}
+                />
+                <Button
+                  size="sm"
+                  onClick={() => handleShareEmailSubmit(q.id)}
+                  disabled={emailSending[q.id]}
+                >
+                  {emailSending[q.id] ? "Sending…" : "Send"}
+                </Button>
+              </div>
+            )}
+
+            {/* Offers / Negotiation Panel */}
+            <div className="mt-4 p-3.5 bg-surface-2 rounded-[10px] border border-border">
+              <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mb-2.5">Negotiation</div>
+              {ctx.offersByQuotation[q.id]?.length ? (
+                ctx.offersByQuotation[q.id].map((off) => (
+                  <div key={off.id} className="flex justify-between items-center text-[13px] py-2.5 border-b border-border">
+                    <div>
+                      <span className="font-bold">{off.sender_name}</span>
+                      <span className="text-muted ml-1">({off.sender_role})</span>
+                      {off.comment && <div className="text-muted text-xs mt-0.5">{off.comment}</div>}
+                    </div>
+                    <div className="flex items-center gap-2.5">
+                      <span className="tabular-nums font-semibold">{formatCurrency(off.proposed_amount)}</span>
+                      {off.sender_id !== ctx.currentUser?.id && q.status !== "accepted" && q.status !== "converted_to_order" && (
+                        <Button size="sm" onClick={() => ctx.finalizeOffer(q.id, off.id)}>
+                          Finalize
+                        </Button>
                       )}
                     </div>
                   </div>
-
-                  {quoteCustomerResults.length > 0 && (
-                    <div className="p-2 border border-border/70 rounded-lg max-h-24 overflow-y-auto space-y-1">
-                      {quoteCustomerResults.map((u) => (
-                        <button
-                          key={u.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedQuoteCustomer(u);
-                            setQuoteCustomerResults([]);
-                          }}
-                          className="w-full text-left p-1.5 hover:bg-muted text-xs rounded"
-                        >
-                          {u.full_name} ({u.email})
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </>
+                ))
               ) : (
-                <div className="grid grid-cols-1 gap-x-3 gap-y-4 md:grid-cols-2">
-                  <label className="space-y-1.5 text-[13px] font-semibold text-muted-foreground">
-                    Customer Name *
-                    <Input
-                      placeholder="E.g. John Doe"
-                      value={quoteExtName}
-                      onChange={(e) => setQuoteExtName?.(e.target.value)}
-                    />
-                  </label>
-                  <label className="space-y-1.5 text-[13px] font-semibold text-muted-foreground">
-                    WhatsApp Number *
-                    <Input
-                      placeholder="E.g. +919876543210"
-                      value={quoteExtMobile}
-                      onChange={(e) => setQuoteExtMobile?.(e.target.value)}
-                    />
-                  </label>
-                </div>
+                <p className="text-xs text-muted">No counter offers placed yet.</p>
               )}
 
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                <div className="flex flex-col gap-1">
-                  <label className="text-[13px] font-semibold text-muted-foreground">Discount (INR)</label>
-                  <Input type="number" value={quoteDiscount} onChange={(e) => setQuoteDiscount(Number(e.target.value))} />
+              {q.status !== "accepted" && q.status !== "converted_to_order" && (
+                <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-border">
+                  <Input
+                    type="number"
+                    placeholder="Counter value"
+                    className="w-[160px] h-9 text-xs"
+                    value={ctx.offerAmount[q.id] || ""}
+                    onChange={(e) => ctx.setOfferAmount({ ...ctx.offerAmount, [q.id]: Number(e.target.value) })}
+                  />
+                  <Input
+                    placeholder="Comment"
+                    className="w-[200px] h-9 text-xs"
+                    value={ctx.offerComment[q.id] || ""}
+                    onChange={(e) => ctx.setOfferComment({ ...ctx.offerComment, [q.id]: e.target.value })}
+                  />
+                  <Button size="sm" onClick={() => ctx.placeCounterOffer(q.id)}>Send Offer</Button>
                 </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-[13px] font-semibold text-muted-foreground">Shipping (INR)</label>
-                  <Input type="number" value={quoteShipping} onChange={(e) => setQuoteShipping(Number(e.target.value))} />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-[13px] font-semibold text-muted-foreground">Validity Date</label>
-                  <Input type="date" value={quoteValidity} onChange={(e) => setQuoteValidity(e.target.value)} />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <p className="text-xs font-bold">Lines</p>
-                {quoteLines.map((line, idx) => (
-                  <div key={idx} className="flex flex-col sm:flex-row gap-2 border-b sm:border-b-0 pb-3 sm:pb-0">
-                    <select
-                      className="soft-input flex-1 w-full text-xs"
-                      value={line.productId}
-                      onChange={(e) => updateLine(idx, { productId: e.target.value }, setQuoteLines)}
-                    >
-                      <option value="">Select product</option>
-                      {activeProducts.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} | {formatCurrency(p.unit_price)}
-                        </option>
-                      ))}
-                    </select>
-                    <div className="flex gap-2 items-center justify-end shrink-0">
-                      <div className="flex items-center border border-border rounded-lg h-9 bg-white shrink-0 overflow-hidden shadow-xs">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() => updateLine(idx, { quantity: Math.max(1, (line.quantity || 1) - 1) }, setQuoteLines)}
-                          className="h-full px-2.5 hover:bg-muted text-muted-foreground font-bold border-r border-border text-xs rounded-none"
-                        >
-                          <Minus className="h-3.5 w-3.5" />
-                        </Button>
-                        <input
-                          type="number"
-                          className="w-12 text-center text-xs h-full focus:outline-hidden font-semibold border-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none bg-transparent"
-                          value={line.quantity || 1}
-                          onChange={(e) => updateLine(idx, { quantity: Math.max(1, Number(e.target.value) || 1) }, setQuoteLines)}
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() => updateLine(idx, { quantity: (line.quantity || 1) + 1 }, setQuoteLines)}
-                          className="h-full px-2.5 hover:bg-muted text-muted-foreground font-bold border-l border-border text-xs rounded-none"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                      <Button type="button" variant="destructive" size="icon" className="h-9 w-9 shrink-0" onClick={() => removeLine(idx, setQuoteLines)}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-                <div className="flex gap-2">
-                  <Button type="button" variant="outline" size="sm" onClick={() => addLine(setQuoteLines)}>Add Line</Button>
-                  <Button type="submit" size="sm">Generate</Button>
-                </div>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      )}
-
-      <div className="space-y-3">
-        {filteredQuotations.length === 0 && (
-          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-card py-14 text-center">
-            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
-              <FileText className="h-5 w-5" />
+              )}
             </div>
-            <p className="text-sm font-semibold text-foreground">No quotations yet</p>
-            <p className="text-xs text-muted-foreground">Quotes created from conversations will appear here.</p>
-          </div>
-        )}
-        {filteredQuotations.map((q) => (
-          <Card key={q.id} className="border-border/40 shadow-xs">
-            <CardContent className="p-6 space-y-3">
-              <div className="flex items-center justify-between border-b pb-2">
-                <div>
-                  <p className="font-bold text-sm text-foreground">{q.quotation_number}</p>
-                  <p className="text-xs text-muted-foreground">Expires: {q.validity_date}</p>
-                </div>
-                <UiBadge variant={statusTone(q.status)}>{q.status}</UiBadge>
-              </div>
 
-              <div className="text-xs space-y-1">
-                <p><strong>Customer:</strong> {q.customer_details?.name || `ID ${q.customer_id}`}</p>
-                <p><strong>Business:</strong> {q.business_details?.name || `ID ${q.business_id}`}</p>
-                <p><strong>Total Value:</strong> <span className="font-semibold text-primary font-mono tabular-nums">{formatCurrency(q.total_value)}</span></p>
-              </div>
-
-              {/* PDF & Counter Offer Actions */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpenedOfferPanel(openedOfferPanel === q.id ? null : q.id);
-                    if (openedOfferPanel !== q.id) loadOffers(q.id);
-                  }}
-                  className="text-xs font-semibold text-primary hover:underline"
-                >
-                  {openedOfferPanel === q.id ? "Hide negotiation panel" : "View counter offers"}
-                </button>
-
-                <div className="flex items-center gap-1.5">
-                  {quotationDownloadUrl && (
-                    <>
-                      <a
-                        href={quotationDownloadUrl(q.id)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border border-border hover:bg-muted cursor-pointer text-foreground"
-                        title="Download PDF"
-                      >
-                        <FileText className="h-3.5 w-3.5" /> PDF
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => copyShareableLink(q.id)}
-                        className="inline-flex items-center justify-center p-1.5 rounded-lg border border-border hover:bg-muted cursor-pointer text-foreground h-7.5 w-7.5"
-                        title="Copy Shareable Link"
-                      >
-                        <Link className="h-3.5 w-3.5" />
-                      </button>
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmailInputOpen((prev) => ({ ...prev, [q.id]: !prev[q.id] }));
-                      const customerEmail = q.customer_details?.email;
-                      if (!shareEmail[q.id] && customerEmail) {
-                        setShareEmail((prev) => ({ ...prev, [q.id]: customerEmail }));
-                      }
-                    }}
-                    className="inline-flex items-center justify-center p-1.5 rounded-lg border border-border hover:bg-muted cursor-pointer text-foreground h-7.5 w-7.5"
-                    title="Share via Email"
+            {/* Convert to Order */}
+            {["sent", "viewed", "counter_offer", "negotiating", "accepted"].includes(q.status) && (ctx.role === "customer" || (ctx.role === "business" && !q.has_negotiation)) && (
+              <div className="mt-4 pt-3.5 border-t border-border">
+                <div className="text-xs font-bold mb-2">Convert Quotation to Order</div>
+                <div className="flex gap-2 items-center">
+                  <Input
+                    placeholder="Enter Delivery Address"
+                    className="flex-1 h-9 text-xs"
+                    value={ctx.deliveryAddressByQuotation[q.id] || ""}
+                    onChange={(e) => ctx.setDeliveryAddressByQuotation({
+                      ...ctx.deliveryAddressByQuotation,
+                      [q.id]: e.target.value,
+                    })}
+                  />
+                  <Button
+                    size="sm"
+                    onClick={() => ctx.confirmOrderFromQuotation(q.id, ctx.deliveryAddressByQuotation[q.id])}
                   >
-                    <Mail className="h-3.5 w-3.5" />
-                  </button>
+                    Confirm Order
+                  </Button>
                 </div>
               </div>
+            )}
 
-              {/* Email Share Box */}
-              {emailInputOpen[q.id] && (
-                <div className="pt-2 border-t mt-2 space-y-2 bg-muted p-2.5 rounded-lg border border-border/60 animate-slide-down">
-                  <p className="text-xs font-bold text-muted-foreground">Share Quotation PDF via Email</p>
-                  <div className="flex gap-2 items-center">
-                    <Input
-                      placeholder="Enter recipient email"
-                      type="email"
-                      className="text-xs flex-1 bg-white"
-                      value={shareEmail[q.id] || ""}
-                      onChange={(e) => setShareEmail({ ...shareEmail, [q.id]: e.target.value })}
-                    />
-                    <Button
-                      size="sm"
-                      onClick={() => handleShareEmailSubmit(q.id)}
-                      disabled={emailSending[q.id]}
-                    >
-                      {emailSending[q.id] ? "Sending..." : "Send"}
-                    </Button>
-                  </div>
+            {["sent", "viewed", "counter_offer", "negotiating", "accepted"].includes(q.status) && ctx.role === "business" && q.has_negotiation && (
+              <div className="mt-4 p-3 bg-primary-soft border border-[var(--primary-border)] rounded-[10px] text-center">
+                <p className="text-xs font-semibold text-primary">
+                  Awaiting customer order confirmation (negotiation occurred).
+                </p>
+              </div>
+            )}
+          </div>
+        );
+      })}
+
+      {/* ── Create Quotation Modal ── */}
+      {ctx.role === "business" && quoteModalOpen && createPortal(
+        <div className="fixed inset-0 z-[500] flex p-5 items-center justify-center bg-[rgba(20,22,27,0.5)]" onClick={(e) => { if (e.target === e.currentTarget) setQuoteModalOpen(false); }}>
+          <div className="bg-surface border border-border rounded-[18px] w-full min-w-0 max-w-[430px] shadow-lg overflow-hidden animate-[riseIn_0.18s_ease_both] max-h-[85vh] flex flex-col">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+              <b>Create Quotation</b>
+              <button className="p-1.5 rounded-lg hover:bg-surface-2 transition-colors text-muted cursor-pointer border-none bg-transparent" onClick={() => setQuoteModalOpen(false)}>
+                <X size={16} weight="bold" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto flex-1">
+              <form onSubmit={(e) => { e.preventDefault(); const ok = quoteValidate({ creationMode: ctx.quoteCreationMode || "registered", selectedCustomer: ctx.selectedQuoteCustomer, extName: ctx.quoteExtName || "", extMobile: ctx.quoteExtMobile || "", lines: ctx.quoteLines.map(l => ({ productId: l.productId || null, quantity: l.quantity || 1 })), discount: ctx.quoteDiscount || 0, shipping: ctx.quoteShipping || 0, validity: ctx.quoteValidity || "" }); if (!ok) return; ctx.saveQuotation(e); setQuoteModalOpen(false); }} className="flex flex-col gap-3">
+
+                {/* Customer mode toggle */}
+                <div className="flex gap-1">
+                  <Button type="button" variant={ctx.quoteCreationMode === "registered" ? "default" : "outline"} size="sm" className="h-6 px-2 text-[11px] rounded-md" onClick={() => ctx.setQuoteCreationMode?.("registered")}>Registered</Button>
+                  <Button type="button" variant={ctx.quoteCreationMode === "external" ? "default" : "outline"} size="sm" className="h-6 px-2 text-[11px] rounded-md" onClick={() => ctx.setQuoteCreationMode?.("external")}>WhatsApp</Button>
                 </div>
-              )}
 
-              {openedOfferPanel === q.id && (
-                  <div className="space-y-2 mt-2 bg-muted p-3 rounded-lg border">
-                    {offersByQuotation[q.id]?.map((off) => (
-                      <div key={off.id} className="flex justify-between items-center text-xs p-1.5 border-b border-border">
-                        <div>
-                          <p><strong>{off.sender_name}</strong> ({off.sender_role})</p>
-                          <p className="text-muted-foreground">{off.comment}</p>
-                        </div>
-                        <div className="flex gap-2 items-center">
-                          <span className="font-semibold font-mono tabular-nums">{formatCurrency(off.proposed_amount)}</span>
-                          {off.sender_id !== currentUser?.id && q.status !== "accepted" && q.status !== "converted_to_order" && (
-                            <Button size="sm" onClick={() => finalizeOffer(q.id, off.id)}>Finalize</Button>
-                          )}
-                        </div>
+                {ctx.quoteCreationMode === "registered" ? (
+                  <>
+                    <div>
+                      <Label>Customer</Label>
+                      <div className="flex gap-1.5">
+                        <Input placeholder="Username or email" value={ctx.quoteCustomerQuery} onChange={(e) => ctx.setQuoteCustomerQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); ctx.searchQuotationCustomers(); } }} />
+                        <Button type="button" onClick={ctx.searchQuotationCustomers}>Search</Button>
                       </div>
-                    ))}
-                    {!(offersByQuotation[q.id]?.length) && (
-                      <p className="text-xs text-muted-foreground">No counter offers placed yet.</p>
-                    )}
+                      <FieldError error={quoteErrors.selectedCustomer} />
+                    </div>
 
-                    {q.status !== "accepted" && q.status !== "converted_to_order" && (
-                      <div className="flex flex-wrap gap-2 pt-2 border-t">
-                        <Input
-                          type="number"
-                          placeholder="Counter value"
-                          className="max-w-xs text-xs"
-                          value={offerAmount[q.id] || ""}
-                          onChange={(e) => setOfferAmount({ ...offerAmount, [q.id]: Number(e.target.value) })}
-                        />
-                        <Input
-                          placeholder="Comment"
-                          className="max-w-xs text-xs"
-                          value={offerComment[q.id] || ""}
-                          onChange={(e) => setOfferComment({ ...offerComment, [q.id]: e.target.value })}
-                        />
-                        <Button size="sm" onClick={() => placeCounterOffer(q.id)}>Send Offer</Button>
+                    {ctx.selectedQuoteCustomer && (
+                      <div className="flex items-center gap-2 py-[7px] px-[10px] border border-border rounded-lg bg-surface-2">
+                        <div className="w-[26px] h-[26px] rounded-[6px] bg-primary-soft flex items-center justify-center text-primary font-extrabold text-[10px] font-[family-name:var(--font-head)]">{getInitials(ctx.selectedQuoteCustomer.full_name)}</div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-xs font-bold">{ctx.selectedQuoteCustomer.full_name}</div>
+                          <div className="text-[11px] text-muted">{ctx.selectedQuoteCustomer.email}</div>
+                        </div>
+                        <Button type="button" variant="ghost" size="icon-xs" className="text-muted" onClick={() => ctx.setSelectedQuoteCustomer(null)}><X size={12} weight="bold" /></Button>
                       </div>
                     )}
+
+                    {ctx.quoteCustomerResults.length > 0 && (
+                      <div className="border border-border rounded-lg max-h-[90px] overflow-y-auto">
+                        {ctx.quoteCustomerResults.map((u) => (
+                          <button key={u.id} type="button" onClick={() => { ctx.setSelectedQuoteCustomer(u); ctx.setQuoteCustomerResults([]); }} className={cn("flex items-center gap-2 w-full text-left py-1.5 px-[10px] text-xs cursor-pointer bg-transparent border-none text-text border-b border-border hover:bg-surface-2 transition-colors")}>
+                            <div className="w-[22px] h-[22px] rounded-[5px] flex items-center justify-center text-white font-extrabold text-[8px] shrink-0" style={{ background: AVATAR_COLORS[hashStr(u.full_name) % AVATAR_COLORS.length] }}>{getInitials(u.full_name)}</div>
+                            <span className="font-semibold">{u.full_name}</span>
+                            <span className="text-muted ml-auto">{u.email}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <Label>Customer Name *</Label>
+                      <Input placeholder="John Doe" value={ctx.quoteExtName || ""} onChange={(e) => { ctx.setQuoteExtName?.(e.target.value); quoteValidateField("extName", e.target.value); }} />
+                      <FieldError error={quoteErrors.extName} />
+                    </div>
+                    <div>
+                      <Label>WhatsApp Number *</Label>
+                      <Input placeholder="+919876543210" value={ctx.quoteExtMobile || ""} onChange={(e) => { ctx.setQuoteExtMobile?.(e.target.value); quoteValidateField("extMobile", e.target.value); }} />
+                      <FieldError error={quoteErrors.extMobile} />
+                    </div>
                   </div>
                 )}
 
-              {["sent", "viewed", "counter_offer", "negotiating", "accepted"].includes(q.status) && (role === "customer" || (role === "business" && !q.has_negotiation)) && (
-                <div className="pt-2 border-t mt-2 space-y-2">
-                  <p className="text-xs font-semibold text-foreground">Convert Quotation to Order</p>
-                  <div className="flex gap-2 items-center">
-                    <Input
-                      placeholder="Enter Delivery Address"
-                      className="text-xs flex-1"
-                      id={`addr-${q.id}`}
-                      value={deliveryAddressByQuotation[q.id] || ""}
-                      onChange={(e) => setDeliveryAddressByQuotation({
-                        ...deliveryAddressByQuotation,
-                        [q.id]: e.target.value
-                      })}
-                    />
-                    <Button size="sm" className="bg-primary hover:bg-primary/[0.9] text-white" onClick={() => confirmOrderFromQuotation(q.id, deliveryAddressByQuotation[q.id])}>
-                      Confirm Order
-                    </Button>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <Label>Discount (INR)</Label>
+                    <Input type="number" value={ctx.quoteDiscount} onChange={(e) => { ctx.setQuoteDiscount(Number(e.target.value)); quoteValidateField("discount", Number(e.target.value)); }} />
+                    <FieldError error={quoteErrors.discount} />
+                  </div>
+                  <div>
+                    <Label>Shipping (INR)</Label>
+                    <Input type="number" value={ctx.quoteShipping} onChange={(e) => { ctx.setQuoteShipping(Number(e.target.value)); quoteValidateField("shipping", Number(e.target.value)); }} />
+                    <FieldError error={quoteErrors.shipping} />
                   </div>
                 </div>
-              )}
 
-              {["sent", "viewed", "counter_offer", "negotiating", "accepted"].includes(q.status) && role === "business" && q.has_negotiation && (
-                <div className="pt-2 border-t mt-2">
-                  <p className="text-xs text-primary font-semibold bg-primary/[0.09] p-2 rounded-lg border border-primary/[0.15] text-center">
-                    Awaiting customer order confirmation (negotiation occurred).
-                  </p>
+                <div>
+                  <Label>Valid Until</Label>
+                  <Input type="date" value={ctx.quoteValidity} onChange={(e) => { ctx.setQuoteValidity(e.target.value); quoteValidateField("validity", e.target.value); }} />
+                  <FieldError error={quoteErrors.validity} />
                 </div>
-              )}
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+
+                <div className="border-t border-border pt-2.5">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-extrabold uppercase tracking-[0.06em] text-muted">Items</span>
+                    <Button type="button" variant="outline" size="sm" className="h-6 px-2 text-[11px] rounded-md" onClick={() => ctx.addLine(ctx.setQuoteLines)}><Plus size={12} weight="bold" /> Add</Button>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    {ctx.quoteLines.map((line, idx) => (
+                      <div key={idx} className="flex gap-1.5 items-center">
+                        <select
+                          className="flex-1 h-8 rounded-md border border-border bg-surface px-3 py-1.5 text-[11px] outline-none focus:ring-2 focus:ring-ring"
+                          value={line.productId}
+                          onChange={(e) => ctx.updateLine(idx, { productId: e.target.value }, ctx.setQuoteLines)}
+                        >
+                          <option value="">Select product</option>
+                          {ctx.activeProducts.map((p) => (
+                            <option key={p.id} value={p.id}>{p.name} — {formatCurrency(p.unit_price)}</option>
+                          ))}
+                        </select>
+                        <div className="flex items-center border border-border rounded-[6px] h-8 overflow-hidden shrink-0">
+                          <button type="button" onClick={() => ctx.updateLine(idx, { quantity: Math.max(1, (line.quantity || 1) - 1) }, ctx.setQuoteLines)} className="w-6 h-full flex items-center justify-center border-0 border-r border-border bg-transparent text-muted cursor-pointer text-xs font-bold">−</button>
+                          <input type="number" className="w-8 h-full text-center text-[11px] border-none outline-none font-bold bg-transparent" value={line.quantity || 1} onChange={(e) => ctx.updateLine(idx, { quantity: Math.max(1, Number(e.target.value) || 1) }, ctx.setQuoteLines)} />
+                          <button type="button" onClick={() => ctx.updateLine(idx, { quantity: (line.quantity || 1) + 1 }, ctx.setQuoteLines)} className="w-6 h-full flex items-center justify-center border-0 border-l border-border bg-transparent text-muted cursor-pointer text-xs font-bold">+</button>
+                        </div>
+                        <Button type="button" variant="ghost" size="icon-xs" className="text-danger shrink-0" onClick={() => ctx.removeLine(idx, ctx.setQuoteLines)}><Trash size={12} weight="bold" /></Button>
+                      </div>
+                    ))}
+                  </div>
+                  <FieldError error={quoteErrors.lines} />
+                </div>
+                <div className="flex justify-between items-center border-t border-border pt-2.5">
+                  <div>
+                    <div className="text-[10px] font-extrabold uppercase tracking-[0.06em] text-muted">Total</div>
+                    <div className="text-lg font-extrabold font-[family-name:var(--font-head)]">
+                      {formatCurrency(
+                        ctx.quoteLines.reduce((sum, l) => {
+                          const p = ctx.activeProducts.find((pp) => String(pp.id) === String(l.productId));
+                          return sum + (p ? p.unit_price * (l.quantity || 1) : 0);
+                        }, 0) - ctx.quoteDiscount + ctx.quoteShipping
+                      )}
+                    </div>
+                  </div>
+                  <Button type="submit" size="sm"><PaperPlaneTilt size={13} weight="bold" /> Generate</Button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

@@ -15,9 +15,9 @@ export default function AdminTab({
   manageUser,
 }: AdminTabProps) {
   return (
-    <div className="space-y-6 animate-enter w-full h-full">
+    <div className="space-y-5 animate-enter w-full h-full">
       <div>
-        <span className="eyebrow">Platform control</span>
+        <span className="inline-flex items-center gap-[7px] text-[10.5px] font-extrabold tracking-[0.15em] uppercase text-primary border border-primary-border bg-primary-soft rounded-full py-[5px] px-3">Platform control</span>
         <h2 className="mt-1.5 text-[28px] font-extrabold tracking-tight text-foreground text-balance">Admin Sphere</h2>
       </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -31,19 +31,19 @@ export default function AdminTab({
       </div>
       <div className="flex flex-wrap gap-2">
         <input
-          className="soft-input max-w-60"
+          className="w-full border border-border-strong bg-surface rounded-[var(--radius-ctrl)] py-[0.6rem] px-[0.8rem] text-text text-[13.5px] focus:outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)] placeholder:text-faint max-w-60"
           placeholder="User numeric ID"
           value={manageUserId}
           onChange={(e) => setManageUserId(e.target.value)}
         />
         <button
-          className="soft-button cursor-pointer"
+          className="border-none rounded-[var(--radius-ctrl)] py-[0.6rem] px-4 text-on-primary bg-primary cursor-pointer font-bold transition-[background-color,box-shadow] hover:bg-primary-hover hover:shadow-md"
           onClick={() => manageUser("suspend")}
         >
           Suspend
         </button>
         <button
-          className="soft-button cursor-pointer"
+          className="border-none rounded-[var(--radius-ctrl)] py-[0.6rem] px-4 text-on-primary bg-primary cursor-pointer font-bold transition-[background-color,box-shadow] hover:bg-primary-hover hover:shadow-md"
           onClick={() => manageUser("activate")}
         >
           Activate

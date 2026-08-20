@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { X } from "@/components/icons";
+import { X } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
 interface ModalProps {
@@ -15,7 +15,16 @@ interface ModalProps {
   children: React.ReactNode;
 }
 
-function Modal({ open, onClose, title, description, position = "center", className, footer, children }: ModalProps) {
+function Modal({
+  open,
+  onClose,
+  title,
+  description,
+  position = "center",
+  className,
+  footer,
+  children,
+}: ModalProps) {
   const ref = React.useRef<HTMLDivElement>(null);
   const titleId = React.useId();
 
@@ -62,7 +71,8 @@ function Modal({ open, onClose, title, description, position = "center", classNa
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = "";
-      if (previous && typeof previous.focus === "function") previous.focus();
+      if (previous && typeof previous.focus === "function")
+        previous.focus();
     };
   }, [open, onClose]);
 
@@ -71,13 +81,15 @@ function Modal({ open, onClose, title, description, position = "center", classNa
   return (
     <div
       className={cn(
-        "fixed inset-0 z-50 flex p-4",
-        position === "right" ? "items-stretch justify-end p-0 sm:p-4" : "items-center justify-center",
+        "fixed inset-0 z-500 flex p-3 sm:p-5",
+        position === "right"
+          ? "items-stretch justify-end p-0 sm:p-5"
+          : "items-center justify-center",
       )}
       role="presentation"
     >
       <div
-        className="absolute inset-0 bg-[rgba(26,29,35,0.42)] backdrop-blur-[3px]"
+        className="absolute inset-0 bg-[rgba(20,22,27,0.5)] backdrop-blur-[8px]"
         onClick={onClose}
         aria-hidden="true"
       />
@@ -88,22 +100,24 @@ function Modal({ open, onClose, title, description, position = "center", classNa
         aria-labelledby={title ? titleId : undefined}
         tabIndex={-1}
         className={cn(
-          "relative z-10 w-full rounded-[14px] border border-border bg-card p-6 shadow-[var(--shadow-soft)] outline-none",
-          position === "right" && "h-full max-w-xl rounded-none sm:h-[90vh] sm:rounded-l-2xl sm:rounded-r-none",
+          "relative z-10 w-full max-w-[430px] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-[18px] bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-lg)] outline-none animate-[riseIn_0.18s_ease_both] sm:max-h-[calc(100dvh-2.5rem)]",
+          position === "right" &&
+            "h-full max-h-none max-w-xl rounded-none sm:h-full sm:rounded-l-[18px] sm:rounded-r-none",
           className,
         )}
       >
         {title && (
-          <div className="mb-4 flex items-start justify-between gap-4">
+          <div className="flex items-start justify-between gap-4 px-[22px] py-[18px] border-b border-[var(--border)]">
             <div>
               <h3
                 id={titleId}
-                className="text-base font-semibold text-foreground"
+                className="text-[14.5px] font-bold"
+                style={{ fontFamily: "var(--font-head)" }}
               >
                 {title}
               </h3>
               {description && (
-                <p className="mt-0.5 text-xs text-[hsl(var(--muted-foreground))]">
+                <p className="mt-0.5 text-xs text-[var(--muted)]">
                   {description}
                 </p>
               )}
@@ -112,15 +126,17 @@ function Modal({ open, onClose, title, description, position = "center", classNa
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="w-9 h-9 inline-flex items-center justify-center rounded-[9px] text-muted transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text shrink-0"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" weight="regular" />
             </button>
           </div>
         )}
-        {children}
+        <div className="px-[22px] py-[14px] pb-5">
+          {children}
+        </div>
         {footer && (
-          <div className="-mx-6 -mb-6 mt-6 flex justify-end gap-2 rounded-b-[14px] border-t border-[hsl(var(--border))] bg-[hsl(var(--secondary))] px-6 py-4">
+          <div className="flex justify-end gap-2 border-t border-[var(--border)] bg-[var(--surface-2)] px-[22px] py-4">
             {footer}
           </div>
         )}

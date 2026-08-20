@@ -15,6 +15,7 @@ export type MainTab =
   | "notifications"
   | "search"
   | "products"
+  | "customers"
   | "admin";
 
 // ---------------------------------------------------------------------------

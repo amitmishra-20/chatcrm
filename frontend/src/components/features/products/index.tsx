@@ -1,112 +1,80 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { createPortal } from "react-dom";
+import { cn } from "@/lib/utils";
 import {
-  Pencil,
-  Eye,
-  EyeOff,
-  Trash2,
-  ImagePlus,
-  Upload,
-  AlertTriangle,
-  AlertCircle,
-  History,
-  TrendingUp,
-  Plus,
-  Minus,
   Package,
-  Search,
-} from "@/components/icons";
+  Receipt,
+  Warning,
+  MinusCircle,
+  TrendUp,
+  MagnifyingGlass,
+  PencilSimple,
+  Trash,
+  Upload,
+  Plus,
+  Eye,
+  EyeSlash,
+  ClockCounterClockwise,
+  Minus,
+  X,
+} from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Card, CardHeader, CardContent, CardTitle } from "@/components/ui/card";
-import { Badge as UiBadge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Modal } from "@/components/ui/modal";
+import { useAppContext } from "@/contexts/AppContext";
+import { formatCurrency, statusTone, notifySuccess, notifyError } from "@/lib/helpers";
+import { apiUrl } from "@/lib/api";
 import type { Product, StockAdjustmentLog, ProductForm, ChatCardProduct } from "@/types";
+import { productSchema, stockAdjustSchema } from "@/lib/validation";
+import { useFormValidation } from "@/hooks/useFormValidation";
+import { FieldError } from "@/components/ui/field-error";
 
-interface ProductsTabProps {
-  role: string;
-  products: Product[];
-  filteredProducts: Product[];
-  pagedProducts: Product[];
-  productSearchText: string;
-  setProductSearchText: (val: string) => void;
-  productCategoryFilter: string;
-  setProductCategoryFilter: (val: string) => void;
-  productCategories: string[];
-  productStatusFilter: string;
-  setProductStatusFilter: (val: string) => void;
-  productStockFilter: string;
-  setProductStockFilter: (val: string) => void;
-  productPage: number;
-  setProductPage: React.Dispatch<React.SetStateAction<number>>;
-  productPageCount: number;
-  productPageSize: number;
-  showAddProductForm: boolean;
-  toggleAddProductForm: () => void;
-  editingProduct: Product | null;
-  productForm: ProductForm;
-  setProductForm: React.Dispatch<React.SetStateAction<ProductForm>>;
-  productImageFile: File | null;
-  setProductImageFile: (val: File | null) => void;
-  uploadingProductImage: boolean;
-  saveProduct: (e: React.FormEvent) => void;
-  startEditProduct: (p: Product) => void;
-  updateProductStatus: (id: number, active: boolean) => void;
-  deleteProduct: (id: number) => void;
-  requestQuotationForProduct: (p: Product | ChatCardProduct) => Promise<void>;
-  formatCurrency: (value: number) => string;
-  statusTone: (status: string) => "success" | "warning" | "danger" | "secondary";
-  apiUrl: (path: string) => string;
-  onBulkUploadSuccess: () => void;
-  token: string;
-  notifySuccess: (msg: string) => void;
-  notifyError: (msg: string) => void;
+const GRADIENTS = [
+  ["#9CC46A", "#6D9C3B"],
+  ["#D9A066", "#B97A3F"],
+  ["#E7B84B", "#C99A2E"],
+  ["#7FBFD9", "#4E93B9"],
+  ["#C9B17F", "#A58A52"],
+  ["#B8A66F", "#95804A"],
+  ["#D9806E", "#B95A48"],
+  ["#8AC6A8", "#5FA882"],
+  ["#B488D9", "#9060C0"],
+  ["#7BA7FF", "#4A7AD9"],
+];
+
+function hashName(name: string): number {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) {
+    h = ((h << 5) - h + name.charCodeAt(i)) | 0;
+  }
+  return Math.abs(h);
 }
 
-export default function ProductsTab({
-  role,
-  products,
-  filteredProducts,
-  pagedProducts,
-  productSearchText,
-  setProductSearchText,
-  productCategoryFilter,
-  setProductCategoryFilter,
-  productCategories,
-  productStatusFilter,
-  setProductStatusFilter,
-  productStockFilter,
-  setProductStockFilter,
-  productPage,
-  setProductPage,
-  productPageCount,
-  productPageSize,
-  showAddProductForm,
-  toggleAddProductForm,
-  editingProduct,
-  productForm,
-  setProductForm,
-  productImageFile,
-  setProductImageFile,
-  uploadingProductImage,
-  saveProduct,
-  startEditProduct,
-  updateProductStatus,
-  deleteProduct,
-  requestQuotationForProduct,
-  formatCurrency,
-  statusTone,
-  apiUrl,
-  onBulkUploadSuccess,
-  token,
-  notifySuccess,
-  notifyError,
-}: ProductsTabProps) {
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return name.slice(0, 2).toUpperCase();
+}
+
+function getGradient(name: string): string {
+  const g = GRADIENTS[hashName(name) % GRADIENTS.length];
+  return `linear-gradient(135deg, ${g[0]}, ${g[1]})`;
+}
+
+export default function ProductsTab() {
+  const ctx = useAppContext();
+  const productValidation = useFormValidation(productSchema);
+  const stockValidation = useFormValidation(stockAdjustSchema);
+
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [uploadingCsv, setUploadingCsv] = useState(false);
+  const [showAddForm, setShowAddForm] = useState(false);
 
-  // Inventory KPI State
   const [kpis, setKpis] = useState<{
     total_products: number;
     total_valuation: number;
@@ -114,25 +82,21 @@ export default function ProductsTab({
     out_of_stock_count: number;
   } | null>(null);
 
-  // Quick Adjustment Modal State
   const [adjustingProduct, setAdjustingProduct] = useState<Product | null>(null);
   const [adjustQty, setAdjustQty] = useState<number>(1);
   const [adjustType, setAdjustType] = useState<string>("restock");
   const [adjustReason, setAdjustReason] = useState<string>("");
   const [submittingAdjustment, setSubmittingAdjustment] = useState(false);
 
-  // Stock Log History Drawer State
   const [historyProduct, setHistoryProduct] = useState<Product | null>(null);
   const [stockLogs, setStockLogs] = useState<StockAdjustmentLog[]>([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
 
   const loadKpis = useCallback(async () => {
-    if (!token || role !== "business") return;
+    if (!ctx.token || ctx.role !== "business") return;
     try {
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/products/inventory/kpis`, {
-        headers: {
-          "Authorization": `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${ctx.token}` },
       });
       if (res.ok) {
         const data = await res.json();
@@ -141,37 +105,44 @@ export default function ProductsTab({
     } catch (e) {
       console.error("Failed to load inventory KPIs", e);
     }
-  }, [token, role]);
+  }, [ctx.token, ctx.role]);
 
   useEffect(() => {
     loadKpis();
-  }, [loadKpis, products]);
+  }, [loadKpis, ctx.products]);
+
+  const stockCounts = useMemo(() => {
+    let inStock = 0;
+    let lowStock = 0;
+    let outOfStock = 0;
+    for (const p of ctx.products) {
+      const threshold = p.low_stock_threshold || 5;
+      if (p.available_quantity <= 0) outOfStock++;
+      else if (p.available_quantity <= threshold) lowStock++;
+      else inStock++;
+    }
+    return { total: ctx.products.length, inStock, lowStock, outOfStock };
+  }, [ctx.products]);
 
   const handleCsvUpload = async (e: { preventDefault: () => void }) => {
     e.preventDefault();
     if (!csvFile) return;
-
     setUploadingCsv(true);
     const formData = new FormData();
     formData.append("file", csvFile);
-
     try {
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/products/bulk-upload`, {
         method: "POST",
-        headers: {
-          "Authorization": `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${ctx.token}` },
         body: formData,
       });
-
       if (!res.ok) {
         const text = await res.text();
         throw new Error(text || "Upload failed");
       }
-
       notifySuccess("Products imported successfully!");
       setCsvFile(null);
-      onBulkUploadSuccess();
+      ctx.authedLoad();
       loadKpis();
     } catch (err) {
       notifyError(err instanceof Error ? err.message : "CSV upload failed");
@@ -182,37 +153,27 @@ export default function ProductsTab({
 
   const handleQuickAdjust = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!adjustingProduct || !token) return;
-
+    if (!adjustingProduct || !ctx.token) return;
+    const ok = stockValidation.validate({ quantity: Number(adjustQty) || 0, adjustment_type: adjustType, reason: adjustReason || "" });
+    if (!ok) return;
     setSubmittingAdjustment(true);
     try {
-      const isNegative = adjustType === "damaged" || adjustType === "sold" || adjustType === "audit_correction" && adjustQty < 0;
+      const isNegative = adjustType === "damaged" || adjustType === "sold" || (adjustType === "audit_correction" && adjustQty < 0);
       const finalQty = isNegative ? -Math.abs(adjustQty) : Math.abs(adjustQty);
-
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/products/${adjustingProduct.id}/stock-adjust`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          quantity_changed: finalQty,
-          adjustment_type: adjustType,
-          reason: adjustReason.trim() || undefined,
-        }),
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${ctx.token}` },
+        body: JSON.stringify({ quantity_changed: finalQty, adjustment_type: adjustType, reason: adjustReason.trim() || undefined }),
       });
-
       if (!res.ok) {
         const data = await res.json();
         throw new Error(data.detail || "Stock adjustment failed");
       }
-
       notifySuccess("Stock updated successfully!");
       setAdjustingProduct(null);
       setAdjustQty(1);
       setAdjustReason("");
-      
-      onBulkUploadSuccess();
+      ctx.authedLoad();
       loadKpis();
     } catch (err) {
       notifyError(err instanceof Error ? err.message : "Failed to adjust stock");
@@ -227,9 +188,7 @@ export default function ProductsTab({
     setStockLogs([]);
     try {
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/products/${product.id}/stock-logs`, {
-        headers: {
-          "Authorization": `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${ctx.token}` },
       });
       if (res.ok) {
         const data = await res.json();
@@ -242,720 +201,554 @@ export default function ProductsTab({
     }
   };
 
+  const resetFilters = () => {
+    ctx.setProductSearchText("");
+    ctx.setProductCategoryFilter("all");
+    ctx.setProductStatusFilter("all");
+    ctx.setProductStockFilter("all");
+    ctx.setProductPage(1);
+  };
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <span className="eyebrow">Catalogue & stock</span>
-          <h2 className="text-[28px] font-extrabold tracking-tight text-foreground">Inventory Management</h2>
-          <p className="text-xs text-muted-foreground">Manage products, monitor low stock items, and track audit adjustment logs.</p>
+    <div className="flex flex-col gap-5">
+      {/* ── KPI Grid ── */}
+      {ctx.role === "business" && kpis && (
+        <div className="grid grid-cols-4 gap-5 max-xl:grid-cols-2 max-lg:grid-cols-1">
+          <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden max-md:text-[26px]">
+            <div className="flex items-center justify-between">
+              <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-success-soft text-success">
+                <Package size={18} weight="fill" />
+              </span>
+            </div>
+            <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Total products</div>
+            <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums">{kpis.total_products}</div>
+            <p className="text-muted text-[12.5px] mt-1.5">across {ctx.productCategories.length} categories</p>
+          </div>
+
+          <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden max-md:text-[26px]">
+            <div className="flex items-center justify-between">
+              <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-primary-soft text-primary">
+                <Receipt size={18} weight="fill" />
+              </span>
+            </div>
+            <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Catalog value</div>
+            <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums">{formatCurrency(kpis.total_valuation)}</div>
+            <p className="text-muted text-[12.5px] mt-1.5">at retail price</p>
+          </div>
+
+          <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden max-md:text-[26px]">
+            <div className="flex items-center justify-between">
+              <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-warning-soft text-warning">
+                <Warning size={18} weight="fill" />
+              </span>
+            </div>
+            <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Low stock</div>
+            <div className={cn("text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums", kpis.low_stock_count > 0 && "text-warning")}>
+              {kpis.low_stock_count}
+            </div>
+            <p className="text-muted text-[12.5px] mt-1.5">reorder soon</p>
+          </div>
+
+          <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden max-md:text-[26px]">
+            <div className="flex items-center justify-between">
+              <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-danger-soft text-danger">
+                <MinusCircle size={18} weight="fill" />
+              </span>
+            </div>
+            <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Out of stock</div>
+            <div className={cn("text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums", kpis.out_of_stock_count > 0 && "text-danger")}>
+              {kpis.out_of_stock_count}
+            </div>
+            <p className="text-muted text-[12.5px] mt-1.5">needs restock</p>
+          </div>
+        </div>
+      )}
+
+      {/* ── Add / Edit Modal ── */}
+      {ctx.showAddProductForm && ctx.role === "business" && createPortal(
+        <div className="fixed inset-0 z-[500] flex p-5 items-center justify-center bg-[rgba(20,22,27,0.5)]" onClick={(e) => { if (e.target === e.currentTarget) { setShowAddForm(false); ctx.toggleAddProductForm(); } }}>
+          <div className="h-[75vh] max-h-[700px] flex flex-col w-full min-w-0 max-w-[700px] bg-surface border border-border rounded-[18px] shadow-lg overflow-hidden">
+            <div className="flex items-center justify-between py-[18px] px-[22px] border-b border-border">
+              <div className="flex items-center gap-3.5">
+                <b className="text-[14.5px] font-bold font-[family-name:var(--font-head)]">{ctx.editingProduct ? "Edit product" : "Add products"}</b>
+                {!ctx.editingProduct && (
+                  <div className="inline-flex items-center gap-0.5 bg-surface-2 border border-border rounded-full p-[3px]">
+                    <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", showAddForm && "bg-surface text-text shadow-sm")} onClick={() => setShowAddForm(true)}>Add manually</button>
+                    <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", !showAddForm && "bg-surface text-text shadow-sm")} onClick={() => setShowAddForm(false)}>Import CSV</button>
+                  </div>
+                )}
+              </div>
+              <button className="w-9 h-9 inline-flex items-center justify-center rounded-[9px] text-muted transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => { setShowAddForm(false); ctx.toggleAddProductForm(); }}>
+                <X size={16} weight="bold" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto overscroll-contain flex-1 min-h-0">
+              {showAddForm ? (
+                <form onSubmit={(e) => { e.preventDefault(); const ok = productValidation.validate({ name: ctx.productForm.name, product_id: ctx.productForm.product_id, category: ctx.productForm.category, subcategory: ctx.productForm.subcategory || "", variants: ctx.productForm.variants || "", description: ctx.productForm.description, sku_code: ctx.productForm.sku_code, barcode: ctx.productForm.barcode || "", unit_price: Number(ctx.productForm.unit_price) || 0, tax_percentage: Number(ctx.productForm.tax_percentage) || 0, available_quantity: Number(ctx.productForm.available_quantity) || 0, low_stock_threshold: ctx.productForm.low_stock_threshold ? Number(ctx.productForm.low_stock_threshold) : undefined }); if (!ok) return; ctx.saveProduct(e); }} className="flex flex-col gap-0">
+                  {/* ── Product Identity ── */}
+                  <div className="bg-surface border border-border rounded-[var(--radius-card)] p-[22px]">
+                    <div className="flex items-center gap-2.5 mb-5">
+                      <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-primary-soft text-primary"><Package size={16} weight="fill" /></span>
+                      <div>
+                        <div className="text-sm font-extrabold text-text font-[family-name:var(--font-head)]">Product Identity</div>
+                        <div className="text-xs text-muted mt-0.5">Basic details about the product</div>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-4">
+                      <div className="mb-[18px] last:mb-0">
+                        <Label>Product Name *</Label>
+                        <Input required placeholder="iPhone 15 Pro Max" value={ctx.productForm.name || ""} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, name: e.target.value }); productValidation.validateField("name", e.target.value); }} />
+                        <FieldError error={productValidation.errors.name} />
+                      </div>
+                      <div className="mb-[18px] last:mb-0">
+                        <Label>Unique Code ID *</Label>
+                        <Input required placeholder="iphone15" value={ctx.productForm.product_id || ""} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, product_id: e.target.value.trim() }); productValidation.validateField("product_id", e.target.value.trim()); }} />
+                        <FieldError error={productValidation.errors.product_id} />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-4">
+                      <div className="mb-[18px] last:mb-0">
+                        <Label>Category *</Label>
+                        <Input required placeholder="Electronics" value={ctx.productForm.category || ""} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, category: e.target.value }); productValidation.validateField("category", e.target.value); }} />
+                        <FieldError error={productValidation.errors.category} />
+                      </div>
+                      <div className="mb-[18px] last:mb-0">
+                        <Label>Subcategory</Label>
+                        <Input placeholder="Smartphones" value={ctx.productForm.subcategory || ""} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, subcategory: e.target.value }); productValidation.validateField("subcategory", e.target.value); }} />
+                        <FieldError error={productValidation.errors.subcategory} />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-4">
+                      <div className="mb-[18px] last:mb-0">
+                        <Label>Variant / Size / Color</Label>
+                        <Input placeholder="e.g. 256GB / Midnight Black" value={ctx.productForm.variants || ""} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, variants: e.target.value }); productValidation.validateField("variants", e.target.value); }} />
+                        <FieldError error={productValidation.errors.variants} />
+                      </div>
+                      <div className="mb-[18px] last:mb-0">
+                        <Label>Description *</Label>
+                        <Textarea
+                          className="min-h-[90px]"
+                          required
+                          placeholder="Write a short product description"
+                          rows={3}
+                          value={ctx.productForm.description || ""}
+                          onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, description: e.target.value }); productValidation.validateField("description", e.target.value); }}
+                        />
+                        <FieldError error={productValidation.errors.description} />
+                      </div>
+                    </div>
+                    {/* Compact image upload */}
+                    <div className="mb-[18px] last:mb-0">
+                      <Label>Product Image</Label>
+                      {ctx.productImageFile ? (
+                        <div className="flex items-center gap-3 p-2.5 px-3.5 border border-border rounded-[var(--radius-ctrl)] bg-surface-2">
+                          <div className="h-11 w-11 rounded-[10px] overflow-hidden shrink-0 border border-border">
+                            <img src={URL.createObjectURL(ctx.productImageFile)} alt="Preview" className="h-full w-full object-cover" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-xs font-bold text-text overflow-hidden text-ellipsis whitespace-nowrap">{ctx.productImageFile.name}</div>
+                            <div className="text-[11px] text-muted">{(ctx.productImageFile.size / 1024).toFixed(1)} KB</div>
+                          </div>
+                          <button type="button" className="w-9 h-9 inline-flex items-center justify-center rounded-[9px] text-danger transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => ctx.setProductImageFile(null)}>
+                            <X size={14} weight="bold" />
+                          </button>
+                        </div>
+                      ) : (
+                        <label className="flex items-center gap-3 p-2.5 px-3.5 border border-dashed border-border-strong rounded-[var(--radius-ctrl)] bg-surface-2 cursor-pointer transition-[border-color] duration-150">
+                          <input type="file" accept="image/*" className="hidden" onChange={(e) => ctx.setProductImageFile(e.target.files?.[0] || null)} />
+                          <div className="h-9 w-9 rounded-[9px] bg-primary-soft flex items-center justify-center text-primary shrink-0">
+                            <Upload size={16} weight="bold" />
+                          </div>
+                          <div>
+                            <div className="text-xs font-bold text-text">Click to upload</div>
+                            <div className="text-[11px] text-muted">PNG, JPG, or WebP · Max 5 MB</div>
+                          </div>
+                        </label>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* ── Identifiers ── */}
+                  <div className="bg-surface border border-border rounded-[var(--radius-card)] p-[22px] mt-4">
+                    <div className="flex items-center gap-2.5 mb-5">
+                      <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-warning-soft text-warning"><Receipt size={16} weight="fill" /></span>
+                      <div>
+                        <div className="text-sm font-extrabold text-text font-[family-name:var(--font-head)]">Identifiers</div>
+                        <div className="text-xs text-muted mt-0.5">SKU, barcode, and tracking codes</div>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-4">
+                      <div className="mb-[18px] last:mb-0">
+                        <Label>SKU Reference *</Label>
+                        <Input required placeholder="SKU-MOB-01" value={ctx.productForm.sku_code || ""} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, sku_code: e.target.value }); productValidation.validateField("sku_code", e.target.value); }} />
+                        <FieldError error={productValidation.errors.sku_code} />
+                      </div>
+                      <div className="mb-[18px] last:mb-0">
+                        <Label>Barcode / EAN</Label>
+                        <Input placeholder="8901234567890" value={ctx.productForm.barcode || ""} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, barcode: e.target.value }); productValidation.validateField("barcode", e.target.value); }} />
+                        <FieldError error={productValidation.errors.barcode} />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* ── Pricing & Inventory ── */}
+                  <div className="bg-surface border border-border rounded-[var(--radius-card)] p-[22px] mt-4">
+                    <div className="flex items-center gap-2.5 mb-5">
+                      <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-success-soft text-success"><TrendUp size={16} weight="fill" /></span>
+                      <div>
+                        <div className="text-sm font-extrabold text-text font-[family-name:var(--font-head)]">Pricing &amp; Inventory</div>
+                        <div className="text-xs text-muted mt-0.5">Set price, tax, and stock levels</div>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-4">
+                      <div className="mb-[18px] last:mb-0">
+                        <Label>Unit Price *</Label>
+                        <div className="relative">
+                          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[13px] font-bold text-faint pointer-events-none">₹</span>
+                          <Input required type="number" min={0} step="0.01" placeholder="0.00" className="pl-[30px]" value={ctx.productForm.unit_price || 0} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, unit_price: Number(e.target.value) }); productValidation.validateField("unit_price", Number(e.target.value)); }} />
+                        </div>
+                        <FieldError error={productValidation.errors.unit_price} />
+                      </div>
+                      <div className="mb-[18px] last:mb-0">
+                        <Label>Tax % *</Label>
+                        <div className="relative">
+                          <Input required type="number" min={0} step="0.01" placeholder="0" className="pr-[30px]" value={ctx.productForm.tax_percentage || 0} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, tax_percentage: Number(e.target.value) }); productValidation.validateField("tax_percentage", Number(e.target.value)); }} />
+                          <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[13px] font-bold text-faint pointer-events-none">%</span>
+                        </div>
+                        <FieldError error={productValidation.errors.tax_percentage} />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-4">
+                      <div className="mb-[18px] last:mb-0">
+                        <Label>Available Quantity *</Label>
+                        <Input required type="number" min={0} placeholder="0" value={ctx.productForm.available_quantity || 0} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, available_quantity: Number(e.target.value) }); productValidation.validateField("available_quantity", Number(e.target.value)); }} />
+                        <FieldError error={productValidation.errors.available_quantity} />
+                      </div>
+                      <div className="mb-[18px] last:mb-0">
+                        <Label>Low Stock Threshold</Label>
+                        <Input type="number" min={0} placeholder="5" value={ctx.productForm.low_stock_threshold || 5} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, low_stock_threshold: Number(e.target.value) }); productValidation.validateField("low_stock_threshold", Number(e.target.value)); }} />
+                        <FieldError error={productValidation.errors.low_stock_threshold} />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* ── Actions ── */}
+                  <div className="flex gap-2.5 mt-5 pt-[18px] border-t border-border">
+                    <Button variant="outline" type="button" className="flex-1 h-11" onClick={() => { setShowAddForm(false); ctx.toggleAddProductForm(); }}>Cancel</Button>
+                    <Button variant="default" type="submit" className="flex-1 h-11" disabled={ctx.uploadingProductImage}>
+                      {ctx.uploadingProductImage ? "Saving…" : ctx.editingProduct ? "Update Product" : "Save Product"}
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <div>
+                  <p className="text-muted text-[13px] mb-3.5">
+                    Upload a CSV with columns: name, category, unit_price, available_quantity, etc.
+                  </p>
+                  <label className="flex flex-col items-center justify-center p-7 px-5 border-2 border-dashed border-border rounded-xl cursor-pointer transition-[border-color] duration-150 bg-surface-2 hover:border-primary hover:bg-primary-soft">
+                    <Upload size={26} weight="bold" className="text-faint mb-2" />
+                    <span className="font-bold text-[13px] text-text">
+                      {csvFile ? csvFile.name : "Click to select CSV file"}
+                    </span>
+                    <span className="text-muted text-xs mt-1">
+                      {csvFile ? `${(csvFile.size / 1024).toFixed(1)} KB ready to upload` : "Supports .csv files only"}
+                    </span>
+                    <input type="file" accept=".csv" className="hidden" onChange={(e) => setCsvFile(e.target.files?.[0] || null)} />
+                  </label>
+                  {csvFile && (
+                    <div className="flex gap-2.5 mt-3.5">
+                      <Button variant="default" className="flex-1 h-11" onClick={handleCsvUpload} disabled={uploadingCsv}>
+                        {uploadingCsv ? "Uploading…" : "Upload CSV"}
+                      </Button>
+                      <Button variant="outline" className="h-11" onClick={() => setCsvFile(null)}>Remove</Button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* ── Toolbar ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="max-w-full overflow-x-auto [scrollbar-width:none] shrink-0">
+          <div className="inline-flex min-w-max items-center gap-0.5 bg-surface-2 border border-border rounded-full p-[3px]">
+          <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", ctx.productStockFilter === "all" && "bg-surface text-text shadow-sm")} onClick={() => { ctx.setProductStockFilter("all"); ctx.setProductPage(1); }}>
+            All <b>{stockCounts.total}</b>
+          </button>
+          <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", ctx.productStockFilter === "in-stock" && "bg-surface text-text shadow-sm")} onClick={() => { ctx.setProductStockFilter("in-stock"); ctx.setProductPage(1); }}>
+            In stock <b>{stockCounts.inStock}</b>
+          </button>
+          <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", ctx.productStockFilter === "low-stock" && "bg-surface text-text shadow-sm")} onClick={() => { ctx.setProductStockFilter("low-stock"); ctx.setProductPage(1); }}>
+            Low stock <b>{stockCounts.lowStock}</b>
+          </button>
+          <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", ctx.productStockFilter === "out-of-stock" && "bg-surface text-text shadow-sm")} onClick={() => { ctx.setProductStockFilter("out-of-stock"); ctx.setProductPage(1); }}>
+            Out of stock <b>{stockCounts.outOfStock}</b>
+          </button>
+          </div>
+        </div>
+        <div className="relative w-full sm:w-[280px] sm:flex-1">
+          <MagnifyingGlass className="absolute left-[13px] top-1/2 -translate-y-1/2 text-[18px] text-faint leading-none" size={18} weight="bold" />
+          <Input
+            className="h-10 pl-[38px] text-[13px]"
+            placeholder="Search products…"
+            value={ctx.productSearchText}
+            onChange={(e) => ctx.setProductSearchText(e.target.value)}
+          />
         </div>
       </div>
 
-      {/* KPI Cards */}
-      {role === "business" && kpis && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card className="border-border/70 shadow-sm">
-            <CardContent className="p-6 flex items-center justify-between">
-              <div className="space-y-1">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Total Products</p>
-                <p className="text-[26px] font-extrabold tabular-nums tracking-tight text-foreground">{kpis.total_products}</p>
-              </div>
-              <div className="p-3 bg-primary/[0.09] text-primary rounded-xl">
-                <Package className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
+      {/* ── Table Card ── */}
+      <div className="mt-5 overflow-hidden bg-surface border border-border rounded-[var(--radius-card)] shadow-sm">
+        <div className="overflow-x-auto [-webkit-overflow-scrolling:touch]">
+          <table className="w-full border-collapse min-w-max">
+            <thead>
+              <tr>
+                <th className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-faint pt-4 pb-2.5 px-4 text-left whitespace-nowrap">Product</th>
+                <th className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-faint pt-4 pb-2.5 px-4 text-left whitespace-nowrap">SKU</th>
+                <th className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-faint pt-4 pb-2.5 px-4 text-left whitespace-nowrap">Category</th>
+                <th className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-faint pt-4 pb-2.5 px-4 whitespace-nowrap text-right">Price</th>
+                <th className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-faint pt-4 pb-2.5 px-4 whitespace-nowrap text-right">Stock</th>
+                <th className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-faint pt-4 pb-2.5 px-4 whitespace-nowrap text-right">Status</th>
+                <th className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-faint pt-4 pb-2.5 px-4 whitespace-nowrap text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="transition-colors [&>tr]:hover:bg-surface-2">
+              {ctx.pagedProducts.map((product) => {
+                const threshold = product.low_stock_threshold || 5;
+                const isLowStock = product.available_quantity > 0 && product.available_quantity <= threshold;
+                const isOutOfStock = product.available_quantity <= 0;
+                const stockColor = isOutOfStock
+                  ? "var(--danger)"
+                  : isLowStock
+                    ? "var(--warning)"
+                    : "var(--muted)";
+                const chipVariant = isOutOfStock
+                  ? "danger"
+                  : isLowStock
+                    ? "warning"
+                    : "success";
+                const chipLabel = isOutOfStock
+                  ? "Out of stock"
+                  : isLowStock
+                    ? "Low stock"
+                    : "In stock";
 
-          <Card className="border-border/70 shadow-sm">
-            <CardContent className="p-6 flex items-center justify-between">
-              <div className="space-y-1">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Total Valuation</p>
-                <p className="text-[26px] font-extrabold tabular-nums tracking-tight text-foreground">{formatCurrency(kpis.total_valuation)}</p>
-              </div>
-              <div className="p-3 bg-success/[0.12] text-success rounded-xl">
-                <TrendingUp className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border/70 shadow-sm">
-            <CardContent className="p-6 flex items-center justify-between">
-              <div className="space-y-1">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Low Stock Warning</p>
-                <p className={`text-[26px] font-extrabold tabular-nums tracking-tight ${kpis.low_stock_count > 0 ? "text-warning" : "text-foreground"}`}>
-                  {kpis.low_stock_count}
-                </p>
-              </div>
-              <div className={`p-3 rounded-xl ${kpis.low_stock_count > 0 ? "bg-warning/[0.12] text-warning" : "bg-muted text-muted-foreground"}`}>
-                <AlertTriangle className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-border/70 shadow-sm">
-            <CardContent className="p-6 flex items-center justify-between">
-              <div className="space-y-1">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Out Of Stock</p>
-                <p className={`text-[26px] font-extrabold tabular-nums tracking-tight ${kpis.out_of_stock_count > 0 ? "text-destructive" : "text-foreground"}`}>
-                  {kpis.out_of_stock_count}
-                </p>
-              </div>
-              <div className={`p-3 rounded-xl ${kpis.out_of_stock_count > 0 ? "bg-destructive/[0.12] text-destructive" : "bg-muted text-muted-foreground"}`}>
-                <AlertCircle className="h-5 w-5" />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {/* CSV Import */}
-      {role === "business" && !showAddProductForm && (
-        <div className="flex flex-col gap-3 rounded-xl border border-border/70 bg-white px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-0.5">
-            <p className="text-sm font-bold text-foreground">CSV Bulk Import</p>
-            <p className="text-xs text-muted-foreground max-w-2xl">Upload product table containing columns: name, category, subcategory, unit_price, available_quantity, etc.</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <input
-              type="file"
-              accept=".csv"
-              onChange={(e) => setCsvFile(e.target.files?.[0] || null)}
-              className="block text-xs file:mr-2 file:rounded-lg file:border file:border-border file:bg-muted file:py-1.5 file:px-3 file:text-xs file:font-semibold file:text-foreground hover:file:bg-secondary/60 max-w-full"
-            />
-            <Button
-              size="sm"
-              onClick={(e) => handleCsvUpload(e)}
-              disabled={!csvFile || uploadingCsv}
-              className="w-full sm:w-auto"
-            >
-              <Upload className="h-3.5 w-3.5 mr-1" />
-              {uploadingCsv ? "Uploading..." : "Bulk Import"}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* Add / Edit Form */}
-      {showAddProductForm && role === "business" && (
-        <Card className="border-border shadow-xs animate-slide-down">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-[19px] font-bold tracking-tight text-foreground">
-              {editingProduct ? "Edit Product" : "Add New Product"}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={saveProduct} className="grid grid-cols-1 gap-x-3 gap-y-4 md:grid-cols-2">
-              <label className="space-y-1.5 text-[13px] font-semibold text-muted-foreground">
-                Unique Code ID *
-                <Input
-                  required
-                  placeholder="iphone15"
-                  value={productForm.product_id || ""}
-                  onChange={(e) =>
-                    setProductForm({
-                      ...productForm,
-                      product_id: e.target.value.trim(),
-                    })
-                  }
-                />
-              </label>
-              <label className="space-y-1.5 text-[13px] font-semibold text-muted-foreground">
-                Product Name *
-                <Input
-                  required
-                  placeholder="iPhone 15 Pro Max"
-                  value={productForm.name || ""}
-                  onChange={(e) =>
-                    setProductForm({
-                      ...productForm,
-                      name: e.target.value,
-                    })
-                  }
-                />
-              </label>
-              <label className="space-y-1.5 text-[13px] font-semibold text-muted-foreground">
-                Category *
-                <Input
-                  required
-                  placeholder="Electronics"
-                  value={productForm.category || ""}
-                  onChange={(e) =>
-                    setProductForm({
-                      ...productForm,
-                      category: e.target.value,
-                    })
-                  }
-                />
-              </label>
-              <label className="space-y-1.5 text-[13px] font-semibold text-muted-foreground">
-                Subcategory
-                <Input
-                  placeholder="Smartphones"
-                  value={productForm.subcategory || ""}
-                  onChange={(e) =>
-                    setProductForm({
-                      ...productForm,
-                      subcategory: e.target.value,
-                    })
-                  }
-                />
-              </label>
-              <label className="space-y-1.5 text-[13px] font-semibold text-muted-foreground">
-                SKU Reference *
-                <Input
-                  required
-                  placeholder="SKU-MOB-01"
-                  value={productForm.sku_code || ""}
-                  onChange={(e) =>
-                    setProductForm({
-                      ...productForm,
-                      sku_code: e.target.value,
-                    })
-                  }
-                />
-              </label>
-              <label className="space-y-1.5 text-[13px] font-semibold text-muted-foreground">
-                Barcode / EAN
-                <Input
-                  placeholder="8901234567890"
-                  value={productForm.barcode || ""}
-                  onChange={(e) =>
-                    setProductForm({
-                      ...productForm,
-                      barcode: e.target.value,
-                    })
-                  }
-                />
-              </label>
-              <label className="space-y-1.5 text-[13px] font-semibold text-muted-foreground md:col-span-2">
-                Description *
-                <Input
-                  required
-                  placeholder="Write a short product description"
-                  value={productForm.description || ""}
-                  onChange={(e) =>
-                    setProductForm({
-                      ...productForm,
-                      description: e.target.value,
-                    })
-                  }
-                />
-              </label>
-              <label className="space-y-1.5 text-[13px] font-semibold text-muted-foreground md:col-span-2">
-                Product Image Upload
-                <div className="flex flex-wrap items-center gap-3">
-                  <Input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) =>
-                      setProductImageFile(e.target.files?.[0] || null)
-                    }
-                  />
-                  <span className="text-xs text-muted-foreground">
-                    or paste external URL below
-                  </span>
-                </div>
-                {productImageFile && (
-                  <div className="mt-2 flex items-center gap-3 rounded-lg bg-muted p-2 text-xs text-muted-foreground">
-                    <ImagePlus className="h-4 w-4" />
-                    <span>{productImageFile.name}</span>
-                  </div>
-                )}
-                <Input
-                  placeholder="https://example.com/product-image.png"
-                  value={productForm.image_url || ""}
-                  onChange={(e) =>
-                    setProductForm({
-                      ...productForm,
-                      image_url: e.target.value,
-                    })
-                  }
-                />
-              </label>
-              <label className="space-y-1.5 text-[13px] font-semibold text-muted-foreground md:col-span-2">
-                Image Gallery Links (JSON or comma separated URLs)
-                <Input
-                  placeholder='["https://example.com/image2.png", "https://example.com/image3.png"]'
-                  value={productForm.image_gallery || ""}
-                  onChange={(e) =>
-                    setProductForm({
-                      ...productForm,
-                      image_gallery: e.target.value,
-                    })
-                  }
-                />
-              </label>
-              <label className="space-y-1.5 text-[13px] font-semibold text-muted-foreground">
-                Unit Price *
-                <Input
-                  required
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  placeholder="2499"
-                  value={productForm.unit_price || 0}
-                  onChange={(e) =>
-                    setProductForm({
-                      ...productForm,
-                      unit_price: Number(e.target.value),
-                    })
-                  }
-                />
-              </label>
-              <label className="space-y-1.5 text-[13px] font-semibold text-muted-foreground">
-                Tax % *
-                <Input
-                  required
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  placeholder="18"
-                  value={productForm.tax_percentage || 0}
-                  onChange={(e) =>
-                    setProductForm({
-                      ...productForm,
-                      tax_percentage: Number(e.target.value),
-                    })
-                  }
-                />
-              </label>
-              <label className="space-y-1.5 text-[13px] font-semibold text-muted-foreground">
-                Available Quantity *
-                <Input
-                  required
-                  type="number"
-                  min={0}
-                  placeholder="45"
-                  value={productForm.available_quantity || 0}
-                  onChange={(e) =>
-                    setProductForm({
-                      ...productForm,
-                      available_quantity: Number(e.target.value),
-                    })
-                  }
-                />
-              </label>
-              <label className="space-y-1.5 text-[13px] font-semibold text-muted-foreground">
-                Low Stock Warning Threshold
-                <Input
-                  required
-                  type="number"
-                  min={0}
-                  placeholder="5"
-                  value={productForm.low_stock_threshold || 5}
-                  onChange={(e) =>
-                    setProductForm({
-                      ...productForm,
-                      low_stock_threshold: Number(e.target.value),
-                    })
-                  }
-                />
-              </label>
-              <label className="space-y-1.5 text-[13px] font-semibold text-muted-foreground md:col-span-2">
-                Product Variants (JSON e.g. {"{\"Size\": [\"S\", \"M\"], \"Color\": [\"Blue\"]}"})
-                <Input
-                  placeholder='{"Storage": ["128GB", "256GB"], "Color": ["Titanium", "Gold"]}'
-                  value={productForm.variants || ""}
-                  onChange={(e) =>
-                    setProductForm({
-                      ...productForm,
-                      variants: e.target.value,
-                    })
-                  }
-                />
-              </label>
-              <div className="md:col-span-2 flex items-center gap-2">
-                <Button
-                  className="w-full font-semibold py-4"
-                  type="submit"
-                  disabled={uploadingProductImage}
-                >
-                  {uploadingProductImage
-                    ? "Uploading image and saving..."
-                    : "Save Product"}
-                </Button>
-                <Button type="button" variant="outline" onClick={toggleAddProductForm}>
-                  Cancel
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Main Table Card */}
-      <Card className="border-border/70 shadow-sm">
-        <CardContent className="space-y-3 p-6">
-          {/* Filters */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[220px] flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Search products…"
-                className="h-9 rounded-[10px] border-[hsl(var(--input))] bg-secondary/60 pl-9 text-xs"
-                value={productSearchText}
-                onChange={(e) => setProductSearchText(e.target.value)}
-              />
-            </div>
-            <select
-              className="h-9 cursor-pointer rounded-[10px] border border-[hsl(var(--input))] bg-white px-3 text-xs font-semibold text-[hsl(var(--foreground)/0.75)] focus:outline-none focus:ring-2 focus:ring-primary/20"
-              value={productCategoryFilter}
-              onChange={(e) => setProductCategoryFilter(e.target.value)}
-            >
-              <option value="all">All categories</option>
-              {productCategories.map((category) => (
-                <option key={category} value={category}>
-                  {category}
-                </option>
-              ))}
-            </select>
-            <select
-              className="h-9 cursor-pointer rounded-[10px] border border-[hsl(var(--input))] bg-white px-3 text-xs font-semibold text-[hsl(var(--foreground)/0.75)] focus:outline-none focus:ring-2 focus:ring-primary/20"
-              value={productStatusFilter}
-              onChange={(e) => setProductStatusFilter(e.target.value)}
-            >
-              <option value="all">All status</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
-            <select
-              className="h-9 cursor-pointer rounded-[10px] border border-[hsl(var(--input))] bg-white px-3 text-xs font-semibold text-[hsl(var(--foreground)/0.75)] focus:outline-none focus:ring-2 focus:ring-primary/20"
-              value={productStockFilter}
-              onChange={(e) => setProductStockFilter(e.target.value)}
-            >
-              <option value="all">Stock status</option>
-              <option value="in-stock">In Stock</option>
-              <option value="low-stock">Low Stock Alerts</option>
-              <option value="out-of-stock">Out Of Stock</option>
-            </select>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-9 text-xs"
-              onClick={() => {
-                setProductSearchText("");
-                setProductCategoryFilter("all");
-                setProductStatusFilter("all");
-                setProductStockFilter("all");
-                setProductPage(1);
-              }}
-            >
-              Reset
-            </Button>
-            {role === "business" && (
-              <Button size="sm" className="group h-9 gap-2.5 rounded-full pl-4 pr-1.5" onClick={toggleAddProductForm}>
-                Add product
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/25 transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:translate-x-0.5 group-hover:-translate-y-px group-hover:scale-105">
-                  <Plus className="h-3.5 w-3.5" />
-                </span>
-              </Button>
-            )}
-          </div>
-
-          {/* Table */}
-          <div className="overflow-x-auto rounded-xl border border-border bg-white">
-            <table className="min-w-full text-sm">
-              <thead className="sticky top-0 z-10 bg-white">
-                <tr>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">Product</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">Category</th>
-                  <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">Price</th>
-                  <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">Stock</th>
-                  <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">Status</th>
-                  <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pagedProducts.map((product) => {
-                  const isLowStock = product.available_quantity > 0 && product.available_quantity <= (product.low_stock_threshold || 5);
-                  const stockTone = product.available_quantity <= 0
-                    ? "text-destructive"
-                    : isLowStock
-                      ? "text-warning"
-                      : "text-success";
-                  return (
-                    <tr
-                      key={product.id}
-                      className="border-t border-border transition-colors hover:bg-muted"
-                    >
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-3">
-                          <div className="flex h-[34px] w-[34px] shrink-0 items-center justify-center overflow-hidden rounded-[9px] border border-border bg-muted text-primary">
-                            {product.image_url ? (
-                              <img
-                                src={
-                                  String(product.image_url).startsWith("http")
-                                    ? product.image_url
-                                    : apiUrl(product.image_url)
-                                }
-                                alt={product.name}
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <Package className="h-4 w-4" />
-                            )}
-                          </div>
-                          <div>
-                            <p className="text-[13px] font-semibold text-foreground">
-                              {product.name}
-                            </p>
-                            <p className="font-mono text-xs text-muted-foreground">
-                              {product.sku_code || product.product_id}
-                              {product.barcode && ` · ${product.barcode}`}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="space-y-0.5">
-                          <p className="text-[13px] font-medium text-[hsl(var(--foreground)/0.85)]">
-                            {product.category || "General"}
-                          </p>
-                          {product.subcategory && (
-                            <p className="text-xs text-muted-foreground italic">{product.subcategory}</p>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono text-[13px] font-semibold tabular-nums text-foreground">
-                        {formatCurrency(Number(product.unit_price || 0))}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex flex-col items-end gap-1">
-                          <div className="flex items-center gap-2 justify-end flex-wrap">
-                            <span className={`font-mono text-[13px] font-bold tabular-nums ${stockTone}`}>
-                              {product.available_quantity}
-                            </span>
-                            {isLowStock && (
-                              <span className="inline-flex rounded-full bg-warning/[0.12] px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-warning border border-warning/[0.3]">
-                                Low
-                              </span>
-                            )}
-                          </div>
-                          {role === "business" && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 rounded-[10px] px-1.5 text-xs text-primary bg-primary/[0.09] hover:bg-primary/[0.12]"
-                              onClick={() => {
-                                setAdjustingProduct(product);
-                                setAdjustQty(1);
-                                setAdjustType("restock");
-                                setAdjustReason("");
-                              }}
-                            >
-                              Quick Adjust
-                            </Button>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <UiBadge variant={statusTone(product.status)}>
-                          {product.status}
-                        </UiBadge>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex gap-1 justify-end">
-                          {role === "business" ? (
-                            <>
-                              <button
-                                className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                                onClick={() => startEditProduct(product)}
-                                title="Edit Product"
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </button>
-                              <button
-                                className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                                onClick={() => updateProductStatus(product.id, product.status !== "active")}
-                                title={product.status === "active" ? "Deactivate" : "Activate"}
-                              >
-                                {product.status === "active" ? (
-                                  <Eye className="h-4 w-4 text-success" />
-                                ) : (
-                                  <EyeOff className="h-4 w-4 text-muted-foreground" />
-                                )}
-                              </button>
-                              <button
-                                className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                                onClick={() => loadStockLogs(product)}
-                                title="Stock Logs Audit Trail"
-                              >
-                                <History className="h-4 w-4" />
-                              </button>
-                              <button
-                                className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/[0.1] hover:text-destructive"
-                                onClick={() => deleteProduct(product.id)}
-                                title="Delete Product"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            </>
+                return (
+                  <tr key={product.id}>
+                    <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border">
+                      <div className="flex items-center gap-3">
+                        <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center text-white font-extrabold text-xs shrink-0" style={{ background: getGradient(product.name) }}>
+                          {product.image_url ? (
+                            <img
+                              src={String(product.image_url).startsWith("http") ? product.image_url : apiUrl(product.image_url)}
+                              alt={product.name}
+                              className="h-full w-full object-cover rounded-[11px]"
+                            />
                           ) : (
-                            <Button variant="outline" size="sm" onClick={() => requestQuotationForProduct(product)}>
-                              Request Quote
-                            </Button>
+                            getInitials(product.name)
                           )}
+                        </span>
+                        <div>
+                          <div className="font-bold">{product.name}</div>
+                          <div className="text-faint text-[11.5px] mt-px">
+                            {product.category || "General"}
+                          </div>
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-                {!pagedProducts.length && (
-                  <tr>
-                    <td className="px-4 py-10 text-center" colSpan={6}>
-                      <div className="flex flex-col items-center gap-2">
-                        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                          <Package className="h-5 w-5" />
-                        </div>
-                        {filteredProducts.length ? (
+                      </div>
+                    </td>
+                    <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border">
+                      <span className="font-[family-name:var(--font-mono)] text-muted">
+                        {product.sku_code || product.product_id}
+                      </span>
+                    </td>
+                    <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border text-muted">
+                      {product.category || "General"}
+                    </td>
+                    <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border text-right">
+                      <span className="font-[family-name:var(--font-mono)] tabular-nums text-right font-bold">
+                        {formatCurrency(Number(product.unit_price || 0))}
+                      </span>
+                    </td>
+                    <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border text-right">
+                      <span className={cn("font-[family-name:var(--font-mono)] tabular-nums text-right", (isLowStock || isOutOfStock) && "font-bold")} style={{ color: stockColor }}>
+                        {product.available_quantity}
+                      </span>
+                    </td>
+                    <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border text-right">
+                      <Badge variant={chipVariant as "success" | "warning" | "danger"}>
+                        {chipLabel}
+                      </Badge>
+                    </td>
+                    <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border text-right">
+                      <div className="flex gap-1 justify-end">
+                        {ctx.role === "business" ? (
                           <>
-                            <p className="text-sm font-semibold text-foreground">No matching products</p>
-                            <p className="text-xs text-muted-foreground">Try adjusting your search or filters.</p>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="mt-2 h-8 rounded-[10px]"
-                              onClick={() => {
-                                setProductSearchText("");
-                                setProductCategoryFilter("all");
-                                setProductStatusFilter("all");
-                                setProductStockFilter("all");
-                                setProductPage(1);
-                              }}
+                            <button className="w-[30px] h-[30px] inline-flex items-center justify-center rounded-[9px] text-faint transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => ctx.startEditProduct(product)} title="Edit">
+                              <PencilSimple size={14} weight="bold" />
+                            </button>
+                            <button
+                              className="w-[30px] h-[30px] inline-flex items-center justify-center rounded-[9px] text-faint transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text"
+                              onClick={() => ctx.updateProductStatus(product.id, product.status !== "active")}
+                              title={product.status === "active" ? "Deactivate" : "Activate"}
                             >
-                              Clear filters
-                            </Button>
+                              {product.status === "active" ? (
+                                <Eye size={14} weight="bold" className="text-success" />
+                              ) : (
+                                <EyeSlash size={14} weight="bold" />
+                              )}
+                            </button>
+                            <button className="w-[30px] h-[30px] inline-flex items-center justify-center rounded-[9px] text-faint transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => loadStockLogs(product)} title="Stock History">
+                              <ClockCounterClockwise size={14} weight="bold" />
+                            </button>
+                            <button className="w-[30px] h-[30px] inline-flex items-center justify-center rounded-[9px] text-danger transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => ctx.deleteProduct(product.id)} title="Delete">
+                              <Trash size={14} weight="bold" />
+                            </button>
                           </>
                         ) : (
-                          <>
-                            <p className="text-sm font-semibold text-foreground">No products yet</p>
-                            <p className="text-xs text-muted-foreground">Add your first product to start quoting.</p>
-                            {role === "business" && (
-                              <Button size="sm" className="group mt-2 h-9 gap-2.5 rounded-full pl-4 pr-1.5" onClick={toggleAddProductForm}>
-                                Add product
-                                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/25 transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:translate-x-0.5 group-hover:-translate-y-px group-hover:scale-105">
-                                  <Plus className="h-3.5 w-3.5" />
-                                </span>
-                              </Button>
-                            )}
-                          </>
+                          <Button variant="outline" size="sm" onClick={() => ctx.requestQuotationForProduct(product)}>
+                            Request Quote
+                          </Button>
                         )}
                       </div>
                     </td>
                   </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                );
+              })}
 
-          {/* Pagination */}
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
-            <p>
-              Showing{" "}
-              {(productPage - 1) * productPageSize + (pagedProducts.length ? 1 : 0)}{" "}
-              to{" "}
-              {(productPage - 1) * productPageSize + pagedProducts.length}{" "}
-              of {filteredProducts.length} products
-            </p>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setProductPage((p) => Math.max(1, p - 1))}
-                disabled={productPage === 1}
-              >
-                Prev
-              </Button>
-              <span className="px-2">
-                {productPage} / {productPageCount}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setProductPage((p) => Math.min(productPageCount, p + 1))}
-                disabled={productPage === productPageCount || productPageCount === 0}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+              {!ctx.pagedProducts.length && (
+                <tr>
+                  <td className="text-[13px] align-middle border-t border-border text-center py-10 px-4" colSpan={7}>
+                    <div className="flex flex-col items-center gap-2.5">
+                      <div className="h-11 w-11 rounded-full bg-surface-2 flex items-center justify-center text-faint">
+                        <Package size={22} weight="bold" />
+                      </div>
+                      {ctx.filteredProducts.length ? (
+                        <>
+                          <p className="font-bold text-[13px]">No matching products</p>
+                          <p className="text-muted text-xs">Try adjusting your search or filters.</p>
+                          <Button variant="outline" size="sm" onClick={resetFilters}>Clear filters</Button>
+                        </>
+                      ) : (
+                        <>
+                          <p className="font-bold text-[13px]">No products yet</p>
+                          <p className="text-muted text-xs">Add your first product to start quoting.</p>
+                          {ctx.role === "business" && (
+                            <Button variant="default" size="sm" onClick={ctx.toggleAddProductForm}>
+                              <Plus size={14} weight="bold" /> Add product
+                            </Button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
 
-      {/* Stock Quick-Adjust Modal Overlay */}
+      {/* ── Pagination ── */}
+      <div className="flex items-center justify-between text-[13px] text-muted">
+        <span>
+          Showing {(ctx.productPage - 1) * ctx.productPageSize + (ctx.pagedProducts.length ? 1 : 0)} to{" "}
+          {(ctx.productPage - 1) * ctx.productPageSize + ctx.pagedProducts.length} of {ctx.filteredProducts.length} products
+        </span>
+        <div className="flex items-center gap-1.5">
+          <Button variant="outline" size="sm" onClick={() => ctx.setProductPage((p) => Math.max(1, p - 1))} disabled={ctx.productPage === 1}>
+            Prev
+          </Button>
+          <span className="px-2">{ctx.productPage} / {ctx.productPageCount}</span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => ctx.setProductPage((p) => Math.min(ctx.productPageCount, p + 1))}
+            disabled={ctx.productPage === ctx.productPageCount || ctx.productPageCount === 0}
+          >
+            Next
+          </Button>
+        </div>
+      </div>
+
+      {/* ── Stock Quick-Adjust Modal ── */}
       {adjustingProduct && (
         <Modal open onClose={() => setAdjustingProduct(null)} title="Quick Adjust Stock" className="max-w-md">
-          <p className="-mt-3 mb-3 text-xs text-muted-foreground font-medium">Product: {adjustingProduct.name}</p>
-          <form onSubmit={handleQuickAdjust} className="space-y-4">
-            <div className="flex gap-2">
-              <div className="w-1/2 space-y-1">
-                <label className="text-xs font-semibold text-muted-foreground">Adjustment Type</label>
+          <p className="-mt-2 mb-3 text-xs text-muted font-semibold">
+            Product: {adjustingProduct.name}
+          </p>
+          <form onSubmit={handleQuickAdjust} className="flex flex-col gap-4">
+            <div className="flex gap-2.5">
+              <div className="flex-1">
+                <Label>Type</Label>
                 <select
-                  className="soft-input text-xs h-9"
+                  className="h-10 px-[18px] text-[13px] font-bold rounded-[var(--radius-ctrl)] inline-flex items-center justify-center gap-2 whitespace-nowrap border border-border-strong bg-surface text-text-2 transition-[background,box-shadow,transform,border-color] outline-none"
                   value={adjustType}
-                  onChange={(e) => setAdjustType(e.target.value)}
+                  onChange={(e) => { setAdjustType(e.target.value); stockValidation.validateField("adjustment_type", e.target.value); }}
                 >
                   <option value="restock">Restock / Add Stock</option>
-                  <option value="damaged">Damaged / Stock Loss (-)</option>
-                  <option value="sold">Manual Sale Out (-)</option>
+                  <option value="damaged">Damaged / Loss (−)</option>
+                  <option value="sold">Manual Sale (−)</option>
                   <option value="returned">Customer Return (+)</option>
-                  <option value="audit_correction">Audit Adjustment (+/-)</option>
+                  <option value="audit_correction">Audit (+/−)</option>
                 </select>
+                <FieldError error={stockValidation.errors.adjustment_type} />
               </div>
-              <div className="w-1/2 space-y-1">
-                <label className="text-xs font-semibold text-muted-foreground">Quantity (Units)</label>
-                <div className="flex items-center">
-                  <Button
+              <div className="flex-1">
+                <Label>Quantity</Label>
+                <div className="flex">
+                  <button
                     type="button"
-                    variant="outline"
-                    size="icon"
-                    className="h-9 w-9 rounded-r-none border-r-0"
-                    aria-label="Decrease quantity" onClick={() => setAdjustQty((q) => Math.max(1, q - 1))}
+                    className="h-[34px] px-[13px] text-[12.5px] font-bold rounded-[9px] inline-flex items-center justify-center gap-2 whitespace-nowrap border border-border-strong bg-surface text-text-2 transition-[background,box-shadow,transform,border-color] cursor-pointer rounded-r-none border-r-none w-10 p-0"
+                    onClick={() => setAdjustQty((q) => Math.max(1, q - 1))}
                   >
-                    <Minus className="h-3 w-3" />
-                  </Button>
+                    <Minus size={12} weight="bold" />
+                  </button>
                   <Input
                     type="number"
                     min={1}
                     max={1000000}
                     required
-                    className="h-9 rounded-none text-center"
+                    className="h-[46px] rounded-none text-center w-full text-[13px]"
                     value={adjustQty}
                     onChange={(e) => {
                       const n = Number(e.target.value);
                       if (Number.isNaN(n)) return;
-                      setAdjustQty(Math.min(1000000, Math.max(1, Math.floor(n))));
+                      const val = Math.min(1000000, Math.max(1, Math.floor(n)));
+                      setAdjustQty(val);
+                      stockValidation.validateField("quantity", val);
                     }}
                   />
-                  <Button
+                  <button
                     type="button"
-                    variant="outline"
-                    size="icon"
-                    className="h-9 w-9 rounded-l-none border-l-0"
-                    aria-label="Increase quantity" onClick={() => setAdjustQty((q) => Math.min(1000000, q + 1))}
+                    className="h-[34px] px-[13px] text-[12.5px] font-bold rounded-none rounded-r-[var(--radius-ctrl)] inline-flex items-center justify-center gap-2 whitespace-nowrap border border-border-strong bg-surface text-text-2 transition-[background,box-shadow,transform,border-color] cursor-pointer border-l-none w-10 p-0"
+                    onClick={() => setAdjustQty((q) => Math.min(1000000, q + 1))}
                   >
-                    <Plus className="h-3 w-3" />
-                  </Button>
+                    <Plus size={12} weight="bold" />
+                  </button>
                 </div>
+                <FieldError error={stockValidation.errors.quantity} />
               </div>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground">Reason / Comment</label>
+            <div>
+              <Label>Reason / Comment</Label>
               <Input
                 placeholder="e.g. Received shipment from warehouse"
                 value={adjustReason}
-                onChange={(e) => setAdjustReason(e.target.value)}
+                onChange={(e) => { setAdjustReason(e.target.value); stockValidation.validateField("reason", e.target.value); }}
               />
+              <FieldError error={stockValidation.errors.reason} />
             </div>
 
-            <div className="p-3 bg-muted border border-border rounded-lg flex justify-between text-xs">
-              <span className="text-muted-foreground">Current Stock:</span>
-              <span className="font-bold text-foreground">{adjustingProduct.available_quantity}</span>
-              <span className="text-muted-foreground">&rarr;</span>
-              <span className="text-muted-foreground">Expected Stock:</span>
+            <div className="p-3 bg-surface-2 border border-border rounded-[var(--radius-ctrl)] flex justify-between text-xs">
+              <span className="text-muted">Current:</span>
+              <span className="font-bold">{adjustingProduct.available_quantity}</span>
+              <span className="text-faint">→</span>
+              <span className="text-muted">Expected:</span>
               <span className="font-bold text-primary">
                 {adjustType === "damaged" || adjustType === "sold"
                   ? Math.max(0, adjustingProduct.available_quantity - adjustQty)
@@ -963,70 +756,59 @@ export default function ProductsTab({
               </span>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
+            <div className="flex justify-end gap-2 pt-3 border-t border-border">
               <Button type="button" variant="outline" size="sm" onClick={() => setAdjustingProduct(null)}>
                 Cancel
               </Button>
-              <Button type="submit" size="sm" disabled={submittingAdjustment}>
-                {submittingAdjustment ? "Saving..." : "Save Adjustment"}
+              <Button type="submit" variant="default" size="sm" disabled={submittingAdjustment}>
+                {submittingAdjustment ? "Saving…" : "Save Adjustment"}
               </Button>
             </div>
           </form>
         </Modal>
       )}
 
-      {/* Stock History Audit Log Drawer Overlay */}
+      {/* ── Stock History Drawer ── */}
       {historyProduct && (
         <Modal open position="right" onClose={() => setHistoryProduct(null)} title="Stock Transaction History" className="max-w-xl">
-          <p className="-mt-3 mb-3 text-xs text-muted-foreground font-medium">Audit logs for product: {historyProduct.name}</p>
-          <div className="flex-1 overflow-y-auto space-y-3 pr-1">
+          <p className="-mt-2 mb-3 text-xs text-muted font-semibold">
+            Audit logs for: {historyProduct.name}
+          </p>
+          <div className="flex-1 overflow-y-auto flex flex-col gap-3 pr-1">
             {loadingLogs ? (
-              <div className="py-8 text-center text-xs text-muted-foreground">Loading audit trail...</div>
+              <div className="py-8 text-center text-xs text-muted">Loading audit trail…</div>
             ) : stockLogs.length === 0 ? (
-              <div className="py-8 text-center text-xs text-muted-foreground">No stock adjustment entries found for this product.</div>
+              <div className="py-8 text-center text-xs text-muted">No stock adjustment entries found.</div>
             ) : (
-              <div className="space-y-3">
-                {stockLogs.map((log) => {
-                  const isPositive = log.quantity_changed > 0;
-                  return (
-                    <div key={log.id} className="p-3 border border-border/40 bg-muted rounded-lg flex flex-col justify-between sm:flex-row gap-2 text-xs">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className={`inline-flex rounded-md px-1.5 py-0.5 text-xs font-bold border uppercase tracking-wider ${
-                            log.adjustment_type === "restock" || log.adjustment_type === "returned"
-                              ? "bg-success/[0.12] text-success border-success/[0.3]"
-                              : log.adjustment_type === "sold"
-                              ? "bg-primary/[0.09] text-primary border-border"
-                              : "bg-warning/[0.12] text-warning border-warning/[0.3]"
-                          }`}>
-                            {log.adjustment_type.replace("_", " ")}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {new Date(log.created_at).toLocaleString()}
-                          </span>
-                        </div>
-                        {log.reason && (
-                          <p className="text-muted-foreground font-medium">{log.reason}</p>
-                        )}
-                        <p className="text-xs text-muted-foreground">
-                          Quantity flow: {log.previous_quantity} &rarr; {log.new_quantity}
-                        </p>
-                      </div>
-                      <div className="flex items-center font-bold text-sm">
-                        <span className={isPositive ? "text-success" : "text-destructive"}>
-                          {isPositive ? "+" : ""}{log.quantity_changed} units
-                        </span>
-                      </div>
+              stockLogs.map((log) => {
+                const isPositive = log.quantity_changed > 0;
+                const chipVariant =
+                  log.adjustment_type === "restock" || log.adjustment_type === "returned"
+                    ? "success"
+                    : log.adjustment_type === "sold"
+                      ? "outline"
+                      : "warning";
+                return (
+                  <div
+                    key={log.id}
+                    className="p-3 border border-border rounded-[var(--radius-ctrl)] bg-surface-2 flex flex-col gap-1.5 text-xs"
+                  >
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <Badge variant={chipVariant as "success" | "outline" | "warning"}>{log.adjustment_type.replace("_", " ")}</Badge>
+                      <span className="text-muted">{new Date(log.created_at).toLocaleString()}</span>
                     </div>
-                  );
-                })}
-              </div>
+                    {log.reason && <p className="text-muted font-semibold">{log.reason}</p>}
+                    <p className="text-faint">Flow: {log.previous_quantity} → {log.new_quantity}</p>
+                    <div className={cn("font-bold text-[13px]", isPositive ? "text-success" : "text-danger")}>
+                      {isPositive ? "+" : ""}{log.quantity_changed} units
+                    </div>
+                  </div>
+                );
+              })
             )}
           </div>
           <div className="pt-4 border-t border-border mt-4 flex justify-end">
-            <Button size="sm" onClick={() => setHistoryProduct(null)}>
-              Close Panel
-            </Button>
+            <Button variant="outline" size="sm" onClick={() => setHistoryProduct(null)}>Close Panel</Button>
           </div>
         </Modal>
       )}

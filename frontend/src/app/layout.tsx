@@ -1,16 +1,29 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { Lexend, Figtree, JetBrains_Mono, Geist } from "next/font/google";
 import { Toaster } from "sonner";
 import "./globals.css";
+import AppProvider from "@/providers/AppProvider";
+import { VISIBLE_TOASTS, TOAST_DURATION_MS } from "@/lib/constants";
+import { cn } from "@/lib/utils";
 
-const jakarta = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
+const geist = Geist({subsets:['latin'],variable:'--font-sans'});
+
+const lexend = Lexend({
+  variable: "--font-lexend",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+});
+
+const figtree = Figtree({
+  variable: "--font-figtree",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
 });
 
 const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
 });
 
 export const metadata: Metadata = {
@@ -54,23 +67,25 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${jakarta.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={cn("h-full", "antialiased", lexend.variable, figtree.variable, jetbrainsMono.variable, "font-sans", geist.variable)}
     >
-      <body className="min-h-full flex flex-col">
+      <body style={{ fontFamily: "var(--font-body), sans-serif" }}>
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-white focus:shadow-md"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-[var(--primary)] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-[var(--on-primary)] focus:shadow-md"
         >
           Skip to content
         </a>
-        {children}
+        <AppProvider>
+          {children}
+        </AppProvider>
         <Toaster
           position="top-right"
           richColors
           closeButton
           expand
-          visibleToasts={5}
-          duration={3500}
+          visibleToasts={VISIBLE_TOASTS}
+          duration={TOAST_DURATION_MS}
           toastOptions={{
             className: "chatcrm-toast",
           }}

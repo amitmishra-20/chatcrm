@@ -1,0 +1,2442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ChatCRM · New Design Preview (Terracotta + Slate)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&family=Figtree:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css" />
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    /* Terracotta + Slate — warm rust-orange primary held against cool grey surfaces */
+    --bg:#F7F8FA;
+    --surface:#FFFFFF;
+    --surface-2:#F0F2F5;
+    --surface-3:#E9ECF0;
+    --border:#E4E7EC;
+    --border-strong:#CBD1D9;
+    --text:#1A1D23;
+    --text-2:#3F444D;
+    --muted:#6B7280;
+    --faint:#9AA1AB;
+
+    --primary:#C2410C;
+    --primary-hover:#A0350A;
+    --primary-soft:rgba(194,65,12,.09);
+    --primary-border:rgba(194,65,12,.26);
+    --on-primary:#FFFFFF;
+
+    --accent:#0891B2;
+    --accent-soft:rgba(8,145,178,.09);
+
+    --secondary:#D97706;
+    --secondary-soft:rgba(217,119,6,.10);
+
+    --success:#059669;
+    --success-soft:rgba(5,150,105,.12);
+    --warning:#B45309;
+    --warning-soft:rgba(180,83,9,.14);
+    --danger:#DC2626;
+    --danger-soft:rgba(220,38,38,.1);
+
+    --shadow-sm:0 1px 2px rgba(26,29,35,.05);
+    --shadow-md:0 1px 2px rgba(26,29,35,.05),0 14px 30px -16px rgba(26,29,35,.18);
+    --shadow-lg:0 2px 6px rgba(26,29,35,.05),0 28px 56px -22px rgba(26,29,35,.24);
+    --radius-card:16px;
+    --radius-ctrl:10px;
+  }
+  :root{color-scheme:light;--font-head:'Lexend';--font-body:'Figtree'}
+  [data-theme="dark"]{
+    color-scheme:dark;
+    --bg:#131118;
+    --surface:#1A1720;
+    --surface-2:#221E28;
+    --surface-3:#2A2630;
+    --border:#2E2A35;
+    --border-strong:#3D3845;
+    --text:#E9EBF0;
+    --text-2:#C6CCD6;
+    --muted:#98A1AF;
+    --faint:#687180;
+    --shadow-sm:0 1px 2px rgba(0,0,0,.4);
+    --shadow-md:0 1px 2px rgba(0,0,0,.45),0 14px 30px -16px rgba(0,0,0,.55);
+    --shadow-lg:0 2px 6px rgba(0,0,0,.45),0 28px 56px -22px rgba(0,0,0,.6);
+  }
+  html,body{height:100%}
+  body{font-family:var(--font-body),sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;font-size:14px}
+  button{font:inherit;border:0;background:none;cursor:pointer;color:inherit}
+  input,textarea{font:inherit}
+  i.ph{font-size:20px;line-height:1;vertical-align:middle}
+  .mono{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums;letter-spacing:0}
+  .num{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  .disp{font-family:var(--font-head),sans-serif}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:#CBD1D9;border-radius:999px;border:3px solid var(--bg)}
+  ::-webkit-scrollbar-track{background:transparent}
+
+  /* ---------- Preview switcher (mockup-level chrome, not part of the product) ---------- */
+  .preview{position:fixed;inset:0 0 auto 0;height:46px;background:#171A20;display:flex;align-items:center;gap:4px;padding:0 14px;z-index:1000;overflow-x:auto}
+  .preview::-webkit-scrollbar{display:none}
+  .preview .p-brand{color:#fff;font-family:var(--font-head);font-weight:700;font-size:13px;margin-right:12px;display:flex;gap:9px;align-items:center;white-space:nowrap}
+  .preview .p-brand i{color:color-mix(in srgb,var(--primary) 72%,#fff)}
+  .preview .p-brand small{color:#8A94A6;font-weight:600;font-family:'Manrope'}
+  .preview button{color:#9FB0A8;font-size:12px;font-weight:600;padding:6px 13px;border-radius:999px;white-space:nowrap;transition:.15s}
+  .preview button:hover{color:#fff;background:rgba(255,255,255,.08)}
+  .preview button.active{background:var(--primary);color:#fff}
+  .screen{display:none}
+  .screen.active{display:block}
+
+  /* ---------- Dark/Light toggle ---------- */
+  .dl-toggle{position:fixed;right:14px;top:8px;z-index:1001;display:flex;align-items:center;gap:0;background:rgba(255,255,255,.1);border-radius:99px;padding:3px}
+  .dl-btn{display:flex;align-items:center;justify-content:center;width:30px;height:26px;border-radius:99px;font-size:14px;color:#9FB0A8;transition:.15s}
+  .dl-btn.active{background:rgba(255,255,255,.15);color:#fff}
+
+
+  /* ---------- App shell (full view) ---------- */
+  .app{display:flex;height:calc(100dvh - 46px);margin-top:46px;overflow:hidden}
+  .sidebar{width:262px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:14px 14px 16px;overflow-y:auto}
+  .s-brand{display:flex;align-items:center;gap:10px;padding:0 8px 6px}
+  .s-mark{width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,var(--primary),var(--primary-hover));color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:var(--shadow-md)}
+  .s-brand b{font-family:var(--font-head);font-size:15.5px;letter-spacing:-.01em;display:block}
+  .s-brand small{display:block;color:var(--muted);font-size:11px;font-weight:600}
+  .s-ws{display:flex;align-items:center;gap:8px;margin:14px 4px 6px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-ctrl);background:var(--surface);font-size:12.5px;font-weight:700}
+  .s-ws i{color:var(--primary)}
+  .s-ws .chev{color:var(--faint);margin-left:auto}
+  .s-group{font-size:10px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--faint);padding:18px 10px 7px}
+  .s-link{display:flex;align-items:center;gap:11px;width:100%;padding:9px 10px;border-radius:var(--radius-ctrl);font-size:13px;font-weight:600;color:var(--text-2);transition:.15s;text-align:left}
+  .s-link i{width:18px;flex-shrink:0;color:var(--faint);transition:.15s}
+  .s-link i{width:18px;height:18px;font-size:18px;flex-shrink:0;color:var(--faint);transition:.15s}
+  .s-link:hover{background:var(--surface-2);color:var(--text)}
+  .s-link.active{background:var(--primary-soft);color:var(--primary);font-weight:700}
+  .s-link.active i{color:var(--primary)}
+  .s-link.active i{color:var(--primary)}
+  .s-ws i{font-size:15px;line-height:1}
+  .s-ws .chev{color:var(--faint);margin-left:auto}
+  .s-profile .chev{color:var(--faint)}
+  .s-badge{margin-left:auto;background:var(--primary);color:#fff;font-size:10.5px;font-weight:800;border-radius:999px;padding:2px 7px}
+  .s-collapse{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--faint);margin-left:auto;flex-shrink:0;transition:.15s}
+  .s-collapse:hover{background:var(--surface-2);color:var(--text)}
+  .s-collapse i{font-size:16px;line-height:1}
+  .sidebar{transition:width .2s ease}
+  .sb-collapsed .sidebar{width:64px;padding:14px 10px 16px}
+  .sb-collapsed .s-brand{justify-content:center;padding:0 0 6px}
+  .sb-collapsed .s-brand-txt{display:none}
+  .sb-collapsed .s-mark{display:none}
+  .sb-collapsed .s-collapse{margin-left:0}
+  .sb-collapsed .s-ws{display:none}
+  .sb-collapsed .s-group{display:none}
+  .sb-collapsed .s-link{justify-content:center;padding:9px 0}
+  .sb-collapsed .s-lbl{display:none}
+  .sb-collapsed .s-badge{display:none}
+  .sb-collapsed .s-profile{justify-content:center;padding:12px 0 2px}
+  .sb-collapsed .s-profile .meta,.sb-collapsed .s-profile .chev{display:none}
+  .s-profile{margin-top:auto;display:flex;align-items:center;gap:10px;padding:12px 8px 2px;border-top:1px solid var(--border)}
+  .s-profile .meta{min-width:0;display:flex;flex-direction:column;line-height:1.35}
+  .s-profile b{font-size:12.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .s-profile small{color:var(--muted);font-size:11px;font-weight:600}
+  .s-profile i.chev{color:var(--faint);margin-left:auto}
+
+  .main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+  .topbar{height:66px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 34px}
+  .topbar h1{font-family:var(--font-head);font-size:21px;letter-spacing:-.02em;font-weight:700}
+  .topbar .sub{color:var(--muted);font-size:12.5px;margin-top:2px}
+  .topbar .actions{display:flex;align-items:center;gap:10px}
+  .topbar .actions .btn{height:36px}
+  .content{flex:1;overflow-y:auto;padding:20px 34px 36px}
+
+  /* ---------- Mobile 4+1 tab bar (Instagram-style) ---------- */
+  .tab-bar{display:none;position:fixed;bottom:0;left:0;right:0;height:58px;background:var(--surface);border-top:1px solid var(--border);z-index:60;padding:0 4px;padding-bottom:env(safe-area-inset-bottom,0)}
+  .tab-bar-inner{display:flex;align-items:center;justify-content:space-around;height:100%}
+  .tab-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:100%;color:var(--muted);font-size:10px;font-weight:600;letter-spacing:.01em;cursor:pointer;border:0;background:none;position:relative;transition:color .15s}
+  .tab-item i{font-size:22px;line-height:1;transition:color .15s}
+  .tab-item.active{color:var(--primary)}
+  .tab-item.active i{color:var(--primary)}
+  .tab-item:active{transform:scale(.92)}
+  .tab-badge{position:absolute;top:6px;right:calc(50% - 18px);min-width:15px;height:15px;border-radius:99px;background:var(--danger);color:#fff;font-size:8px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px;line-height:1}
+  .tab-more-icon{font-size:22px;line-height:1;display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:8px;transition:background .15s}
+  .tab-item:active .tab-more-icon{background:var(--surface-2)}
+
+  /* More bottom sheet */
+  .more-backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:61;opacity:0;transition:opacity .25s}
+  .more-backdrop.open{opacity:1}
+  .more-sheet{display:none;position:fixed;bottom:0;left:0;right:0;max-height:50vh;background:var(--surface);border-radius:18px 18px 0 0;z-index:62;transform:translateY(100%);transition:transform .28s cubic-bezier(.4,0,.2,1);padding-bottom:env(safe-area-inset-bottom,0)}
+  .more-sheet.open{transform:translateY(0)}
+  .more-handle{width:36px;height:4px;border-radius:99px;background:var(--border-strong);margin:10px auto 4px}
+  .more-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:12px 12px 20px}
+  .more-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:14px 4px;border-radius:14px;cursor:pointer;transition:background .12s}
+  .more-item:active{background:var(--surface-2)}
+  .more-item.active{background:var(--primary-soft)}
+  .more-item i{font-size:22px;line-height:1;color:var(--primary)}
+  .more-item span{font-size:11px;font-weight:600;color:var(--text-2);white-space:nowrap}
+
+  /* ---------- Primitives ---------- */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);box-shadow:var(--shadow-sm)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 18px;border-radius:var(--radius-ctrl);font-size:13px;font-weight:700;transition:.18s;white-space:nowrap}
+  .btn-primary{background:var(--primary);color:var(--on-primary);box-shadow:0 1px 2px color-mix(in srgb,var(--primary) 30%,transparent),0 8px 20px -8px color-mix(in srgb,var(--primary) 45%,transparent)}
+  .btn-primary:hover{background:var(--primary-hover);transform:translateY(-1px);box-shadow:0 2px 4px color-mix(in srgb,var(--primary) 32%,transparent),0 14px 26px -10px color-mix(in srgb,var(--primary) 50%,transparent)}
+  .btn-primary:active{transform:translateY(0) scale(.99)}
+  .btn-outline{background:var(--surface);border:1px solid var(--border-strong);color:var(--text-2)}
+  .btn-outline:hover{border-color:var(--faint);background:var(--surface-2)}
+  .btn-ghost{color:var(--text-2)}
+  .btn-ghost:hover{background:var(--surface-2);color:var(--text)}
+  .btn-sm{height:34px;padding:0 13px;font-size:12.5px;border-radius:9px}
+  .btn-icon{width:40px;padding:0;border-radius:var(--radius-ctrl)}
+  .icon-btn{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;color:var(--muted);transition:.15s}
+  .icon-btn:hover{background:var(--surface-2);color:var(--text)}
+  .icon-chip{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .icon-chip i{font-size:16px;line-height:1}
+
+  .eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:10.5px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--primary);border:1px solid var(--primary-border);background:var(--primary-soft);border-radius:999px;padding:5px 12px}
+  .chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:800}
+  .chip i{width:13px}
+  .chip .dot{width:5px;height:5px;border-radius:50%;background:currentColor}
+  .chip-success{background:var(--success-soft);color:var(--success)}
+  .chip-warning{background:var(--warning-soft);color:var(--warning)}
+  .chip-danger{background:var(--danger-soft);color:var(--danger)}
+  .chip-muted{background:var(--surface-2);color:var(--muted)}
+  .chip-accent{background:var(--accent-soft);color:var(--accent)}
+  .chip-line{border:1px solid var(--border-strong);background:var(--surface);color:var(--text-2)}
+
+  .label{display:block;font-size:12px;font-weight:700;color:var(--text-2);margin-bottom:7px}
+  .input{width:100%;height:46px;border:1px solid var(--border-strong);border-radius:var(--radius-ctrl);background:var(--surface);padding:0 14px;font-size:13.5px;color:var(--text);transition:.15s}
+  .input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  .input::placeholder{color:var(--faint)}
+  .kbd{font-family:'JetBrains Mono';font-size:10.5px;border:1px solid var(--border-strong);border-bottom-width:2px;border-radius:6px;padding:2px 6px;color:var(--muted);background:var(--surface)}
+
+  .seg{display:inline-flex;align-items:center;gap:2px;background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:3px}
+  .seg button{padding:6px 14px;border-radius:999px;font-size:12px;font-weight:700;color:var(--muted);transition:.15s}
+  .seg button:hover{color:var(--text)}
+  .seg button.active{background:var(--surface);color:var(--text);box-shadow:var(--shadow-sm)}
+  .seg button b{color:var(--faint);font-weight:700}
+
+  .avatar{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12.5px;color:#fff;flex-shrink:0}
+  .avatar-sm{width:30px;height:30px;font-size:10.5px}
+  .avatar-lg{width:64px;height:64px;font-size:20px}
+  .on{position:relative}
+  .on::after{content:"";position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:var(--success);border:2px solid var(--surface)}
+
+  .th{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);padding:16px 16px 10px;text-align:left;white-space:nowrap}
+  .td{padding:15px 16px;font-size:13px;vertical-align:middle;border-top:1px solid var(--border)}
+  .t-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .t-wrap .t-table{min-width:max-content}
+  .row-hover tbody tr{transition:.12s}
+  .row-hover tbody tr:hover{background:var(--surface-2)}
+  .divider{height:1px;background:var(--border)}
+  .delta{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800}
+  .delta.up{color:var(--success)}
+  .delta.down{color:var(--danger)}
+
+  .kpi-label{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .kpi-value{font-family:var(--font-head);font-weight:700;font-size:32px;letter-spacing:-.03em;line-height:1.05}
+
+  /* ---------- Auth ---------- */
+  .auth{display:flex;height:calc(100dvh - 46px);margin-top:46px;overflow:hidden}
+  .auth-brand{flex:1.2;background:radial-gradient(120% 90% at 15% 0%,var(--primary) 0%,var(--primary-hover) 48%,color-mix(in srgb,var(--primary-hover) 55%,#000) 100%);color:#fff;display:flex;flex-direction:column;padding:44px 52px;position:relative;overflow:hidden}
+  .auth-brand::before{content:"";position:absolute;inset:0;background:radial-gradient(60% 50% at 85% 108%,rgba(255,176,112,.2),transparent 60%)}
+  .auth-brand::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:26px 26px;opacity:.5}
+  .auth-form{flex:1;background:var(--surface);display:flex;align-items:center;justify-content:center;padding:48px}
+  .auth-brand>*{position:relative;z-index:1}
+  .auth-brand .brand{display:flex;align-items:center;gap:12px;font-family:var(--font-head);font-size:17px;font-weight:700}
+  .auth-brand .brand .mark{width:36px;height:36px;border-radius:11px;background:#fff;color:var(--primary);display:flex;align-items:center;justify-content:center}
+  .auth-brand h1{font-family:var(--font-head);font-size:44px;line-height:1.08;letter-spacing:-.03em;font-weight:700;margin-top:auto;max-width:440px}
+  .auth-brand h1 em{font-style:normal;color:color-mix(in srgb,var(--primary) 55%,#fff)}
+  .auth-brand .sub{color:color-mix(in srgb,var(--primary) 34%,#fff);font-size:15px;line-height:1.6;margin-top:16px;max-width:420px}
+  .auth-proof{display:inline-flex;align-items:center;gap:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:8px 18px 8px 10px;margin-top:28px;backdrop-filter:blur(4px)}
+  .auth-proof .stack{display:flex}
+  .auth-proof .stack .avatar{border:2px solid var(--primary-hover)}
+  .auth-proof span{font-size:12.5px;font-weight:600;color:color-mix(in srgb,var(--primary) 26%,#fff)}
+  .auth-foot{color:color-mix(in srgb,var(--primary) 42%,#fff);font-size:12px;margin-top:40px}
+  .a-form{width:100%;max-width:384px}
+  .a-form h1{font-family:var(--font-head);font-size:26px;letter-spacing:-.02em;font-weight:700}
+  .a-form .lead{color:var(--muted);font-size:13.5px;margin:8px 0 28px}
+  .a-form label{margin-top:18px}
+  .a-row{display:flex;justify-content:space-between;align-items:center}
+  .a-row a{font-size:12px;font-weight:700;color:var(--primary)}
+  .a-row a:hover{text-decoration:underline}
+  .a-or{display:flex;align-items:center;gap:14px;color:var(--faint);font-size:11px;font-weight:700;margin:22px 0;text-transform:uppercase;letter-spacing:.1em}
+  .a-or::before,.a-or::after{content:"";flex:1;height:1px;background:var(--border)}
+  .btn-wa{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:46px;border-radius:var(--radius-ctrl);border:1px solid var(--border-strong);background:var(--surface);font-size:13.5px;font-weight:700;color:var(--text);transition:.15s}
+  .btn-wa:hover{background:var(--surface-2)}
+  .btn-wa i{color:#1FAA59}
+  .a-foot-note{text-align:center;color:var(--muted);font-size:12.5px;margin-top:26px}
+  .a-foot-note a{color:var(--primary);font-weight:700}
+
+  /* ---------- Dashboard ---------- */
+  .kpi-grid{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:20px}
+  .kpi-feat{padding:24px;position:relative;overflow:hidden}
+  .kpi-feat::after{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:linear-gradient(90deg,transparent,var(--primary),transparent);opacity:.7}
+  .kpi-feat .spark{position:absolute;right:24px;bottom:20px;width:180px;height:40px}
+  .kpi-tile{padding:24px}
+  .ana-grid{grid-template-columns:repeat(4,1fr);margin-bottom:20px}
+  .chart-card{padding:24px}
+  .row2{display:grid;grid-template-columns:1.35fr 1fr;gap:20px;margin-top:20px;align-items:stretch}
+  .row2 .card{display:flex;flex-direction:column}
+  .row2 .stat-row{flex:1}
+  .bars{display:flex;align-items:flex-end;gap:14px;flex:1;min-height:120px;margin-top:18px}
+  .bars .bar{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px}
+  .bars .bar i{width:100%;border-radius:8px 8px 4px 4px;background:linear-gradient(180deg,var(--primary) 0%,var(--primary-hover) 100%);opacity:.9;min-height:6px}
+  .bars .bar:nth-child(n+4) i{opacity:.35}
+  .bars .bar span{font-size:10px;color:var(--faint);font-weight:700}
+  .stat-row{display:flex;align-items:center;gap:12px;padding:13px 0}
+  .stat-row+.stat-row{border-top:1px solid var(--border)}
+  .stat-row .track{flex:1;height:7px;border-radius:999px;background:var(--surface-3)}
+  .stat-row .fill{height:7px;border-radius:999px;background:var(--primary)}
+  .row3{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px}
+  .sec-title{font-family:var(--font-head);font-weight:800;font-size:15px}
+  .card-h{display:flex;justify-content:space-between;align-items:center;height:60px;padding:0 24px;flex-shrink:0}
+  .c-list{padding:0 0 10px}
+  .c-row{display:flex;align-items:center;gap:12px;padding:13px 24px;border-top:1px solid var(--border)}
+  .c-row:first-of-type{border-top:0}
+  .rem-row{display:flex;gap:12px;padding:13px 24px;border-top:1px solid var(--border);align-items:center}
+  .rem-row .rl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .rem-row .rl b{font-size:13px}
+  .rem-row .mono{color:var(--faint);font-size:11px}
+  .rem-row .rs{display:flex;align-items:center;gap:8px;margin-top:3px}
+  .rem-row .num{font-weight:700;font-size:13px}
+  .rem-row .rem-btn{margin-left:auto;flex-shrink:0}
+  .btn-done{background:var(--success-soft);color:var(--success);box-shadow:none}
+  .btn-done:hover{background:var(--success-soft);transform:none}
+  .rem-note{display:none;align-items:flex-start;gap:8px;margin:10px 24px 0;padding:12px 14px;border-radius:12px;background:var(--success-soft);color:var(--text-2);font-size:12px;line-height:1.5}
+
+  /* ---------- Chat ---------- */
+  /* ================= CHAT (interactive) ================= */
+  .chat-main{display:flex;flex-direction:row;flex:1;min-height:0;background:var(--surface)}
+
+  /* --- Conversation panel --- */
+  .conv-panel{width:336px;flex-shrink:0;border-right:1px solid var(--border);display:flex;flex-direction:column;background:var(--surface);min-height:0}
+  .conv-head{height:70px;padding:0 18px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border);flex-shrink:0}
+  .conv-head .ht{min-width:0}
+  .conv-head h1{font-family:var(--font-head);font-size:19px;letter-spacing:-.02em}
+  .conv-head .sub{color:var(--muted);font-size:11.5px;margin-top:2px}
+  .conv-head .add{margin-left:auto;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--muted);border:1px solid var(--border);background:var(--surface);transition:.15s;flex-shrink:0}
+  .conv-head .add:hover{color:var(--primary);border-color:var(--primary-border);background:var(--primary-soft)}
+  .conv-search{position:relative;margin:10px 18px 2px}
+  .conv-search i{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--faint);font-size:18px;line-height:1}
+  .conv-search input{display:block;width:100%;height:42px;border:1px solid var(--border);border-radius:var(--radius-ctrl);background:var(--surface-2);padding:0 14px 0 38px;font-size:13px}
+  .conv-search input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);background:var(--surface)}
+  .find-row{display:flex;align-items:center;gap:8px;margin:10px 18px 12px}
+  .find-row .btn{flex:1}
+  .conv-filter{display:flex;gap:6px;padding:0 18px 12px;border-bottom:1px solid var(--border);margin-bottom:8px}
+  .conv-filter button{padding:5px 12px;border-radius:999px;font-size:11.5px;font-weight:700;color:var(--muted);background:var(--surface-2);border:1px solid var(--border)}
+  .conv-filter button.active{background:var(--primary-soft);color:var(--primary);border-color:var(--primary-border)}
+  .conv-list{flex:1;overflow-y:auto;padding:0 10px 12px}
+  .conv{display:flex;gap:12px;padding:12px 10px;border-radius:14px;cursor:pointer;transition:.12s}
+  .conv:hover{background:var(--surface-2)}
+  .conv.active{background:var(--primary-soft)}
+  .conv.active .conv-name{color:var(--primary)}
+  .conv-info{min-width:0;flex:1}
+  .conv-top{display:flex;align-items:center;gap:8px}
+  .conv-name{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .conv-prev{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px;display:flex;align-items:center;gap:5px;min-width:0}
+  .conv-prev i{font-size:13px;line-height:1;flex-shrink:0;color:var(--faint)}
+  .conv-prev .you{color:var(--text-2);font-weight:700}
+  .conv-prev .pt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .conv-prev .tk{color:var(--primary)}
+  .conv-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;height:38px;justify-content:space-between}
+  .conv-time{font-size:10.5px;color:var(--faint);white-space:nowrap}
+  .conv-side .unread{min-width:20px;height:20px;border-radius:999px;background:var(--primary);color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 6px}
+  .conv-empty{padding:34px 16px;text-align:center;color:var(--faint);font-size:12px;font-weight:600;line-height:1.6}
+
+  /* --- Thread --- */
+  .thread{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--surface)}
+  .thread-head{height:70px;flex-shrink:0;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:13px;padding:0 24px}
+  .thread-head .meta{min-width:0;display:flex;flex-direction:column;line-height:1.35}
+  .thread-head b{font-size:14.5px}
+  .thread-head small{color:var(--muted);font-size:11.5px;font-weight:600}
+  .thread-head .t-actions{margin-left:auto;display:flex;gap:6px}
+  .thread-back{width:34px;height:34px;border-radius:10px;display:none;align-items:center;justify-content:center;color:var(--muted);border:1px solid var(--border);background:var(--surface);flex-shrink:0;transition:.15s}
+  .thread-back:hover{color:var(--primary);border-color:var(--primary-border);background:var(--primary-soft)}
+  .thread-back i{font-size:16px;line-height:1}
+  .t-act{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:var(--muted);transition:.15s}
+  .t-act:hover{background:var(--surface-2);color:var(--text)}
+  .t-act.on{background:var(--primary-soft);color:var(--primary)}
+  .t-wa{background:rgba(31,170,89,.12);color:#1FAA59;border:1px solid rgba(31,170,89,.25)}
+  .t-wa:hover{background:#1FAA59;color:#fff}
+  .t-wa.dim{opacity:.45;pointer-events:none}
+  .search-in{flex-shrink:0;border-bottom:1px solid var(--border);padding:10px 24px;display:flex;gap:10px;align-items:center;background:var(--surface-2)}
+  .search-in input{flex:1;height:34px;border:1px solid var(--border);border-radius:9px;background:var(--surface);padding:0 12px;font-size:12.5px}
+  .search-in input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+
+  .thread-body{flex:1;overflow-y:auto;padding:20px 28px 10px;background:linear-gradient(180deg,var(--bg) 0%,var(--surface-2) 100%)}
+  .msg-col{max-width:760px;margin:0 auto}
+  .pin-bar{display:flex;align-items:center;gap:10px;background:rgba(180,83,9,.08);border:1px solid rgba(180,83,9,.22);border-radius:12px;padding:9px 14px;margin-bottom:22px;font-size:12px;color:var(--warning)}
+  .pin-bar i{flex-shrink:0}
+  .pin-bar .pn{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pin-bar .cnt{margin-left:auto;background:rgba(180,83,9,.14);border:1px solid rgba(180,83,9,.25);border-radius:999px;padding:1px 8px;font-size:10.5px;font-weight:800;white-space:nowrap}
+  .day-div{display:flex;align-items:center;gap:14px;color:var(--faint);font-size:11px;font-weight:700;margin:4px 0 22px}
+  .day-div::before,.day-div::after{content:"";flex:1;height:1px;background:var(--border)}
+  .msg{display:flex;margin-bottom:16px}
+  .msg.in{justify-content:flex-start}
+  .msg.out{justify-content:flex-end}
+  .mwrap{max-width:78%;position:relative}
+  .bubble{max-width:470px;padding:11px 15px;font-size:13.5px;line-height:1.55}
+  .bubble.in{background:var(--surface);border:1px solid var(--border);border-radius:16px 16px 16px 4px;box-shadow:var(--shadow-sm)}
+  .bubble.out{background:var(--primary);color:#fff;border-radius:16px 16px 4px 16px;box-shadow:0 2px 8px color-mix(in srgb,var(--primary) 30%,transparent)}
+  .bubble .meta{display:flex;align-items:center;gap:5px;justify-content:flex-end;margin-top:4px}
+  .bubble .meta span{font-size:10px;opacity:.7}
+  .bubble .meta i{width:13px;opacity:.85}
+  .bubble.out .meta .rtick{color:#fff}
+  .meta{display:inline-flex;align-items:center;gap:5px;font-size:10px;color:var(--muted)}
+  .rtick{width:14px;flex-shrink:0;color:var(--primary)}
+  .rpv{border-left:2px solid var(--primary);background:var(--primary-soft);border-radius:0 8px 8px 0;padding:3px 9px;font-size:11px;margin-bottom:7px}
+  .rpv b{font-size:10.5px;color:var(--primary)}
+  .rpv span{display:block;color:var(--muted);margin-top:1px}
+  .bubble.out .rpv{background:rgba(0,0,0,.16);border-left-color:rgba(255,255,255,.85)}
+  .bubble.out .rpv b{color:#fff}
+  .bubble.out .rpv span{color:rgba(255,255,255,.82)}
+  .rc{border:1px solid var(--border);background:var(--surface);border-radius:12px;padding:3px 9px;margin-top:6px;display:inline-flex;align-items:center;gap:6px;font-size:12px;box-shadow:var(--shadow-sm)}
+  .rc-row{display:flex;gap:6px;flex-wrap:wrap}
+  .rc-row.out{justify-content:flex-end}
+  .card-meta{display:flex;align-items:center;gap:6px;margin-top:5px;padding-left:4px}
+  .card-meta.out{justify-content:flex-end;padding-left:0;padding-right:4px}
+  .rc .emo{font-size:13px}
+  .img-wrap{width:190px;height:130px;border-radius:11px;display:flex;align-items:center;justify-content:center;margin-bottom:8px;cursor:pointer;border:1px solid var(--border)}
+  .vnote{display:flex;align-items:center;gap:10px;min-width:230px}
+  .vnote .play{width:30px;height:30px;border-radius:50%;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--primary)}
+  .vnote .bars{flex:1;display:flex;align-items:center;gap:2px;height:20px}
+  .vnote .bars i{flex:1;height:100%;border-radius:2px;background:rgba(120,126,138,.35)}
+  .vnote .bars i.hi{background:var(--primary)}
+  .vnote.out .bars i{background:rgba(255,255,255,.5)}
+  .vnote.out .bars i.hi{background:#fff}
+  .vnote .dur{font-size:10px;opacity:.7;white-space:nowrap}
+
+  /* --- Product card in message --- */
+  .prod-card{display:flex;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:11px;margin-top:9px;min-width:270px;max-width:100%}
+  .prod-card .pthumb{width:52px;height:52px;border-radius:11px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:15px}
+  .prod-card .pinfo{min-width:0;flex:1}
+  .prod-card b{font-size:13px;display:block}
+  .prod-card small{color:var(--muted);font-size:11px;display:block;margin-top:2px}
+  .prod-card .price{font-family:'JetBrains Mono';font-weight:600;color:var(--primary);white-space:nowrap}
+  .prod-card .req{margin-top:8px}
+  .prod-card .req .btn{padding:0 12px;height:30px;font-size:11.5px}
+
+  /* --- Quotation card --- */
+  .q-card{background:var(--surface);border:1px solid var(--primary-border);border-radius:14px;margin-top:9px;width:302px;max-width:100%;box-shadow:var(--shadow-sm);border-top:3px solid var(--primary);overflow:hidden}
+  .q-head{display:flex;align-items:center;gap:10px;padding:12px 14px 10px;border-bottom:1px solid var(--border)}
+  .q-head .qid{font-size:11.5px;font-weight:800;display:flex;align-items:center;gap:6px}
+  .q-head .qid i{width:14px;color:var(--primary)}
+  .q-head .qexp{font-size:10.5px;color:var(--muted);margin-top:2px}
+  .q-st{font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:3px 9px;white-space:nowrap;margin-left:auto}
+  .q-st.sent{background:var(--primary-soft);color:var(--primary)}
+  .q-st.counter{background:var(--warning-soft);color:var(--warning)}
+  .q-st.accepted{background:var(--success-soft);color:var(--success)}
+  .q-st.order{background:var(--accent-soft);color:var(--accent)}
+  .q-st.rejected{background:var(--surface-3);color:var(--muted)}
+  .q-body{padding:12px 14px 10px;display:flex;align-items:flex-end;justify-content:space-between}
+  .q-body .lab{font-size:11px;color:var(--muted);font-weight:600}
+  .q-body .val{font-family:var(--font-head);font-size:20px;font-weight:700;color:var(--primary);letter-spacing:-.02em;margin-top:2px}
+  .q-body .qright{text-align:right}
+  .q-note{margin:0 14px 10px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:11px;color:var(--muted);line-height:1.5}
+  .neg{margin:0 14px 12px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:9px 12px}
+  .neg .t{font-size:9.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin-bottom:6px}
+  .neg .row{display:flex;justify-content:space-between;font-size:11px;padding:4px 0;border-bottom:1px dashed var(--border)}
+  .neg .row:last-child{border-bottom:0}
+  .neg .row .who{color:var(--muted);font-size:10px}
+  .neg .row .amt{font-family:'JetBrains Mono';font-weight:600}
+  .q-acts{display:flex;gap:6px;padding:0 14px 10px}
+  .q-btn{flex:1;height:32px;border-radius:9px;font-size:11.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+  .q-btn i{width:13px}
+  .q-pdf{background:var(--primary-soft);border:1px solid var(--primary-border);color:var(--primary)}
+  .q-pdf:hover{background:color-mix(in srgb,var(--primary) 14%,transparent)}
+  .q-line{border:1px solid var(--border-strong);color:var(--text-2)}
+  .q-line:hover{background:var(--surface-2)}
+  .q-work{display:flex;gap:6px;padding:0 14px 12px}
+  .wf{height:36px;border-radius:9px;font-size:11.5px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:5px}
+  .wf i{width:13px}
+  .wf-primary{flex:1.1;background:var(--primary);color:#fff}
+  .wf-primary:hover{background:var(--primary-hover)}
+  .wf-line{flex:1;border:1px solid var(--border-strong);background:var(--surface);color:var(--text-2);font-weight:700}
+  .wf-line:hover{background:var(--surface-2)}
+  .wf-danger{flex:1;border:1px solid rgba(220,38,38,.3);color:var(--danger);font-weight:700}
+  .wf-danger:hover{background:var(--danger-soft)}
+  .q-convert{display:block;width:calc(100% - 28px);margin:0 14px 12px;height:36px;border-radius:9px;background:var(--primary);color:#fff;font-size:11.5px;font-weight:800}
+  .q-convert:hover{background:var(--primary-hover)}
+  .cf-box{display:flex;flex-direction:column;gap:7px;margin:0 14px 12px;padding:10px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px}
+  .cf-box input{height:34px;border:1px solid var(--border-strong);border-radius:8px;background:var(--surface);padding:0 10px;font-size:12px}
+  .cf-box input:focus{outline:none;border-color:var(--primary)}
+  .cf-box .btn{width:100%;height:32px;font-size:12px}
+
+  /* --- Message quick actions (hover) --- */
+  .qa{position:absolute;top:50%;transform:translateY(-50%);display:none;align-items:center;gap:2px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:3px;box-shadow:var(--shadow-md);z-index:5}
+  .msg.in .qa{left:100%;margin-left:8px}
+  .msg.out .qa{right:100%;margin-right:8px}
+  .msg:hover .qa{display:flex}
+  .qa button{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--muted);transition:.12s}
+  .qa button:hover{background:var(--surface-2);color:var(--text)}
+  .qa button.del:hover{background:var(--danger-soft);color:var(--danger)}
+  .qa button:disabled{opacity:.3;pointer-events:none}
+  .emo-pick{position:absolute;top:calc(100% + 4px);left:0;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow-md);padding:8px;display:flex;gap:4px;flex-wrap:wrap;width:196px;z-index:30}
+  .emo-pick button{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;transition:.12s}
+  .emo-pick button:hover{background:var(--surface-2)}
+  .qa .emo-pick{top:auto;bottom:calc(100% + 4px);left:-36px;width:184px}
+
+  /* --- Reply preview + composer --- */
+  .reply-bar{flex-shrink:0;display:flex;align-items:center;gap:12px;background:var(--primary-soft);border-top:1px solid var(--primary-border);padding:10px 24px;font-size:12px;color:var(--text-2)}
+  .reply-bar .ri{color:var(--primary);flex-shrink:0}
+  .reply-bar .rt{min-width:0;flex:1}
+  .reply-bar .rt b{color:var(--primary);font-size:11px}
+  .reply-bar .rt span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;color:var(--text-2)}
+  .reply-bar .rx{color:var(--muted);flex-shrink:0}
+  .composer{flex-shrink:0;border-top:1px solid var(--border);padding:14px 24px;background:var(--surface);display:flex;align-items:flex-end;gap:10px}
+  .composer .box{flex:1;display:flex;align-items:center;gap:4px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface-2);padding:4px 6px;position:relative}
+  .composer .box:focus-within{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft);background:var(--surface)}
+  .composer .box .emo-pick{top:auto;bottom:calc(100% + 8px);left:6px;width:min(220px,calc(100vw - 40px))}
+  .composer textarea{flex:1;border:0;background:transparent;resize:none;padding:8px 6px;font-size:13.5px;line-height:1.4;max-height:110px;font-family:inherit}
+  .composer textarea:focus{outline:none}
+  .composer .ic{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--muted);transition:.15s;flex-shrink:0}
+  .composer .ic:hover{background:var(--surface-3);color:var(--text)}
+  .composer .ic.on{color:var(--danger);background:var(--danger-soft);animation:pulse 1s infinite}
+  .send{width:44px;height:44px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px color-mix(in srgb,var(--primary) 35%,transparent);transition:.18s;flex-shrink:0}
+  .send:hover{background:var(--primary-hover);transform:translateY(-1px)}
+  .send:disabled{opacity:.5;pointer-events:none}
+  .wa-note{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:11px;font-weight:600;margin-left:14px}
+  .typing{display:flex;align-items:center;gap:8px;margin-bottom:16px;color:var(--faint);font-size:11.5px;font-weight:600}
+  .typing .t-bub{display:flex;align-items:center;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:16px 16px 16px 4px;padding:11px 14px;box-shadow:var(--shadow-sm)}
+  .typing .t-bub i{width:5px;height:5px;border-radius:50%;background:var(--faint);animation:blink 1.2s infinite}
+  .typing .t-bub i:nth-child(2){animation-delay:.2s}
+  .typing .t-bub i:nth-child(3){animation-delay:.4s}
+  @keyframes blink{0%,60%,100%{opacity:.25}30%{opacity:1}}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
+
+  /* --- Records drawer --- */
+  .records{width:300px;flex-shrink:0;border-left:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;min-height:0;overflow:hidden;transition:margin .22s ease}
+  .records.closed{margin-right:-300px}
+  .rec-head{display:flex;align-items:center;gap:10px;padding:20px 18px 14px;border-bottom:1px solid var(--border);flex-shrink:0}
+  .rec-head h3{font-family:var(--font-head);font-size:15.5px}
+  .rec-head small{color:var(--muted);font-size:11px;font-weight:600}
+  .rec-scroll{flex:1;overflow-y:auto}
+  .rec-sec{border-bottom:1px solid var(--border)}
+  .rec-sec-h{display:flex;align-items:center;gap:10px;width:100%;padding:12px 18px;font-size:12.5px;font-weight:700;color:var(--text-2);transition:.12s;text-align:left}
+  .rec-sec-h:hover{background:var(--surface-2)}
+  .rec-sec-h i.sic{width:32px;height:32px;border-radius:9px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;color:var(--muted);flex-shrink:0}
+  .rec-sec-h i.sic.p{color:var(--primary);background:var(--primary-soft)}
+  .rec-sec-h .cnt{margin-left:auto;color:var(--faint);font-size:11px;font-weight:800}
+  .rec-sec-h .chev{color:var(--faint);transition:.15s}
+  .rec-sec.open .rec-sec-h .chev{transform:rotate(180deg)}
+  .rec-body{display:none;padding:2px 18px 14px}
+  .rec-sec.open .rec-body{display:block}
+  .r-prod{display:flex;align-items:center;gap:11px;padding:9px;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;background:var(--surface)}
+  .r-prod .pthumb{width:38px;height:38px;border-radius:9px;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:11px}
+  .r-prod b{font-size:12.5px;display:block}
+  .r-prod small{color:var(--muted);font-size:10.5px;display:block;margin-top:1px}
+  .r-prod .price{margin-left:auto;font-family:'JetBrains Mono';font-weight:600;font-size:12px;color:var(--text-2);white-space:nowrap}
+  .r-note{color:var(--muted);font-size:11.5px;line-height:1.6;padding:10px 12px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px}
+  .r-cta{margin-top:10px}
+  .r-cta .btn{width:100%}
+
+  /* --- Find users modal --- */
+  .modal-wrap{position:fixed;inset:0;background:rgba(20,22,27,.5);display:flex;align-items:center;justify-content:center;z-index:500;padding:20px}
+  .modal{background:var(--surface);border-radius:18px;width:100%;max-width:430px;box-shadow:var(--shadow-lg);overflow:hidden;animation:rise .18s ease}
+  .modal-head{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid var(--border)}
+  .modal-head b{font-size:14.5px;font-family:var(--font-head)}
+  .modal-head .x{color:var(--muted)}
+  .modal-body{padding:14px 22px 20px}
+  .u-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--border)}
+  .u-row:first-of-type{border-top:0}
+  .u-row .uinfo{min-width:0;flex:1}
+  .u-row b{font-size:13px;display:block}
+  .u-row small{color:var(--muted);font-size:11.5px;display:block;margin-top:1px}
+  .u-row .btn{padding:0 12px;height:30px;font-size:11.5px}
+  @keyframes rise{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}
+
+  /* ---------- Tables / lists ---------- */
+  .t-table{width:100%;border-collapse:collapse}
+  .products-card tbody td:nth-child(4),.products-card tbody td:nth-child(5),.products-card tbody td:nth-child(6){text-align:right}
+  .products-card{margin-top:20px;overflow:hidden}
+  .cust-list-card{margin-top:20px;overflow:hidden}
+  .cust-list-card tbody td:nth-child(2),.cust-list-card tbody td:nth-child(3),.cust-list-card tbody td:nth-child(4),.cust-list-card tbody td:nth-child(5){text-align:right}
+  .cust-row{cursor:pointer}
+  .hidden{display:none!important}
+  .toolbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .toolbar .grow{flex:1}
+  .search-box{position:relative;width:280px}
+  .search-box i{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--faint);font-size:18px;line-height:1}
+  .search-box input{display:block;width:100%;height:40px;border:1px solid var(--border-strong);border-radius:var(--radius-ctrl);padding:0 14px 0 38px;font-size:13px;background:var(--surface)}
+  .search-box input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  .thumb{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:12px;flex-shrink:0}
+  .row-actions{display:flex;gap:4px;justify-content:flex-end}
+  .row-actions .icon-btn{width:30px;height:30px;color:var(--faint)}
+  .row-actions .icon-btn i{font-size:14px;line-height:1}
+
+  /* ---------- Quotations ---------- */
+  .quote-card{margin-top:20px}
+  .quote-card tbody td:nth-child(4),.quote-card tbody td:nth-child(5){text-align:right}
+
+  /* ---------- Orders board ---------- */
+  .board{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+  .col{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-card);padding:14px;display:flex;flex-direction:column;gap:10px;min-height:400px}
+  .col-head{display:flex;align-items:center;gap:8px;padding:2px 4px 8px}
+  .col-head .dot{width:8px;height:8px;border-radius:50%}
+  .col-head b{font-size:12.5px}
+  .col-head .cnt{margin-left:auto;background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:1px 8px;font-size:11px;font-weight:800;color:var(--muted)}
+  .oc{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;box-shadow:var(--shadow-sm);cursor:pointer;transition:.15s}
+  .oc:hover{box-shadow:var(--shadow-md);transform:translateY(-1px)}
+  .oc .id{font-size:12px;font-weight:600;color:var(--text)}
+  .oc .cust{display:flex;align-items:center;gap:8px;margin-top:10px}
+  .oc .cust b{font-size:12.5px;font-weight:700}
+  .oc .items{color:var(--muted);font-size:11.5px}
+  .oc .total{font-family:'JetBrains Mono';font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:space-between;margin-top:12px}
+
+  /* ---------- Invoices ---------- */
+  .inv-grid{display:grid;grid-template-columns:1.35fr 1fr;gap:20px;align-items:stretch}
+  .inv-list{overflow:hidden}
+  .inv-row{display:flex;align-items:center;gap:14px;padding:15px 20px;border-top:1px solid var(--border);transition:.12s;cursor:pointer}
+  .inv-row:hover{background:var(--surface-2)}
+  .inv-row.selected{background:var(--surface-2)}
+  .inv-row:first-of-type{border-top:0}
+  .paper{padding:0;overflow:hidden;display:flex;flex-direction:column}
+  .paper .sheet{flex:1;padding:34px 36px}
+  .paper .foot{border-top:1px solid var(--border);padding:14px 36px;display:flex;align-items:center;justify-content:space-between;background:var(--surface-2);font-size:11.5px;color:var(--muted)}
+  .paper .foot b{color:var(--text)}
+
+  /* ---------- Customer ---------- */
+  .cust-head{display:flex;align-items:center;gap:20px;padding:24px}
+  .cust-head .t{border-left:1px solid var(--border);padding-left:20px}
+  .cust-head-actions{margin-left:auto;display:flex;gap:10px}
+  .cust-kpis{grid-template-columns:repeat(3,1fr);margin-top:20px}
+  .cust-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:20px;margin-top:20px}
+  .danger-row{display:flex;justify-content:space-between;align-items:center;gap:14px;border-top:1px solid var(--border);margin-top:28px;padding-top:22px}
+  @media (max-width:480px){
+    .danger-row{flex-direction:column;align-items:flex-start}
+    .wa-box{flex-wrap:wrap}
+  }
+
+  /* ---------- Settings ---------- */
+  .set-grid{display:grid;grid-template-columns:240px 1fr;gap:20px}
+  .set-nav{padding:10px}
+  .set-nav button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:var(--radius-ctrl);font-size:13px;font-weight:600;color:var(--text-2);transition:.12s;text-align:left}
+  .set-nav button i{color:var(--faint)}
+  .set-nav button:hover{background:var(--surface-2)}
+  .set-nav button.active{background:var(--primary-soft);color:var(--primary);font-weight:700}
+  .set-nav button.active i{color:var(--primary)}
+  .set-body{padding:24px}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .wa-box{display:flex;align-items:center;gap:14px;border:1px solid var(--border);border-radius:var(--radius-card);padding:16px;background:var(--surface-2)}
+  .wa-box i{color:#1FAA59}
+
+  /* ---------- Notifications ---------- */
+  .notif-day{font-size:12px;font-weight:800;color:var(--muted);padding:22px 6px 10px;letter-spacing:.02em}
+  .notif-row{display:flex;gap:14px;align-items:flex-start;padding:15px 16px;border-radius:14px;transition:.12s}
+  .notif-row:hover{background:var(--surface-2)}
+  .notif-row .t{font-size:13px;line-height:1.5}
+  .notif-row .t b{font-weight:700}
+  .notif-row .time{color:var(--faint);font-size:11px;margin-top:3px}
+  .notif-row .rdot{width:7px;height:7px;border-radius:50%;background:var(--primary);margin-top:7px;flex-shrink:0}
+
+  /* ---------- Search palette ---------- */
+  [data-theme="dark"] .paper .sheet{color:#1A1D23;--text:#1A1D23;--text-2:#3F444D;--muted:#6B7280;--faint:#9AA1AB;--border:#E4E7EC}
+.palette-wrap{height:calc(100dvh - 46px);margin-top:46px;background:rgba(23,26,32,.5);backdrop-filter:blur(8px);display:flex;align-items:flex-start;justify-content:center;padding:13vh 20px 20px;overflow-y:auto}
+  .palette{width:100%;max-width:620px;background:var(--surface);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow-lg);overflow:hidden}
+  .palette .search{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--border)}
+  .palette .search i{color:var(--muted)}
+  .palette .search input{flex:1;border:0;font-size:14.5px;background:transparent}
+  .palette .search input:focus{outline:none}
+  .palette .search input::placeholder{color:var(--faint)}
+  .palette .group{padding:10px 8px 6px;font-size:10.5px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:var(--faint);padding-left:18px}
+  .palette .res{display:flex;align-items:center;gap:12px;padding:11px 18px;cursor:pointer;transition:.1s}
+  .palette .res:hover{background:var(--surface-2)}
+  .palette .res.sel{background:var(--primary-soft)}
+  .palette .res b{font-size:13px;display:block}
+  .palette .res small{color:var(--muted);font-size:11.5px;display:block;margin-top:1px}
+  .palette .res .right{margin-left:auto;color:var(--faint);font-size:11px;white-space:nowrap}
+  .palette .foot{display:flex;align-items:center;gap:16px;padding:11px 18px;border-top:1px solid var(--border);color:var(--faint);font-size:11px}
+  .palette .foot .sp{margin-left:auto;display:flex;gap:16px;align-items:center}
+
+  @media (max-width:1180px){
+    .kpi-grid{grid-template-columns:1fr 1fr}
+    .ana-grid{grid-template-columns:repeat(2,1fr)}
+    .kpi-feat{grid-column:1/-1}
+    .row2,.row3{grid-template-columns:1fr}
+    .board{grid-template-columns:1fr 1fr}
+    .inv-grid{grid-template-columns:1fr}
+    .cust-grid{grid-template-columns:1fr}
+    .set-grid{grid-template-columns:1fr}
+    .set-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:4px;padding:10px}
+    .conv-panel{width:300px}
+  }
+  @media (max-width:1024px){
+    .topbar{padding:0 24px}
+    .content{padding:18px 24px 28px}
+    .conv-panel{width:280px}
+  }
+  @media (max-width:900px){
+    .topbar{padding:0 20px}
+    .content{padding:16px 20px 26px}
+    .kpi-grid{grid-template-columns:1fr}
+    .ana-grid{grid-template-columns:repeat(2,1fr)}
+    .kpi-feat{grid-column:auto}
+    .board{grid-template-columns:1fr}
+    .cust-kpis{grid-template-columns:1fr}
+  }
+  @media (max-width:820px){
+    .auth-brand{display:none}
+    .form-grid{grid-template-columns:1fr}
+    .sidebar{display:none}
+    .tab-bar{display:block}
+    .more-backdrop,.more-sheet{display:block}
+    .topbar{padding:0 16px}
+    .content{padding:14px 16px 70px}
+    .chat-main{position:relative;overflow:hidden}
+    .conv-panel{position:absolute;inset:0;width:100%;z-index:2}
+    .thread{position:absolute;inset:0;z-index:3;display:none}
+    .chat-main.thread-on .conv-panel{display:none}
+    .chat-main.thread-on .thread{display:flex}
+    .thread-back{display:flex}
+    .records{display:flex;position:absolute;inset:0;width:100%;margin-right:0;border-left:0;z-index:5;transform:translateX(100%);transition:transform .22s ease}
+    .records.closed{transform:translateX(100%)}
+    .records:not(.closed){transform:translateX(0)}
+    .cust-head{flex-direction:column;align-items:flex-start;gap:14px}
+    .cust-head .t{border-left:0;padding-left:0}
+    .cust-head-actions{margin-left:0}
+  }
+  @media (max-width:640px){
+    .ana-grid{grid-template-columns:1fr}
+    .t-wrap{overflow:visible}
+    .t-table thead{display:none}
+    .t-table tbody,.t-table tr{display:block}
+    .t-table tr{background:var(--surface);border:1px solid var(--border);border-radius:14px;margin:0 0 10px;overflow:hidden}
+    .t-table td{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 14px;border-top:1px solid var(--border)}
+    .t-table td::before{content:attr(data-label);flex-shrink:0;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+    .t-table td:first-child{justify-content:flex-start;border-top:0}
+    .t-table td:first-child::before{display:none}
+    .t-table td:last-child{justify-content:flex-end}
+    .t-table td:last-child::before{display:none}
+  }
+  @media (max-width:480px){
+    .topbar{padding:0 12px}
+    .topbar .sub{display:none}
+    .topbar h1{font-size:17px}
+    .content{padding:12px 12px 70px}
+    .toolbar{flex-direction:column;align-items:stretch}
+    .auth-form{padding:28px 18px}
+    .conv-head{padding:0 14px}
+    .thread-head{padding:0 14px;gap:10px}
+  }
+</style>
+</head>
+<body>
+
+<!-- ======= Preview switcher ======= -->
+<div class="preview">
+  <div class="p-brand"><i class="ph ph-chat-circle"></i>ChatCRM <small>· new design preview</small></div>
+  <button class="active" data-screen="auth">Auth</button>
+  <button data-screen="dashboard">Dashboard</button>
+  <button data-screen="chat">Chat</button>
+  <button data-screen="products">Products</button>
+  <button data-screen="quotations">Quotations</button>
+  <button data-screen="orders">Orders</button>
+  <button data-screen="invoices">Invoices</button>
+  <button data-screen="customer">Customer</button>
+  <button data-screen="profile">Profile</button>
+  <button data-screen="notifications">Notifications</button>
+  <button data-screen="search">Search</button>
+</div>
+
+<!-- ======= Dark/Light toggle ======= -->
+<div class="dl-toggle" id="dl-toggle">
+  <button class="dl-btn active" data-mode="light" title="Light"><i class="ph ph-sun"></i></button>
+  <button class="dl-btn" data-mode="dark" title="Dark"><i class="ph ph-moon"></i></button>
+</div>
+
+<!-- Mobile 4+1 tab bar -->
+<div class="more-backdrop" id="more-backdrop"></div>
+<div class="more-sheet" id="more-sheet"><div class="more-handle"></div><div class="more-grid" id="more-grid"></div></div>
+<nav class="tab-bar" id="tab-bar"><div class="tab-bar-inner" id="tab-bar-inner"></div></nav>
+
+<!-- ============================================================
+     SCREEN: AUTH
+============================================================ -->
+<section class="screen active" id="screen-auth">
+  <div class="auth">
+    <div class="auth-brand">
+      <div class="brand"><span class="mark"><i class="ph ph-chat-circle"></i></span>ChatCRM</div>
+      <h1>Commerce, from your <em>inbox.</em></h1>
+      <p class="sub">Every WhatsApp conversation becomes a customer, an order, an invoice — in one calm workspace.</p>
+      <div class="auth-proof">
+        <span class="stack">
+          <span class="avatar" style="background:#3BC690">AK</span>
+          <span class="avatar" style="background:#7BA7FF;margin-left:-9px">RS</span>
+          <span class="avatar" style="background:#E2A23B;margin-left:-9px">TO</span>
+          <span class="avatar" style="background:#B488D9;margin-left:-9px">+</span>
+        </span>
+        <span>2,400+ shops run sales on ChatCRM</span>
+      </div>
+      <p class="auth-foot">WhatsApp-native · Orders · Invoices · Payments</p>
+    </div>
+    <div class="auth-form">
+      <div class="a-form">
+        <span class="eyebrow"><i class="ph ph-sparkles"></i>Welcome</span>
+        <h1>Sign in to your workspace</h1>
+        <p class="lead">Good to see you again. Enter your details to continue.</p>
+
+        <label class="label" for="auth-email">Email address</label>
+        <input class="input" id="auth-email" type="email" placeholder="you@yourshop.com" />
+
+        <div class="a-row" style="margin-top:18px">
+          <label class="label" for="auth-pass" style="margin:0">Password</label>
+          <a href="#">Forgot password?</a>
+        </div>
+        <input class="input" id="auth-pass" type="password" placeholder="••••••••••" style="margin-top:7px" />
+
+        <button class="btn btn-primary" style="width:100%;height:48px;margin-top:24px;font-size:14px">Sign in <i class="ph ph-arrow-right"></i></button>
+
+        <div class="a-or">or</div>
+        <button class="btn-wa"><i class="ph ph-chat-circle"></i>Continue with WhatsApp</button>
+
+        <p class="a-foot-note">New to ChatCRM? <a href="#">Create a workspace</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     SCREEN: DASHBOARD
+============================================================ -->
+<section class="screen" id="screen-dashboard">
+  <div class="app">
+    <div class="sidebar"><div class="shell-sb" data-active="overview"></div></div>
+    <div class="main">
+      <div class="topbar">
+        <div>
+          <h1>Overview</h1>
+          <p class="sub">Your shop at a glance · last 30 days</p>
+        </div>
+        <div class="actions">
+          <button class="icon-btn" title="Search"><i class="ph ph-magnifying-glass"></i></button>
+          <button class="icon-btn" title="Notifications"><i class="ph ph-bell"></i></button>
+          <button class="btn btn-primary btn-sm"><i class="ph ph-download"></i>Export report</button>
+        </div>
+      </div>
+      <div class="content">
+        <div class="kpi-grid">
+          <div class="card kpi-feat">
+            <div class="kpi-label">Total revenue · 30d</div>
+            <div style="display:flex;align-items:center;gap:12px;margin-top:10px">
+              <div class="kpi-value">$48,290</div>
+              <span class="chip chip-success"><i class="ph ph-trend-up"></i>+8.2%</span>
+            </div>
+            <p style="color:var(--muted);font-size:12.5px;margin-top:8px">vs $44,610 in the previous period</p>
+            <svg class="spark" width="180" height="40" viewBox="0 0 220 54" fill="none">
+              <path d="M0 44 C 20 40, 30 46, 45 38 S 75 30, 90 34 S 120 20, 140 24 S 170 12, 190 16 S 210 8, 220 10 L 220 54 L 0 54 Z" fill="url(#sp1)"/>
+              <path d="M0 44 C 20 40, 30 46, 45 38 S 75 30, 90 34 S 120 20, 140 24 S 170 12, 190 16 S 210 8, 220 10" stroke="var(--primary)" stroke-width="2.5" stroke-linecap="round"/>
+              <defs><linearGradient id="sp1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--primary)" stop-opacity=".22"/><stop offset="1" stop-color="var(--primary)" stop-opacity="0"/></linearGradient></defs>
+            </svg>
+          </div>
+          <div class="card kpi-tile">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span class="icon-chip" style="background:var(--success-soft);color:var(--success)"><i class="ph ph-shopping-bag"></i></span>
+              <span class="delta up"><i class="ph ph-trend-up"></i>+12%</span>
+            </div>
+            <div class="kpi-label" style="margin-top:18px">Total orders</div>
+            <div class="kpi-value" style="font-size:26px;margin-top:6px">312</div>
+            <p style="color:var(--muted);font-size:12.5px;margin-top:6px">214 delivered this month</p>
+          </div>
+          <div class="card kpi-tile">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span class="icon-chip" style="background:var(--primary-soft);color:var(--primary)"><i class="ph ph-users"></i></span>
+              <span class="delta up"><i class="ph ph-trend-up"></i>+5.4%</span>
+            </div>
+            <div class="kpi-label" style="margin-top:18px">Active contacts</div>
+            <div class="kpi-value" style="font-size:26px;margin-top:6px">1,248</div>
+            <p style="color:var(--muted);font-size:12.5px;margin-top:6px">across your workspace</p>
+          </div>
+        </div>
+
+        <div class="row2">
+          <div class="card chart-card">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div>
+                <div style="font-weight:800;font-size:15px;font-family:var(--font-head)">Revenue</div>
+                <p style="color:var(--muted);font-size:12px;margin-top:3px">Monthly sales · Jan – Jun</p>
+              </div>
+              <div class="seg">
+                <button>6M</button>
+                <button>12M</button>
+                <button class="active">YTD</button>
+              </div>
+            </div>
+            <div class="bars">
+              <div class="bar"><i style="height:38%"></i><span>Jan</span></div>
+              <div class="bar"><i style="height:52%"></i><span>Feb</span></div>
+              <div class="bar"><i style="height:44%"></i><span>Mar</span></div>
+              <div class="bar"><i style="height:66%"></i><span>Apr</span></div>
+              <div class="bar"><i style="height:58%"></i><span>May</span></div>
+              <div class="bar"><i style="height:82%"></i><span>Jun</span></div>
+            </div>
+            <div style="display:flex;gap:22px;margin-top:14px;border-top:1px solid var(--border);padding-top:14px">
+              <div><span class="kpi-label">Best month</span><div style="font-family:'JetBrains Mono';font-weight:700;font-size:16px;margin-top:4px">$11,240</div></div>
+              <div><span class="kpi-label">Avg order</span><div style="font-family:'JetBrains Mono';font-weight:700;font-size:16px;margin-top:4px">$154.80</div></div>
+              <div><span class="kpi-label">Growth</span><div style="font-family:'JetBrains Mono';font-weight:700;font-size:16px;margin-top:4px;color:var(--success)">+8.2%</div></div>
+            </div>
+          </div>
+          <div class="card" style="padding:24px">
+            <div style="font-weight:800;font-size:15px;font-family:var(--font-head)">Orders status</div>
+            <p style="color:var(--muted);font-size:12px;margin:3px 0 14px">This month</p>
+            <div class="stat-row"><span style="font-size:88px;font-size:12.5px;font-weight:700">Delivered</span><div class="track"><div class="fill" style="width:86%;background:var(--success)"></div></div><span class="num" style="font-size:12.5px;color:var(--muted)">214</span></div>
+            <div class="stat-row"><span style="font-size:88px;font-size:12.5px;font-weight:700">Processing</span><div class="track"><div class="fill" style="width:23%"></div></div><span class="num" style="font-size:12.5px;color:var(--muted)">58</span></div>
+            <div class="stat-row"><span style="font-size:88px;font-size:12.5px;font-weight:700">Awaiting</span><div class="track"><div class="fill" style="width:13%;background:var(--warning)"></div></div><span class="num" style="font-size:12.5px;color:var(--muted)">32</span></div>
+            <div class="stat-row"><span style="font-size:88px;font-size:12.5px;font-weight:700">Cancelled</span><div class="track"><div class="fill" style="width:3%;background:var(--danger)"></div></div><span class="num" style="font-size:12.5px;color:var(--muted)">8</span></div>
+          </div>
+        </div>
+
+        <div class="row3">
+          <div class="card c-list">
+            <div class="card-h">
+              <div class="sec-title">Recent customers</div>
+              <button class="btn btn-ghost btn-sm">View all</button>
+            </div>
+            <div class="c-row"><span class="avatar" style="background:#3BC690">AB</span><div style="min-width:0;flex:1"><div style="font-weight:700;font-size:13px">Aisha Bello</div><div style="color:var(--muted);font-size:12px">aisha.bello@gmail.com</div></div><span class="chip chip-success">VIP</span><span class="num" style="color:var(--muted);font-size:12px">$1,820</span></div>
+            <div class="c-row"><span class="avatar" style="background:#7BA7FF">DK</span><div style="min-width:0;flex:1"><div style="font-weight:700;font-size:13px">Daniel Kim</div><div style="color:var(--muted);font-size:12px">daniel.k@outlook.com</div></div><span class="chip chip-muted">Repeat</span><span class="num" style="color:var(--muted);font-size:12px">$640</span></div>
+            <div class="c-row"><span class="avatar" style="background:#E2A23B">SO</span><div style="min-width:0;flex:1"><div style="font-weight:700;font-size:13px">Sofia Oliveira</div><div style="color:var(--muted);font-size:12px">sofia.o@gmail.com</div></div><span class="chip chip-accent">New</span><span class="num" style="color:var(--muted);font-size:12px">$96</span></div>
+            <div class="c-row"><span class="avatar" style="background:#B488D9">MT</span><div style="min-width:0;flex:1"><div style="font-weight:700;font-size:13px">Mei Tan</div><div style="color:var(--muted);font-size:12px">mei.tan@icloud.com</div></div><span class="chip chip-success">VIP</span><span class="num" style="color:var(--muted);font-size:12px">$2,340</span></div>
+          </div>
+          <div class="card" style="padding:0 0 10px">
+            <div class="card-h">
+              <div class="sec-title">Payment reminders</div>
+              <button class="btn btn-ghost btn-sm" id="btn-remind-all"><i class="ph ph-paper-plane-tilt" style="font-size:13px"></i>Remind all</button>
+            </div>
+            <div class="rem-row">
+              <span class="avatar" style="background:#D9806E">RA</span>
+              <div style="min-width:0;flex:1">
+                <div class="rl"><b>Rashid Ali</b><span class="mono">INV-2026-0038</span></div>
+                <div class="rs"><span class="num">$418.00</span><span class="chip chip-danger">19d overdue</span></div>
+              </div>
+              <button class="btn btn-primary btn-sm rem-btn"><i class="ph ph-paper-plane-tilt" style="font-size:13px"></i>Remind</button>
+            </div>
+            <div class="rem-row">
+              <span class="avatar" style="background:#7BA7FF">DK</span>
+              <div style="min-width:0;flex:1">
+                <div class="rl"><b>Daniel Kim</b><span class="mono">INV-2026-0040</span></div>
+                <div class="rs"><span class="num">$41.90</span><span class="chip chip-warning">4d outstanding</span></div>
+              </div>
+              <button class="btn btn-primary btn-sm rem-btn"><i class="ph ph-paper-plane-tilt" style="font-size:13px"></i>Remind</button>
+            </div>
+            <div class="rem-row">
+              <span class="avatar" style="background:#B488D9">MT</span>
+              <div style="min-width:0;flex:1">
+                <div class="rl"><b>Mei Tan</b><span class="mono">INV-2026-0036</span></div>
+                <div class="rs"><span class="num">$24.00</span><span class="chip chip-warning">Due tomorrow</span></div>
+              </div>
+              <button class="btn btn-primary btn-sm rem-btn"><i class="ph ph-paper-plane-tilt" style="font-size:13px"></i>Remind</button>
+            </div>
+            <div class="rem-row">
+              <span class="avatar" style="background:#8AC6A8">CN</span>
+              <div style="min-width:0;flex:1">
+                <div class="rl"><b>Chidi Nwosu</b><span class="mono">INV-2026-0035</span></div>
+                <div class="rs"><span class="num">$92.40</span><span class="chip chip-accent">Due in 2 days</span></div>
+              </div>
+              <button class="btn btn-primary btn-sm rem-btn"><i class="ph ph-paper-plane-tilt" style="font-size:13px"></i>Remind</button>
+            </div>
+            <div class="rem-note" id="rem-note"><i class="ph ph-check-circle" style="font-size:14px;color:var(--success);flex-shrink:0"></i><span>Reminders sent via WhatsApp — open the live chat to continue the conversation.</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     SCREEN: CHAT (flagship)
+============================================================ -->
+<section class="screen" id="screen-chat">
+  <div class="app">
+    <div class="sidebar"><div class="shell-sb" data-active="chat"></div></div>
+    <div class="main chat-main" style="background:var(--surface)">
+
+      <!-- ===== Conversation panel ===== -->
+      <div class="conv-panel">
+        <div class="conv-head">
+          <div class="ht">
+            <h1>Live Chat</h1>
+            <p class="sub" id="conv-sub">4 unread conversations</p>
+          </div>
+          <button class="add" id="btn-add-user" title="Search &amp; add users"><i class="ph ph-user-plus"></i></button>
+        </div>
+        <div class="conv-search"><i class="ph ph-magnifying-glass"></i><input id="conv-search" placeholder="Search conversations…" /></div>
+        <div class="find-row">
+          <button class="btn btn-outline btn-sm" id="btn-find"><i class="ph ph-magnifying-glass"></i>Find Users</button>
+          <button class="btn btn-ghost btn-sm" id="btn-new"><i class="ph ph-plus"></i>New chat</button>
+        </div>
+        <div class="conv-filter" id="conv-filter">
+          <button class="active" data-f="all">All</button><button data-f="unread">Unread</button><button data-f="business">Business</button><button data-f="customer">Customers</button>
+        </div>
+        <div class="conv-list" id="conv-list"></div>
+      </div>
+
+      <!-- ===== Thread ===== -->
+      <div class="thread">
+        <div class="thread-head">
+          <button class="thread-back" data-thread-back title="Back to conversations"><i class="ph ph-arrow-left"></i></button>
+          <span class="avatar on" id="th-ava"></span>
+          <div class="meta"><b id="th-name"></b><small id="th-sub"></small></div>
+          <div class="t-actions">
+            <button class="t-act t-wa" id="btn-wa" title="Continue on WhatsApp"><i class="ph ph-chat-circle"></i></button>
+            <button class="t-act" id="btn-thsearch" title="Search in chat"><i class="ph ph-magnifying-glass"></i></button>
+            <button class="t-act" id="btn-records" title="Records &amp; actions"><i class="ph ph-dots-three-vertical"></i></button>
+          </div>
+        </div>
+
+        <div class="search-in" id="th-search" style="display:none">
+          <i class="ph ph-magnifying-glass" style="font-size:14px;color:var(--faint);flex-shrink:0"></i>
+          <input id="th-search-input" placeholder="Search chat history…" />
+          <button class="t-act" id="th-search-close" style="font-size:28px"><i class="ph ph-x" style="font-size:14px"></i></button>
+        </div>
+
+        <div class="thread-body" id="thread-body"><div class="msg-col" id="thread-col"></div></div>
+
+        <div class="reply-bar" id="reply-bar" style="display:none">
+          <i class="ph ph-arrow-bend-left" class="ri" style="font-size:15px"></i>
+          <div class="rt"><b id="reply-who"></b><span id="reply-text"></span></div>
+          <button class="rx" id="reply-close" title="Cancel reply"><i class="ph ph-x" style="font-size:14px"></i></button>
+        </div>
+
+        <form class="composer" id="composer">
+          <div class="box">
+            <button type="button" class="ic" id="btn-attach" title="Attach file"><i class="ph ph-paperclip"></i></button>
+            <button type="button" class="ic" id="btn-camera" title="Take photo"><i class="ph ph-camera"></i></button>
+            <textarea id="chat-input" rows="1" placeholder="Type your message…"></textarea>
+            <button type="button" class="ic" id="btn-emoji" title="Emoji"><i class="ph ph-smiley"></i></button>
+            <button type="button" class="ic" id="btn-mic" title="Voice message"><i class="ph ph-microphone"></i></button>
+            <div class="emo-pick" id="emo-pick" style="display:none"></div>
+          </div>
+          <button type="submit" class="send" id="btn-send" title="Send"><i class="ph ph-paper-plane-tilt" style="font-size:16px"></i></button>
+        </form>
+      </div>
+
+      <!-- ===== Records drawer (ChatDrawer) ===== -->
+      <div class="records closed" id="records">
+        <div class="rec-head">
+          <div><h3>Records &amp; actions</h3><small id="rec-sub">For this conversation</small></div>
+          <button class="t-act" id="btn-records-close" title="Close" style="margin-left:auto"><i class="ph ph-x" style="font-size:15px"></i></button>
+        </div>
+        <div class="rec-scroll">
+          <div class="rec-sec open" data-sec="products">
+            <button class="rec-sec-h"><i class="sic p" class="ph ph-package"></i>My Products<i class="chev" class="ph ph-caret-down"></i></button>
+            <div class="rec-body">
+              <div class="r-prod"><span class="pthumb" style="background:linear-gradient(135deg,#D9A066,#B97A3F)">SB</span><div style="min-width:0"><b>Shea Butter Balm</b><small class="mono">BODY-044</small></div><span class="price">$18.50</span></div>
+              <div class="r-prod"><span class="pthumb" style="background:linear-gradient(135deg,#9CC46A,#6D9C3B)">S</span><div style="min-width:0"><b>Avocado Oil Soap</b><small class="mono">SOAP-102</small></div><span class="price">$6.50</span></div>
+              <button class="btn btn-outline btn-sm" style="width:100%" id="btn-send-product"><i class="ph ph-paper-plane-tilt" style="font-size:13px"></i>Send product card</button>
+            </div>
+          </div>
+          <div class="rec-sec" data-sec="peer">
+            <button class="rec-sec-h"><i class="sic" class="ph ph-storefront"></i>Peer Products<i class="chev" class="ph ph-caret-down"></i></button>
+            <div class="rec-body"><p class="r-note">Browse this contact&apos;s catalog and request a quotation for any listing.</p><div class="r-cta"><button class="btn btn-outline btn-sm" id="btn-send-request"><i class="ph ph-file-text" style="font-size:13px"></i>Send product card</button></div></div>
+          </div>
+          <div class="rec-sec" data-sec="quote">
+            <button class="rec-sec-h"><i class="sic p" class="ph ph-file-text"></i>Create Quote<i class="chev" class="ph ph-caret-down"></i></button>
+            <div class="rec-body"><p class="r-note">Draft a quotation and send it directly into this chat with one tap.</p><div class="r-cta"><button class="btn btn-primary btn-sm" id="btn-send-quote"><i class="ph ph-file-text" style="font-size:13px"></i>Send quotation in chat</button></div></div>
+          </div>
+          <div class="rec-sec" data-sec="order">
+            <button class="rec-sec-h"><i class="sic p" class="ph ph-shopping-bag"></i>Create Direct Order<i class="chev" class="ph ph-caret-down"></i></button>
+            <div class="rec-body"><p class="r-note">Place an order for this customer without a quotation — line items, discount, shipping &amp; tax.</p><div class="r-cta"><button class="btn btn-primary btn-sm">Create order</button></div></div>
+          </div>
+          <div class="rec-sec" data-sec="quotations">
+            <button class="rec-sec-h"><i class="sic" class="ph ph-file-text"></i>Quotations<span class="cnt">2</span><i class="chev" class="ph ph-caret-down"></i></button>
+            <div class="rec-body">
+              <div class="r-prod"><div style="min-width:0;flex:1"><b class="mono" style="font-size:12px">QT-1025</b><small>Counter offer · $52.00</small></div><button class="btn btn-ghost btn-sm" style="height:28px">View</button></div>
+              <div class="r-prod"><div style="min-width:0;flex:1"><b class="mono" style="font-size:12px">QT-1018</b><small>Accepted · $96.40</small></div><button class="btn btn-ghost btn-sm" style="height:28px">View</button></div>
+            </div>
+          </div>
+          <div class="rec-sec" data-sec="orders">
+            <button class="rec-sec-h"><i class="sic" class="ph ph-shopping-bag"></i>Orders<span class="cnt">1</span><i class="chev" class="ph ph-caret-down"></i></button>
+            <div class="rec-body"><div class="r-prod"><div style="min-width:0;flex:1"><b class="mono" style="font-size:12px">ORD-2008</b><small>Awaiting payment</small></div><button class="btn btn-ghost btn-sm" style="height:28px">View</button></div></div>
+          </div>
+          <div class="rec-sec" data-sec="invoices">
+            <button class="rec-sec-h"><i class="sic" class="ph ph-receipt"></i>Invoices<span class="cnt">1</span><i class="chev" class="ph ph-caret-down"></i></button>
+            <div class="rec-body"><div class="r-prod"><div style="min-width:0;flex:1"><b class="mono" style="font-size:12px">INV-0041</b><small>Paid · $55.50</small></div><button class="btn btn-ghost btn-sm" style="height:28px">View</button></div></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     SCREEN: PRODUCTS
+============================================================ -->
+<section class="screen" id="screen-products">
+  <div class="app">
+    <div class="sidebar"><div class="shell-sb" data-active="products"></div></div>
+    <div class="main">
+      <div class="topbar"><div><h1>Products</h1><p class="sub">Your WhatsApp catalog · 24 items</p></div>
+        <div class="actions"><button class="btn btn-outline btn-sm"><i class="ph ph-upload"></i>Import</button><button class="btn btn-primary btn-sm"><i class="ph ph-plus"></i>Add product</button></div>
+      </div>
+      <div class="content">
+        <div class="kpi-grid ana-grid">
+          <div class="card kpi-tile">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="icon-chip" style="background:var(--success-soft);color:var(--success)"><i class="ph ph-package"></i></span><span class="delta up"><i class="ph ph-trend-up"></i>+4%</span></div>
+            <div class="kpi-label" style="margin-top:18px">Total products</div>
+            <div class="kpi-value" style="font-size:26px;margin-top:6px">24</div>
+            <p style="color:var(--muted);font-size:12.5px;margin-top:6px">across 6 categories</p>
+          </div>
+          <div class="card kpi-tile">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="icon-chip" style="background:var(--primary-soft);color:var(--primary)"><i class="ph ph-receipt"></i></span></div>
+            <div class="kpi-label" style="margin-top:18px">Catalog value</div>
+            <div class="kpi-value" style="font-size:26px;margin-top:6px">$1,820</div>
+            <p style="color:var(--muted);font-size:12.5px;margin-top:6px">at retail price</p>
+          </div>
+          <div class="card kpi-tile">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="icon-chip" style="background:var(--warning-soft);color:var(--warning)"><i class="ph ph-warning"></i></span></div>
+            <div class="kpi-label" style="margin-top:18px">Low stock</div>
+            <div class="kpi-value" style="font-size:26px;margin-top:6px;color:var(--warning)">3</div>
+            <p style="color:var(--muted);font-size:12.5px;margin-top:6px">reorder soon</p>
+          </div>
+          <div class="card kpi-tile">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="icon-chip" style="background:var(--danger-soft);color:var(--danger)"><i class="ph ph-package-minus"></i></span></div>
+            <div class="kpi-label" style="margin-top:18px">Out of stock</div>
+            <div class="kpi-value" style="font-size:26px;margin-top:6px;color:var(--danger)">2</div>
+            <p style="color:var(--muted);font-size:12.5px;margin-top:6px">needs restock</p>
+          </div>
+        </div>
+        <div class="toolbar">
+          <div class="seg"><button class="active">All <b>24</b></button><button>In stock <b>19</b></button><button>Low stock <b>3</b></button><button>Out of stock <b>2</b></button></div>
+          <div class="search-box grow"><i class="ph ph-magnifying-glass"></i><input placeholder="Search products…" /></div>
+        </div>
+        <div class="card products-card">
+                    <div class="t-wrap">
+<table class="t-table">
+            <thead><tr><th class="th">Product</th><th class="th">SKU</th><th class="th">Category</th><th class="th" style="text-align:right">Price</th><th class="th" style="text-align:right">Stock</th>        <th class="th" style="text-align:right">Status</th><th class="th" style="text-align:right">Actions</th></tr></thead>
+            <tbody class="row-hover">
+              <tr><td class="td"><div style="display:flex;align-items:center;gap:12px"><span class="thumb" style="background:linear-gradient(135deg,#9CC46A,#6D9C3B)">S</span><div><div style="font-weight:700">Avocado Oil Soap</div><div style="color:var(--faint);font-size:11.5px;margin-top:1px">Bath &amp; Body</div></div></div></td><td class="td"><span class="mono" style="color:var(--muted)">SOAP-102</span></td><td class="td" style="color:var(--muted)">Bath &amp; Body</td><td class="td"><span class="num" style="font-weight:700">$6.50</span></td><td class="td"><span class="num" style="color:var(--muted)">240</span></td><td class="td"><span class="chip chip-success">In stock</span></td><td class="td"><div class="row-actions"><button class="icon-btn"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn"><i class="ph ph-trash"></i></button></div></td></tr>
+              <tr><td class="td"><div style="display:flex;align-items:center;gap:12px"><span class="thumb" style="background:linear-gradient(135deg,#D9A066,#B97A3F)">SB</span><div><div style="font-weight:700">Shea Butter Balm</div><div style="color:var(--faint);font-size:11.5px;margin-top:1px">Bath &amp; Body</div></div></div></td><td class="td"><span class="mono" style="color:var(--muted)">BODY-044</span></td><td class="td" style="color:var(--muted)">Bath &amp; Body</td><td class="td"><span class="num" style="font-weight:700">$18.50</span></td><td class="td"><span class="num" style="color:var(--muted)">64</span></td><td class="td"><span class="chip chip-success">In stock</span></td><td class="td"><div class="row-actions"><button class="icon-btn"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn"><i class="ph ph-trash"></i></button></div></td></tr>
+              <tr><td class="td"><div style="display:flex;align-items:center;gap:12px"><span class="thumb" style="background:linear-gradient(135deg,#E7B84B,#C99A2E)">H</span><div><div style="font-weight:700">Honey Lip Balm</div><div style="color:var(--faint);font-size:11.5px;margin-top:1px">Lip Care</div></div></div></td><td class="td"><span class="mono" style="color:var(--muted)">LIP-009</span></td><td class="td" style="color:var(--muted)">Lip Care</td><td class="td"><span class="num" style="font-weight:700">$4.20</span></td><td class="td"><span class="num" style="color:var(--warning);font-weight:700">18</span></td><td class="td"><span class="chip chip-warning"><span class="dot"></span>Low stock</span></td><td class="td"><div class="row-actions"><button class="icon-btn"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn"><i class="ph ph-trash"></i></button></div></td></tr>
+              <tr><td class="td"><div style="display:flex;align-items:center;gap:12px"><span class="thumb" style="background:linear-gradient(135deg,#7FBFD9,#4E93B9)">R</span><div><div style="font-weight:700">Rice Water Toner</div><div style="color:var(--faint);font-size:11.5px;margin-top:1px">Skincare</div></div></div></td><td class="td"><span class="mono" style="color:var(--muted)">TON-003</span></td><td class="td" style="color:var(--muted)">Skincare</td><td class="td"><span class="num" style="font-weight:700">$12.00</span></td><td class="td"><span class="num" style="color:var(--danger);font-weight:700">0</span></td><td class="td"><span class="chip chip-danger"><span class="dot"></span>Out of stock</span></td><td class="td"><div class="row-actions"><button class="icon-btn"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn"><i class="ph ph-trash"></i></button></div></td></tr>
+              <tr><td class="td"><div style="display:flex;align-items:center;gap:12px"><span class="thumb" style="background:linear-gradient(135deg,#C9B17F,#A58A52)">N</span><div><div style="font-weight:700">Neem Face Wash</div><div style="color:var(--faint);font-size:11.5px;margin-top:1px">Skincare</div></div></div></td><td class="td"><span class="mono" style="color:var(--muted)">FACE-011</span></td><td class="td" style="color:var(--muted)">Skincare</td><td class="td"><span class="num" style="font-weight:700">$9.90</span></td><td class="td"><span class="num" style="color:var(--muted)">96</span></td><td class="td"><span class="chip chip-success">In stock</span></td><td class="td"><div class="row-actions"><button class="icon-btn"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn"><i class="ph ph-trash"></i></button></div></td></tr>
+              <tr><td class="td"><div style="display:flex;align-items:center;gap:12px"><span class="thumb" style="background:linear-gradient(135deg,#B8A66F,#95804A)">C</span><div><div style="font-weight:700">Cotton Market Bag</div><div style="color:var(--faint);font-size:11.5px;margin-top:1px">Accessories</div></div></div></td><td class="td"><span class="mono" style="color:var(--muted)">BAG-007</span></td><td class="td" style="color:var(--muted)">Accessories</td><td class="td"><span class="num" style="font-weight:700">$7.80</span></td><td class="td"><span class="num" style="color:var(--muted)">305</span></td><td class="td"><span class="chip chip-success">In stock</span></td><td class="td"><div class="row-actions"><button class="icon-btn"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn"><i class="ph ph-trash"></i></button></div></td></tr>
+            </tbody>
+          </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     SCREEN: QUOTATIONS
+============================================================ -->
+<section class="screen" id="screen-quotations">
+  <div class="app">
+    <div class="sidebar"><div class="shell-sb" data-active="quotations"></div></div>
+    <div class="main">
+      <div class="topbar"><div><h1>Quotations</h1><p class="sub">Draft, send and track quotes</p></div>
+        <div class="actions"><button class="btn btn-primary btn-sm"><i class="ph ph-plus"></i>New quotation</button></div>
+      </div>
+      <div class="content">
+        <div class="kpi-grid ana-grid">
+          <div class="card kpi-tile">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="icon-chip" style="background:var(--primary-soft);color:var(--primary)"><i class="ph ph-file-text"></i></span><span class="delta up"><i class="ph ph-trend-up"></i>+2</span></div>
+            <div class="kpi-label" style="margin-top:18px">Total quotes</div>
+            <div class="kpi-value" style="font-size:26px;margin-top:6px">11</div>
+            <p style="color:var(--muted);font-size:12.5px;margin-top:6px">this quarter</p>
+          </div>
+          <div class="card kpi-tile">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="icon-chip" style="background:var(--warning-soft);color:var(--warning)"><i class="ph ph-paper-plane-tilt"></i></span></div>
+            <div class="kpi-label" style="margin-top:18px">Sent</div>
+            <div class="kpi-value" style="font-size:26px;margin-top:6px">5</div>
+            <p style="color:var(--muted);font-size:12.5px;margin-top:6px">awaiting reply</p>
+          </div>
+          <div class="card kpi-tile">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="icon-chip" style="background:var(--success-soft);color:var(--success)"><i class="ph ph-check-circle"></i></span></div>
+            <div class="kpi-label" style="margin-top:18px">Accepted</div>
+            <div class="kpi-value" style="font-size:26px;margin-top:6px">3</div>
+            <p style="color:var(--muted);font-size:12.5px;margin-top:6px">$156.80 won</p>
+          </div>
+          <div class="card kpi-tile">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="icon-chip" style="background:var(--accent-soft);color:var(--accent)"><i class="ph ph-trend-up"></i></span></div>
+            <div class="kpi-label" style="margin-top:18px">Conversion</div>
+            <div class="kpi-value" style="font-size:26px;margin-top:6px">27%</div>
+            <p style="color:var(--muted);font-size:12.5px;margin-top:6px">3 of 11 accepted</p>
+          </div>
+        </div>
+        <div class="seg"><button class="active">Draft <b>2</b></button><button>Sent <b>5</b></button><button>Accepted <b>3</b></button><button>Expired <b>1</b></button></div>
+        <div class="card quote-card">
+                    <div class="t-wrap">
+<table class="t-table">
+            <thead><tr><th class="th">Customer</th><th class="th">Quote</th><th class="th">Details</th><th class="th" style="text-align:right">Total</th><th class="th" style="text-align:right">Status</th><th class="th" style="text-align:right">Actions</th></tr></thead>
+            <tbody class="row-hover">
+              <tr><td class="td"><div style="display:flex;align-items:center;gap:12px"><span class="avatar" style="background:#E2A23B">SO</span><div style="font-weight:700">Sofia Oliveira</div></div></td><td class="td"><span class="mono" style="color:var(--muted)">QT-1024</span></td><td class="td" style="color:var(--muted)">4 items · valid until 21 Aug</td><td class="td"><span class="num" style="font-weight:700">$96.40</span></td><td class="td"><span class="chip chip-accent">Accepted</span></td><td class="td"><div class="row-actions"><button class="icon-btn"><i class="ph ph-paper-plane-tilt"></i></button><button class="icon-btn"><i class="ph ph-file-text"></i></button><button class="icon-btn"><i class="ph ph-dots-three-vertical"></i></button></div></td></tr>
+              <tr><td class="td"><div style="display:flex;align-items:center;gap:12px"><span class="avatar" style="background:#7BA7FF">DK</span><div style="font-weight:700">Daniel Kim</div></div></td><td class="td"><span class="mono" style="color:var(--muted)">QT-1023</span></td><td class="td" style="color:var(--muted)">2 items · valid until 19 Aug</td><td class="td"><span class="num" style="font-weight:700">$41.90</span></td><td class="td"><span class="chip chip-warning">Sent</span></td><td class="td"><div class="row-actions"><button class="icon-btn"><i class="ph ph-paper-plane-tilt"></i></button><button class="icon-btn"><i class="ph ph-file-text"></i></button><button class="icon-btn"><i class="ph ph-dots-three-vertical"></i></button></div></td></tr>
+              <tr><td class="td"><div style="display:flex;align-items:center;gap:12px"><span class="avatar" style="background:#B488D9">MT</span><div style="font-weight:700">Mei Tan</div></div></td><td class="td"><span class="mono" style="color:var(--muted)">QT-1022</span></td><td class="td" style="color:var(--muted)">1 item · valid until 18 Aug</td><td class="td"><span class="num" style="font-weight:700">$18.50</span></td><td class="td"><span class="chip chip-success">Accepted</span></td><td class="td"><div class="row-actions"><button class="icon-btn"><i class="ph ph-paper-plane-tilt"></i></button><button class="icon-btn"><i class="ph ph-file-text"></i></button><button class="icon-btn"><i class="ph ph-dots-three-vertical"></i></button></div></td></tr>
+              <tr><td class="td"><div style="display:flex;align-items:center;gap:12px"><span class="avatar" style="background:#D9806E">RA</span><div style="font-weight:700">Rashid Ali</div></div></td><td class="td"><span class="mono" style="color:var(--muted)">QT-1021</span></td><td class="td" style="color:var(--muted)">6 items · draft</td><td class="td"><span class="num" style="font-weight:700">$152.00</span></td><td class="td"><span class="chip chip-line">Draft</span></td><td class="td"><div class="row-actions"><button class="icon-btn"><i class="ph ph-paper-plane-tilt"></i></button><button class="icon-btn"><i class="ph ph-file-text"></i></button><button class="icon-btn"><i class="ph ph-dots-three-vertical"></i></button></div></td></tr>
+              <tr><td class="td"><div style="display:flex;align-items:center;gap:12px"><span class="avatar" style="background:#8AC6A8">CN</span><div style="font-weight:700">Chidi Nwosu</div></div></td><td class="td"><span class="mono" style="color:var(--muted)">QT-1020</span></td><td class="td" style="color:var(--muted)">20 units · valid until 12 Aug</td><td class="td"><span class="num" style="font-weight:700">$418.00</span></td><td class="td"><span class="chip chip-muted">Expired</span></td><td class="td"><div class="row-actions"><button class="icon-btn"><i class="ph ph-paper-plane-tilt"></i></button><button class="icon-btn"><i class="ph ph-file-text"></i></button><button class="icon-btn"><i class="ph ph-dots-three-vertical"></i></button></div></td></tr>
+            </tbody>
+          </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     SCREEN: ORDERS (board)
+============================================================ -->
+<section class="screen" id="screen-orders">
+  <div class="app">
+    <div class="sidebar"><div class="shell-sb" data-active="orders"></div></div>
+    <div class="main">
+      <div class="topbar"><div><h1>Orders</h1><p class="sub">Track every sale from chat to delivery</p></div>
+        <div class="actions"><button class="btn btn-primary btn-sm"><i class="ph ph-plus"></i>New order</button></div>
+      </div>
+      <div class="content">
+        <div class="kpi-grid ana-grid">
+          <div class="card kpi-tile">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="icon-chip" style="background:var(--primary-soft);color:var(--primary)"><i class="ph ph-shopping-bag"></i></span><span class="delta up"><i class="ph ph-trend-up"></i>+12%</span></div>
+            <div class="kpi-label" style="margin-top:18px">Total orders</div>
+            <div class="kpi-value" style="font-size:26px;margin-top:6px">230</div>
+            <p style="color:var(--muted);font-size:12.5px;margin-top:6px">all time</p>
+          </div>
+          <div class="card kpi-tile">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="icon-chip" style="background:var(--warning-soft);color:var(--warning)"><i class="ph ph-clock"></i></span></div>
+            <div class="kpi-label" style="margin-top:18px">Awaiting payment</div>
+            <div class="kpi-value" style="font-size:26px;margin-top:6px">3</div>
+            <p style="color:var(--muted);font-size:12.5px;margin-top:6px">$84.20 in value</p>
+          </div>
+          <div class="card kpi-tile">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="icon-chip" style="background:var(--accent-soft);color:var(--accent)"><i class="ph ph-package"></i></span></div>
+            <div class="kpi-label" style="margin-top:18px">Processing</div>
+            <div class="kpi-value" style="font-size:26px;margin-top:6px">5</div>
+            <p style="color:var(--muted);font-size:12.5px;margin-top:6px">being packed now</p>
+          </div>
+          <div class="card kpi-tile">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="icon-chip" style="background:var(--success-soft);color:var(--success)"><i class="ph ph-check-circle"></i></span></div>
+            <div class="kpi-label" style="margin-top:18px">Delivered</div>
+            <div class="kpi-value" style="font-size:26px;margin-top:6px">214</div>
+            <p style="color:var(--muted);font-size:12.5px;margin-top:6px">93% on-time</p>
+          </div>
+        </div>
+        <div class="board">
+          <div class="col">
+            <div class="col-head"><span class="dot" style="background:var(--warning)"></span><b>Awaiting payment</b><span class="cnt">3</span></div>
+            <div class="oc"><div class="id mono">ORD-2011</div><div class="cust"><span class="avatar avatar-sm" style="background:#E2A23B">SO</span><b>Sofia Oliveira</b></div><p class="items" style="margin-top:6px">Shea Butter Balm ×1 · Lip Balm ×2</p><div class="total"><span>Total</span><span>$26.90</span></div></div>
+            <div class="oc"><div class="id mono">ORD-2010</div><div class="cust"><span class="avatar avatar-sm" style="background:#7BA7FF">DK</span><b>Daniel Kim</b></div><p class="items" style="margin-top:6px">Market Bag ×2 · Toner ×1</p><div class="total"><span>Total</span><span>$27.60</span></div></div>
+            <div class="oc"><div class="id mono">ORD-2009</div><div class="cust"><span class="avatar avatar-sm" style="background:#D9806E">RA</span><b>Rashid Ali</b></div><p class="items" style="margin-top:6px">Face Wash ×3</p><div class="total"><span>Total</span><span>$29.70</span></div></div>
+          </div>
+          <div class="col">
+            <div class="col-head"><span class="dot" style="background:var(--accent)"></span><b>Processing</b><span class="cnt">5</span></div>
+            <div class="oc"><div class="id mono">ORD-2008</div><div class="cust"><span class="avatar avatar-sm" style="background:#3BC690">AB</span><b>Aisha Bello</b></div><p class="items" style="margin-top:6px">Shea Butter Balm ×3</p><div class="total"><span>Total</span><span>$55.50</span></div></div>
+            <div class="oc"><div class="id mono">ORD-2007</div><div class="cust"><span class="avatar avatar-sm" style="background:#B488D9">MT</span><b>Mei Tan</b></div><p class="items" style="margin-top:6px">Market Bag ×5</p><div class="total"><span>Total</span><span>$39.00</span></div></div>
+            <div class="oc"><div class="id mono">ORD-2006</div><div class="cust"><span class="avatar avatar-sm" style="background:#8AC6A8">CN</span><b>Chidi Nwosu</b></div><p class="items" style="margin-top:6px">Soap ×8</p><div class="total"><span>Total</span><span>$52.00</span></div></div>
+          </div>
+          <div class="col">
+            <div class="col-head"><span class="dot" style="background:var(--success)"></span><b>Delivered</b><span class="cnt">214</span></div>
+            <div class="oc"><div class="id mono">ORD-1991</div><div class="cust"><span class="avatar avatar-sm" style="background:#B488D9">MT</span><b>Mei Tan</b></div><p class="items" style="margin-top:6px">Balm ×2 · Toner ×1</p><div class="total"><span>Total</span><span>$49.00</span></div></div>
+            <div class="oc"><div class="id mono">ORD-1988</div><div class="cust"><span class="avatar avatar-sm" style="background:#7BA7FF">DK</span><b>Daniel Kim</b></div><p class="items" style="margin-top:6px">Soap ×4</p><div class="total"><span>Total</span><span>$26.00</span></div></div>
+            <div class="oc"><div class="id mono">ORD-1985</div><div class="cust"><span class="avatar avatar-sm" style="background:#E2A23B">SO</span><b>Sofia Oliveira</b></div><p class="items" style="margin-top:6px">Face Wash ×2 · Balm ×1</p><div class="total"><span>Total</span><span>$38.30</span></div></div>
+          </div>
+          <div class="col">
+            <div class="col-head"><span class="dot" style="background:var(--danger)"></span><b>Cancelled</b><span class="cnt">8</span></div>
+            <div class="oc"><div class="id mono">ORD-1977</div><div class="cust"><span class="avatar avatar-sm" style="background:#8AC6A8">CN</span><b>Chidi Nwosu</b></div><p class="items" style="margin-top:6px">Balm ×4</p><div class="total"><span>Total</span><span>$74.00</span></div></div>
+            <div class="oc"><div class="id mono">ORD-1972</div><div class="cust"><span class="avatar avatar-sm" style="background:#D9806E">RA</span><b>Rashid Ali</b></div><p class="items" style="margin-top:6px">Soap ×2</p><div class="total"><span>Total</span><span>$13.00</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     SCREEN: INVOICES
+============================================================ -->
+<section class="screen" id="screen-invoices">
+  <div class="app">
+    <div class="sidebar"><div class="shell-sb" data-active="invoices"></div></div>
+    <div class="main">
+      <div class="topbar"><div><h1>Invoices</h1><p class="sub">Money you&apos;re owed, at a glance</p></div>
+        <div class="actions"><button class="btn btn-primary btn-sm"><i class="ph ph-plus"></i>Create invoice</button></div>
+      </div>
+      <div class="content">
+        <div class="kpi-grid ana-grid">
+          <div class="card kpi-tile">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="icon-chip" style="background:var(--success-soft);color:var(--success)"><i class="ph ph-file-check"></i></span><span class="delta up"><i class="ph ph-trend-up"></i>+8%</span></div>
+            <div class="kpi-label" style="margin-top:18px">Paid</div>
+            <div class="kpi-value" style="font-size:26px;margin-top:6px">2</div>
+            <p style="color:var(--muted);font-size:12.5px;margin-top:6px">$74.00 collected</p>
+          </div>
+          <div class="card kpi-tile">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="icon-chip" style="background:var(--warning-soft);color:var(--warning)"><i class="ph ph-clock"></i></span></div>
+            <div class="kpi-label" style="margin-top:18px">Outstanding</div>
+            <div class="kpi-value" style="font-size:26px;margin-top:6px">1</div>
+            <p style="color:var(--muted);font-size:12.5px;margin-top:6px">$41.90 awaiting payment</p>
+          </div>
+          <div class="card kpi-tile">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="icon-chip" style="background:var(--danger-soft);color:var(--danger)"><i class="ph ph-warning"></i></span></div>
+            <div class="kpi-label" style="margin-top:18px">Overdue</div>
+            <div class="kpi-value" style="font-size:26px;margin-top:6px;color:var(--danger)">1</div>
+            <p style="color:var(--muted);font-size:12.5px;margin-top:6px">$418.00 past due</p>
+          </div>
+          <div class="card kpi-tile">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="icon-chip" style="background:var(--accent-soft);color:var(--accent)"><i class="ph ph-file-text"></i></span></div>
+            <div class="kpi-label" style="margin-top:18px">Draft</div>
+            <div class="kpi-value" style="font-size:26px;margin-top:6px">1</div>
+            <p style="color:var(--muted);font-size:12.5px;margin-top:6px">$26.90 not yet sent</p>
+          </div>
+        </div>
+        <div class="inv-grid">
+          <div class="card inv-list">
+            <div class="inv-row selected" data-inv="0041"><span class="icon-chip" style="background:var(--success-soft);color:var(--success)"><i class="ph ph-file-check"></i></span><div style="min-width:0;flex:1"><div style="display:flex;align-items:center;gap:10px"><b style="font-size:13px" class="mono">INV-2026-0041</b><span class="chip chip-success">Paid</span></div><div style="color:var(--muted);font-size:12px;margin-top:3px">Aisha Bello · 14 Aug</div></div><span class="num" style="font-weight:700">$55.50</span><button class="icon-btn"><i class="ph ph-download"></i></button></div>
+            <div class="inv-row" data-inv="0040"><span class="icon-chip" style="background:var(--warning-soft);color:var(--warning)"><i class="ph ph-clock"></i></span><div style="min-width:0;flex:1"><div style="display:flex;align-items:center;gap:10px"><b style="font-size:13px" class="mono">INV-2026-0040</b><span class="chip chip-warning">Outstanding</span></div><div style="color:var(--muted);font-size:12px;margin-top:3px">Daniel Kim · 12 Aug</div></div><span class="num" style="font-weight:700">$41.90</span><button class="icon-btn"><i class="ph ph-download"></i></button></div>
+            <div class="inv-row" data-inv="0039"><span class="icon-chip" style="background:var(--success-soft);color:var(--success)"><i class="ph ph-file-check"></i></span><div style="min-width:0;flex:1"><div style="display:flex;align-items:center;gap:10px"><b style="font-size:13px" class="mono">INV-2026-0039</b><span class="chip chip-success">Paid</span></div><div style="color:var(--muted);font-size:12px;margin-top:3px">Mei Tan · 11 Aug</div></div><span class="num" style="font-weight:700">$18.50</span><button class="icon-btn"><i class="ph ph-download"></i></button></div>
+            <div class="inv-row" data-inv="0038"><span class="icon-chip" style="background:var(--danger-soft);color:var(--danger)"><i class="ph ph-warning"></i></span><div style="min-width:0;flex:1"><div style="display:flex;align-items:center;gap:10px"><b style="font-size:13px" class="mono">INV-2026-0038</b><span class="chip chip-danger">Overdue</span></div><div style="color:var(--muted);font-size:12px;margin-top:3px">Chidi Nwosu · 28 Jul</div></div><span class="num" style="font-weight:700">$418.00</span><button class="icon-btn"><i class="ph ph-download"></i></button></div>
+            <div class="inv-row" data-inv="0037"><span class="icon-chip" style="background:var(--accent-soft);color:var(--accent)"><i class="ph ph-file-text"></i></span><div style="min-width:0;flex:1"><div style="display:flex;align-items:center;gap:10px"><b style="font-size:13px" class="mono">INV-2026-0037</b><span class="chip chip-muted">Draft</span></div><div style="color:var(--muted);font-size:12px;margin-top:3px">Sofia Oliveira · 10 Aug</div></div><span class="num" style="font-weight:700">$26.90</span><button class="icon-btn"><i class="ph ph-download"></i></button></div>
+          </div>
+
+          <div class="card paper">
+            <div class="sheet" style="background:#FAFAFC">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start">
+                <div style="display:flex;align-items:center;gap:10px"><span class="s-mark" style="font-size:34px"><i class="ph ph-chat-circle" style="font-size:17px"></i></span><b style="font-family:var(--font-head);font-size:15px">ChatCRM</b></div>
+                <div style="text-align:right"><div style="font-family:var(--font-head);font-size:18px;font-weight:700;letter-spacing:.02em">INVOICE</div><div class="mono" style="color:var(--muted);font-size:11px;margin-top:3px" id="inv-num">INV-2026-0041</div></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;margin-top:26px">
+                <div><div class="kpi-label" style="font-size:9.5px">BILLED TO</div><div style="font-weight:700;font-size:13px;margin-top:6px" id="inv-cust-name">Aisha Bello</div><div style="color:var(--muted);font-size:12px;margin-top:2px" id="inv-cust-email">aisha.bello@gmail.com</div><div style="color:var(--muted);font-size:12px" id="inv-cust-phone">+234 801 234 5678</div></div>
+                <div style="text-align:right"><div class="kpi-label" style="font-size:9.5px">ISSUED</div><div style="font-size:12.5px;margin-top:6px" id="inv-issued">14 Aug 2026</div><div class="kpi-label" style="font-size:9.5px;margin-top:14px">DUE</div><div style="font-size:12.5px;margin-top:6px" id="inv-due">21 Aug 2026</div></div>
+              </div>
+              <table style="width:100%;border-collapse:collapse;margin-top:24px">
+                <thead><tr><th class="th" style="padding:0 0 8px">Item</th><th class="th" style="text-align:right">Qty</th><th class="th" style="text-align:right">Price</th><th class="th" style="text-align:right">Amount</th></tr></thead>
+                <tbody style="font-size:12.5px" id="inv-items">
+                  <tr><td class="td" style="border-top:1px solid var(--border);padding:12px 0">Shea Butter Balm · 250ml</td><td class="td num" style="text-align:right;border-top:1px solid var(--border);padding:12px 0">3</td><td class="td num" style="text-align:right;border-top:1px solid var(--border);padding:12px 0">$18.50</td><td class="td num" style="text-align:right;border-top:1px solid var(--border);padding:12px 0">$55.50</td></tr>
+                </tbody>
+              </table>
+              <div style="margin-left:auto;width:220px;margin-top:18px">
+                <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);padding:3px 0"><span>Subtotal</span><span class="num" id="inv-sub">$55.50</span></div>
+                <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);padding:3px 0"><span>Shipping</span><span class="num">Free</span></div>
+                <div style="display:flex;justify-content:space-between;font-weight:800;font-size:14px;border-top:1px solid var(--border);margin-top:8px;padding-top:10px"><span>Total</span><span class="num" id="inv-total">$55.50</span></div>
+              </div>
+            </div>
+            <div class="foot" id="inv-foot"><span><i class="ph ph-check-circle" style="font-size:14px;color:var(--success)"></i> Marked as paid · 15 Aug</span><b class="num">$55.50</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     SCREEN: CUSTOMER
+============================================================ -->
+<section class="screen" id="screen-customer">
+  <div class="app">
+    <div class="sidebar"><div class="shell-sb" data-active="customers"></div></div>
+    <div class="main">
+      <div class="topbar"><div><h1>Customers</h1><p class="sub">Everyone who buys from you</p></div>
+        <div class="actions"><button class="btn btn-outline btn-sm"><i class="ph ph-users"></i>1,248 total</button></div>
+      </div>
+      <div class="content">
+        <div id="cust-list">
+          <div class="kpi-grid ana-grid">
+            <div class="card kpi-tile">
+              <div style="display:flex;justify-content:space-between;align-items:center"><span class="icon-chip" style="background:var(--primary-soft);color:var(--primary)"><i class="ph ph-users"></i></span><span class="delta up"><i class="ph ph-trend-up"></i>+5.4%</span></div>
+              <div class="kpi-label" style="margin-top:18px">Total customers</div>
+              <div class="kpi-value" style="font-size:26px;margin-top:6px">1,248</div>
+              <p style="color:var(--muted);font-size:12.5px;margin-top:6px">across your workspace</p>
+            </div>
+            <div class="card kpi-tile">
+              <div style="display:flex;justify-content:space-between;align-items:center"><span class="icon-chip" style="background:var(--success-soft);color:var(--success)"><i class="ph ph-user-plus"></i></span></div>
+              <div class="kpi-label" style="margin-top:18px">New this month</div>
+              <div class="kpi-value" style="font-size:26px;margin-top:6px">86</div>
+              <p style="color:var(--muted);font-size:12.5px;margin-top:6px">vs 78 last month</p>
+            </div>
+            <div class="card kpi-tile">
+              <div style="display:flex;justify-content:space-between;align-items:center"><span class="icon-chip" style="background:var(--accent-soft);color:var(--accent)"><i class="ph ph-shopping-bag"></i></span></div>
+              <div class="kpi-label" style="margin-top:18px">Repeat buyers</div>
+              <div class="kpi-value" style="font-size:26px;margin-top:6px">540</div>
+              <p style="color:var(--muted);font-size:12.5px;margin-top:6px">43% of total</p>
+            </div>
+            <div class="card kpi-tile">
+              <div style="display:flex;justify-content:space-between;align-items:center"><span class="icon-chip" style="background:var(--warning-soft);color:var(--warning)"><i class="ph ph-receipt"></i></span></div>
+              <div class="kpi-label" style="margin-top:18px">Lifetime value</div>
+              <div class="kpi-value" style="font-size:26px;margin-top:6px">$128.4k</div>
+              <p style="color:var(--muted);font-size:12.5px;margin-top:6px">avg $102 per customer</p>
+            </div>
+          </div>
+          <div class="toolbar">
+            <div class="seg"><button class="active">All <b>6</b></button><button>VIP <b>2</b></button><button>Repeat <b>2</b></button><button>New <b>2</b></button></div>
+            <div class="search-box grow"><i class="ph ph-magnifying-glass"></i><input placeholder="Search customers…" /></div>
+          </div>
+          <div class="card cust-list-card">
+                        <div class="t-wrap">
+<table class="t-table">
+              <thead><tr><th class="th">Customer</th><th class="th" style="text-align:right">Orders</th><th class="th" style="text-align:right">Spent</th><th class="th" style="text-align:right">Status</th><th class="th" style="text-align:right">Last order</th></tr></thead>
+              <tbody class="row-hover" id="cust-rows"></tbody>
+            </table>
+            </div>
+          </div>
+        </div>
+        <div id="cust-detail" class="hidden">
+          <button class="btn btn-ghost btn-sm" id="cust-back" style="margin-bottom:14px"><i class="ph ph-arrow-left"></i>All customers</button>
+          <div id="cust-detail-body"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     SCREEN: PROFILE / SETTINGS
+============================================================ -->
+<section class="screen" id="screen-profile">
+  <div class="app">
+    <div class="sidebar"><div class="shell-sb" data-active="profile"></div></div>
+    <div class="main">
+      <div class="topbar"><div><h1>Profile &amp; Settings</h1><p class="sub">Your account and business preferences</p></div>
+        <div class="actions"><button class="btn btn-primary btn-sm">Save changes</button></div>
+      </div>
+      <div class="content">
+        <div class="set-grid">
+          <div class="card set-nav">
+            <button class="active"><i class="ph ph-user"></i>Account</button>
+            <button><i class="ph ph-storefront"></i>Business</button>
+            <button><i class="ph ph-chat-circle"></i>WhatsApp</button>
+            <button><i class="ph ph-bell"></i>Notifications</button>
+            <button><i class="ph ph-palette"></i>Appearance</button>
+          </div>
+          <div class="card set-body">
+            <div style="display:flex;align-items:center;gap:18px">
+              <span class="avatar avatar-lg" style="background:var(--primary)">AK</span>
+              <div><button class="btn btn-outline btn-sm"><i class="ph ph-camera"></i>Change photo</button><p style="color:var(--faint);font-size:11.5px;margin-top:8px">PNG or JPG, at least 256×256</p></div>
+            </div>
+            <div class="form-grid" style="margin-top:26px">
+              <div><label class="label">First name</label><input class="input" value="Amira" /></div>
+              <div><label class="label">Last name</label><input class="input" value="Khan" /></div>
+              <div><label class="label">Email address</label><input class="input" value="amira@naturalshop.ng" /></div>
+              <div><label class="label">Phone (WhatsApp)</label><input class="input" value="+234 800 123 4567" /></div>
+            </div>
+            <div style="border-top:1px solid var(--border);margin-top:28px;padding-top:22px">
+              <div style="font-weight:800;font-size:15px;font-family:var(--font-head)">WhatsApp connection</div>
+              <div class="wa-box" style="margin-top:14px">
+                <i class="ph ph-chat-circle"></i>
+                <div style="flex:1"><b style="font-size:13.5px">Connected to +234 800 123 4567</b><p style="color:var(--muted);font-size:12px;margin-top:2px">Incoming chats appear in your Live Chat inbox</p></div>
+                <span class="chip chip-success"><span class="dot"></span>Active</span>
+                <button class="btn btn-ghost btn-sm">Manage</button>
+              </div>
+            </div>
+            <div class="danger-row">
+              <div><div style="font-weight:800;font-size:15px;font-family:var(--font-head)">Danger zone</div><p style="color:var(--muted);font-size:12px;margin-top:2px">Change your password or sign out</p></div>
+              <div style="display:flex;gap:10px"><button class="btn btn-outline btn-sm">Change password</button><button class="btn btn-outline btn-sm" style="color:var(--danger);border-color:var(--danger-soft)">Sign out</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     SCREEN: NOTIFICATIONS
+============================================================ -->
+<section class="screen" id="screen-notifications">
+  <div class="app">
+    <div class="sidebar"><div class="shell-sb" data-active="notifications"></div></div>
+    <div class="main">
+      <div class="topbar"><div><h1>Notifications</h1><p class="sub">Payments, orders and low-stock alerts</p></div>
+        <div class="actions"><button class="btn btn-ghost btn-sm"><i class="ph ph-checks"></i>Mark all read</button></div>
+      </div>
+      <div class="content">
+        <div class="notif-day">Today</div>
+        <div class="card" style="padding:8px">
+          <div class="notif-row unread"><span class="rdot"></span><span class="icon-chip" style="background:var(--success-soft);color:var(--success)"><i class="ph ph-seal-check"></i></span><div class="t"><b>Invoice INV-2026-0041</b> was marked as paid — <b>$55.50</b> received<div class="time">Today · 09:42</div></div></div>
+          <div class="notif-row unread"><span class="rdot"></span><span class="icon-chip" style="background:var(--primary-soft);color:var(--primary)"><i class="ph ph-chat-circle"></i></span><div class="t"><b>Aisha Bello</b> sent you a message<div class="time">Today · 09:41</div></div></div>
+          <div class="notif-row"><span class="icon-chip" style="background:var(--warning-soft);color:var(--warning)"><i class="ph ph-package-minus"></i></span><div class="t"><b>Honey Lip Balm</b> is low on stock (18 left)<div class="time">Today · 08:20</div></div></div>
+        </div>
+        <div class="notif-day">Yesterday</div>
+        <div class="card" style="padding:8px">
+          <div class="notif-row"><span class="icon-chip" style="background:var(--success-soft);color:var(--success)"><i class="ph ph-shopping-bag"></i></span><div class="t">Order <b class="mono">ORD-2008</b> was delivered — leave a review request<div class="time">Yesterday · 17:05</div></div></div>
+          <div class="notif-row"><span class="icon-chip" style="background:var(--accent-soft);color:var(--accent)"><i class="ph ph-file-text"></i></span><div class="t">Quotation <b class="mono">QT-1024</b> from Sofia Oliveira was accepted<div class="time">Yesterday · 14:30</div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     SCREEN: SEARCH (command palette)
+============================================================ -->
+<section class="screen" id="screen-search">
+  <div class="palette-wrap">
+    <div class="palette">
+      <div class="search"><i class="ph ph-magnifying-glass"></i><input placeholder="Search customers, orders, products…" autofocus /><span class="kbd">esc</span></div>
+      <div class="group">Customers</div>
+      <div class="res sel"><span class="avatar avatar-sm" style="background:#3BC690">AB</span><div style="min-width:0"><b>Aisha Bello</b><small>aisha.bello@gmail.com</small></div><span class="right num">+234 801 234 5678</span></div>
+      <div class="res"><span class="avatar avatar-sm" style="background:#7BA7FF">DK</span><div style="min-width:0"><b>Daniel Kim</b><small>daniel.k@outlook.com</small></div><span class="right num">+234 809 876 5432</span></div>
+      <div class="group">Orders</div>
+      <div class="res"><span class="icon-chip" style="font-size:30px;background:var(--success-soft);color:var(--success)"><i class="ph ph-shopping-bag" style="font-size:14px"></i></span><div style="min-width:0"><b class="mono" style="font-size:13px">ORD-2008</b><small>Aisha Bello · Shea Butter Balm ×3</small></div><span class="right num">$55.50</span></div>
+      <div class="res"><span class="icon-chip" style="font-size:30px;background:var(--success-soft);color:var(--success)"><i class="ph ph-shopping-bag" style="font-size:14px"></i></span><div style="min-width:0"><b class="mono" style="font-size:13px">ORD-1991</b><small>Mei Tan · Balm ×2, Toner ×1</small></div><span class="right num">$49.00</span></div>
+      <div class="group">Products</div>
+      <div class="res"><span class="thumb" style="font-size:30px;font-size:11px;background:linear-gradient(135deg,#D9A066,#B97A3F)">SB</span><div style="min-width:0"><b>Shea Butter Balm · 250ml</b><small class="mono">SKU BODY-044 · In stock</small></div><span class="right num">$18.50</span></div>
+      <div class="foot"><span>Searching across your workspace</span><span class="sp"><span><span class="kbd">↑↓</span> navigate</span><span><span class="kbd">↵</span> open</span><span><span class="kbd">esc</span> close</span></span></div>
+    </div>
+  </div>
+</section>
+
+<div class="modal-wrap" id="modal-wrap" style="display:none"></div>
+
+<script>
+  const sidebarHtml = (active) => `
+    <div class="s-brand">
+      <span class="s-mark"><i class="ph ph-chat-circle"></i></span>
+      <div class="s-brand-txt"><b>ChatCRM</b><small>Operations Console</small></div>
+      <button class="s-collapse" data-collapse title="Collapse sidebar" aria-label="Toggle sidebar"><i class="ph ph-sidebar-simple"></i></button>
+    </div>
+    <div class="s-ws"><i class="ph ph-storefront"></i><span class="s-lbl">Natural Shop · NG</span><i class="chev" class="ph ph-arrows-up-down"></i></div>
+    <div class="s-group">Core</div>
+    <button class="s-link ${active==='overview'?'active':''}" data-go="dashboard" title="Overview"><i class="ph ph-squares-four"></i><span class="s-lbl">Overview</span></button>
+    <button class="s-link ${active==='chat'?'active':''}" data-go="chat" title="Live Chat"><i class="ph ph-chat-circle"></i><span class="s-lbl">Live Chat</span><span class="s-badge">4</span></button>
+    <div class="s-group">Sales</div>
+    <button class="s-link ${active==='products'?'active':''}" data-go="products" title="Products"><i class="ph ph-package"></i><span class="s-lbl">Products</span></button>
+    <button class="s-link ${active==='quotations'?'active':''}" data-go="quotations" title="Quotations"><i class="ph ph-file-text"></i><span class="s-lbl">Quotations</span></button>
+    <button class="s-link ${active==='orders'?'active':''}" data-go="orders" title="Orders"><i class="ph ph-shopping-bag"></i><span class="s-lbl">Orders</span></button>
+    <button class="s-link ${active==='invoices'?'active':''}" data-go="invoices" title="Invoices"><i class="ph ph-receipt"></i><span class="s-lbl">Invoices</span></button>
+    <div class="s-group">Customers</div>
+    <button class="s-link ${active==='customers'?'active':''}" data-go="customer" title="Customers"><i class="ph ph-users"></i><span class="s-lbl">Customers</span></button>
+    <div class="s-group">Account</div>
+    <button class="s-link ${active==='profile'?'active':''}" data-go="profile" title="Profile"><i class="ph ph-user"></i><span class="s-lbl">Profile</span></button>
+    <button class="s-link ${active==='notifications'?'active':''}" data-go="notifications" title="Notifications"><i class="ph ph-bell"></i><span class="s-lbl">Notifications</span></button>
+    <div class="s-profile">
+      <span class="avatar" style="background:var(--primary)">AK</span>
+      <div class="meta"><b>Amira Khan</b><small>Business Admin</small></div>
+      <i class="chev" class="ph ph-caret-down"></i>
+    </div>
+  `;
+
+  document.querySelectorAll('.shell-sb').forEach(el => { el.innerHTML = sidebarHtml(el.dataset.active); });
+
+  const buttons = document.querySelectorAll('.preview button[data-screen]');
+  const screens = document.querySelectorAll('.screen');
+
+  function show(id) {
+    screens.forEach(s => s.classList.toggle('active', s.id === 'screen-' + id));
+    buttons.forEach(b => b.classList.toggle('active', b.dataset.screen === id));
+  }
+
+  buttons.forEach(b => b.addEventListener('click', () => show(b.dataset.screen)));
+  document.addEventListener('click', (e) => {
+    const go = e.target.closest('[data-go]');
+    if (go) show(go.dataset.go);
+    if (e.target.closest('[data-collapse]')) toggleSidebar();
+    if (e.target.closest('[data-thread-back]')) {
+      const cm = document.querySelector('.chat-main');
+      if (cm) cm.classList.remove('thread-on');
+    }
+  });
+
+  function toggleSidebar() {
+    const collapsed = document.body.classList.toggle('sb-collapsed');
+    const phIcon = collapsed ? 'sidebar' : 'sidebar-simple';
+    document.querySelectorAll('.s-collapse').forEach(btn => {
+      btn.title = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+      const i = btn.querySelector('i');
+      if (i) { i.classList.remove('ph-sidebar', 'ph-sidebar-simple'); i.classList.add('ph-' + phIcon); }
+    });
+  }
+
+  document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+    b.parentElement.querySelectorAll('button').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+  }));
+
+  const INV_DATA = {
+    '0041': { customer: 'Aisha Bello', email: 'aisha.bello@gmail.com', phone: '+234 801 234 5678', issued: '14 Aug 2026', due: '21 Aug 2026',
+      items: [{ n: 'Shea Butter Balm · 250ml', q: 3, p: '$18.50', a: '$55.50' }], sub: '$55.50', total: '$55.50',
+      foot: 'Marked as paid · 15 Aug', footIcon: 'check-circle', footColor: 'success' },
+    '0040': { customer: 'Daniel Kim', email: 'daniel.k@outlook.com', phone: '+1 415 555 0192', issued: '12 Aug 2026', due: '19 Aug 2026',
+      items: [{ n: 'Shea Butter Balm · 100ml', q: 2, p: '$14.95', a: '$29.90' }, { n: 'Honey Lip Balm', q: 3, p: '$4.00', a: '$12.00' }], sub: '$41.90', total: '$41.90',
+      foot: 'Awaiting payment', footIcon: 'clock-4', footColor: 'warning' },
+    '0039': { customer: 'Mei Tan', email: 'mei.tan@icloud.com', phone: '+65 8123 4567', issued: '11 Aug 2026', due: '18 Aug 2026',
+      items: [{ n: 'Shea Butter Balm · 250ml', q: 1, p: '$18.50', a: '$18.50' }], sub: '$18.50', total: '$18.50',
+      foot: 'Marked as paid · 12 Aug', footIcon: 'check-circle', footColor: 'success' },
+    '0038': { customer: 'Chidi Nwosu', email: 'chidi.nwosu@gmail.com', phone: '+234 809 876 5432', issued: '28 Jul 2026', due: '11 Aug 2026',
+      items: [{ n: 'Shea Butter Balm · 250ml (wholesale)', q: 20, p: '$20.90', a: '$418.00' }], sub: '$418.00', total: '$418.00',
+      foot: 'Payment overdue', footIcon: 'alert-circle', footColor: 'danger' },
+    '0037': { customer: 'Sofia Oliveira', email: 'sofia.o@gmail.com', phone: '+351 912 345 678', issued: '10 Aug 2026', due: '24 Aug 2026',
+      items: [{ n: 'Shea Butter Balm · 250ml', q: 1, p: '$18.50', a: '$18.50' }, { n: 'Honey Lip Balm', q: 2, p: '$4.20', a: '$8.40' }], sub: '$26.90', total: '$26.90',
+      foot: 'Draft — not sent', footIcon: 'file-text', footColor: 'accent' }
+  };
+
+  function renderInvoice(id) {
+    const d = INV_DATA[id];
+    if (!d) return;
+    document.getElementById('inv-num').textContent = 'INV-2026-' + id;
+    document.getElementById('inv-cust-name').textContent = d.customer;
+    document.getElementById('inv-cust-email').textContent = d.email;
+    document.getElementById('inv-cust-phone').textContent = d.phone;
+    document.getElementById('inv-issued').textContent = d.issued;
+    document.getElementById('inv-due').textContent = d.due;
+    document.getElementById('inv-items').innerHTML = d.items.map(it =>
+      '<tr><td class="td" style="border-top:1px solid var(--border);padding:12px 0">' + it.n + '</td><td class="td num" style="text-align:right;border-top:1px solid var(--border);padding:12px 0">' + it.q + '</td><td class="td num" style="text-align:right;border-top:1px solid var(--border);padding:12px 0">' + it.p + '</td><td class="td num" style="text-align:right;border-top:1px solid var(--border);padding:12px 0">' + it.a + '</td></tr>'
+    ).join('');
+    document.getElementById('inv-sub').textContent = d.sub;
+    document.getElementById('inv-total').textContent = d.total;
+    var PH = {'check-circle':'check-circle','clock-4':'clock','alert-circle':'warning-circle','file-text':'file-text'};
+    document.getElementById('inv-foot').innerHTML = '<span><i class="ph ph-' + (PH[d.footIcon]||d.footIcon) + '" style="font-size:14px;color:var(--' + d.footColor + ')"></i> ' + d.foot + '</span><b class="num">' + d.total + '</b>';
+  }
+
+  const invRows = document.querySelectorAll('.inv-row');
+  invRows.forEach(r => r.addEventListener('click', () => {
+    invRows.forEach(x => x.classList.remove('selected'));
+    r.classList.add('selected');
+    renderInvoice(r.dataset.inv);
+  }));
+  renderInvoice('0041');
+
+  const CUSTOMERS = [
+    { id: 'aisha', name: 'Aisha Bello', initials: 'AB', color: '#3BC690', email: 'aisha.bello@gmail.com', phone: '+234 801 234 5678', tier: 'VIP', extra: 'Repeat buyer', online: true, orders: 14, spent: '$1,820', last: '2d ago', lastNote: 'Active buyer',
+      history: [{ id: 'ORD-2008', items: 'Shea Butter Balm ×3 · 12 Aug', amt: '$55.50' }, { id: 'ORD-1986', items: 'Balm ×2 · Face Wash ×1 · 02 Aug', amt: '$46.90' }, { id: 'ORD-1961', items: 'Toner ×1 · Soap ×2 · 18 Jul', amt: '$25.00' }],
+      chats: [{ title: 'Payment confirmed', snippet: 'Great, I\'ll send the payment today!', time: '09:41' }, { title: 'Order inquiry', snippet: 'Is the shea butter balm in stock?', time: '08:42' }] },
+    { id: 'daniel', name: 'Daniel Kim', initials: 'DK', color: '#7BA7FF', email: 'daniel.k@outlook.com', phone: '+1 415 555 0192', tier: 'Repeat', extra: 'US shopper', online: true, orders: 8, spent: '$640', last: '5d ago', lastNote: 'Active buyer',
+      history: [{ id: 'ORD-2003', items: 'Balm ×1 · Toner ×1 · 09 Aug', amt: '$30.50' }, { id: 'ORD-1974', items: 'Soap ×3 · 20 Jul', amt: '$19.50' }],
+      chats: [{ title: 'Shipping question', snippet: 'Do you ship to the US?', time: 'Mon' }, { title: 'Restock', snippet: 'Any restock on the toner?', time: 'Sun' }] },
+    { id: 'mei', name: 'Mei Tan', initials: 'MT', color: '#B488D9', email: 'mei.tan@icloud.com', phone: '+65 8123 4567', tier: 'VIP', extra: 'Bulk buyer', online: true, orders: 21, spent: '$2,340', last: '1d ago', lastNote: 'Active buyer',
+      history: [{ id: 'ORD-2016', items: 'Balm ×2 · Toner ×1 · 13 Aug', amt: '$49.00' }, { id: 'ORD-1990', items: 'Soap ×6 · 25 Jul', amt: '$39.00' }],
+      chats: [{ title: 'Bulk order', snippet: 'Need 20 for corporate gifts', time: '11:20' }, { title: 'Payment sent', snippet: 'Paid — check your email', time: 'Fri' }] },
+    { id: 'sofia', name: 'Sofia Oliveira', initials: 'SO', color: '#E2A23B', email: 'sofia.o@gmail.com', phone: '+351 912 345 678', tier: 'New', extra: 'First order', online: false, orders: 1, spent: '$96', last: '6d ago', lastNote: 'New buyer',
+      history: [{ id: 'ORD-2011', items: 'Balm ×3 · Toner ×1 · 08 Aug', amt: '$96.40' }],
+      chats: [{ title: 'Quotation accepted', snippet: 'Accepted the quote — thanks!', time: 'Wed' }] },
+    { id: 'chidi', name: 'Chidi Nwosu', initials: 'CN', color: '#8AC6A8', email: 'chidi.nwosu@gmail.com', phone: '+234 809 876 5432', tier: 'Repeat', extra: 'Wholesale', online: false, orders: 5, spent: '$418', last: '14d ago', lastNote: 'Repeat buyer',
+      history: [{ id: 'ORD-1944', items: 'Balm ×20 · wholesale · 28 Jul', amt: '$418.00' }],
+      chats: [{ title: 'Wholesale pricing', snippet: 'Best price for 20 units?', time: '28 Jul' }] },
+    { id: 'rashid', name: 'Rashid Ali', initials: 'RA', color: '#D9806E', email: 'rashid.ali@outlook.com', phone: '+971 55 123 4567', tier: 'New', extra: 'No orders yet', online: false, orders: 0, spent: '$0', last: '—', lastNote: 'New lead',
+      history: [], chats: [{ title: 'Product range', snippet: 'What all do you carry?', time: 'Tue' }] }
+  ];
+
+  function custTierChip(tier) {
+    var cls = tier === 'VIP' ? 'chip-success' : (tier === 'Repeat' ? 'chip-muted' : 'chip-accent');
+    return '<span class="chip ' + cls + '">' + tier + '</span>';
+  }
+
+  function renderCustomerList(filter) {
+    var q = (filter && filter.q) || '';
+    var t = (filter && filter.t) || 'All';
+    var html = CUSTOMERS.filter(c => (t === 'All' || c.tier === t) && (!q || c.name.toLowerCase().indexOf(q) >= 0)).map(c =>
+      '<tr class="cust-row" data-cust="' + c.id + '">' +
+      '<td class="td"><div style="display:flex;align-items:center;gap:12px"><span class="avatar" style="background:' + c.color + '">' + c.initials + '</span><div><div style="font-weight:700">' + c.name + '</div><div style="color:var(--faint);font-size:11.5px;margin-top:1px">' + c.email + '</div></div></div></td>' +
+      '<td class="td"><span class="num" style="color:var(--muted)">' + c.orders + '</span></td>' +
+      '<td class="td"><span class="num" style="font-weight:700">' + c.spent + '</span></td>' +
+      '<td class="td">' + custTierChip(c.tier) + '</td>' +
+      '<td class="td"><span class="num" style="color:var(--muted)">' + c.last + '</span></td>' +
+      '</tr>'
+    ).join('');
+    document.getElementById('cust-rows').innerHTML = html || '<tr><td class="td" colspan="5" style="color:var(--faint);text-align:center">No customers match</td></tr>';
+    labelTables();
+  }
+
+  function labelTables() {
+    document.querySelectorAll('.t-table').forEach(function (tbl) {
+      var heads = Array.prototype.map.call(tbl.querySelectorAll('thead th'), function (th) { return th.textContent.trim(); });
+      tbl.querySelectorAll('tbody tr').forEach(function (tr) {
+        Array.prototype.forEach.call(tr.children, function (td, i) {
+          td.setAttribute('data-label', heads[i] || '');
+        });
+      });
+    });
+  }
+
+  function renderCustomerDetail(id) {
+    var c = CUSTOMERS.filter(x => x.id === id)[0];
+    if (!c) return;
+    var online = c.online ? ' on' : '';
+    var delta = '<span class="delta up"><i class="ph ph-trend-up"></i>' + c.lastNote + '</span>';
+    var head =
+      '<div class="card cust-head">' +
+      '<span class="avatar avatar-lg' + online + '" style="background:' + c.color + '">' + c.initials + '</span>' +
+      '<div class="t">' +
+      '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h2 style="font-family:var(--font-head);font-size:22px;letter-spacing:-.02em">' + c.name + '</h2>' + custTierChip(c.tier) + '<span class="chip chip-muted">' + c.extra + '</span></div>' +
+      '<div style="display:flex;align-items:center;gap:18px;color:var(--muted);font-size:12.5px;margin-top:8px;flex-wrap:wrap"><span style="display:flex;align-items:center;gap:6px"><i class="ph ph-phone"></i><span class="mono">' + c.phone + '</span></span><span style="display:flex;align-items:center;gap:6px"><i class="ph ph-envelope-simple"></i>' + c.email + '</span><span style="display:flex;align-items:center;gap:6px"><i class="ph ph-chat-circle" style="color:#1FAA59"></i>WhatsApp customer</span></div>' +
+      '</div>' +
+      '<div class="cust-head-actions"><button class="btn btn-primary btn-sm"><i class="ph ph-chat-circle"></i>Message</button><button class="btn btn-outline btn-sm"><i class="ph ph-pencil-simple"></i>Edit</button></div>' +
+      '</div>';
+    var kpis =
+      '<div class="kpi-grid cust-kpis">' +
+      '<div class="card kpi-tile"><div class="kpi-label">Total orders</div><div class="kpi-value" style="font-size:26px;margin-top:6px">' + c.orders + '</div><p style="color:var(--muted);font-size:12px;margin-top:6px">' + (c.orders ? 'across the account' : 'no orders yet') + '</p></div>' +
+      '<div class="card kpi-tile"><div class="kpi-label">Lifetime value</div><div class="kpi-value" style="font-size:26px;margin-top:6px">' + c.spent + '</div><p style="color:var(--muted);font-size:12px;margin-top:6px">total from all orders</p></div>' +
+      '<div class="card kpi-tile"><div class="kpi-label">Last order</div><div class="kpi-value" style="font-size:26px;margin-top:6px">' + c.last + '</div><p style="color:var(--muted);font-size:12px;margin-top:6px">' + delta + '</p></div>' +
+      '</div>';
+    var hist = c.history.length
+      ? c.history.map(h =>
+        '<div class="c-row"><span class="icon-chip" style="background:var(--success-soft);color:var(--success)"><i class="ph ph-check"></i></span><div style="flex:1"><b class="mono" style="font-size:12.5px">' + h.id + '</b><div style="color:var(--muted);font-size:12px;margin-top:2px">' + h.items + '</div></div><div style="text-align:right"><span class="num" style="font-weight:700">' + h.amt + '</span><div><span class="chip chip-success" style="margin-top:5px">Delivered</span></div></div></div>'
+      ).join('')
+      : '<div class="c-row" style="color:var(--faint);font-size:12px">No orders yet</div>';
+    var chats = c.chats.map(ch =>
+      '<div class="c-row"><span class="avatar avatar-sm" style="background:' + c.color + '">' + c.initials + '</span><div style="flex:1;min-width:0"><b style="font-size:12.5px">' + ch.title + '</b><div style="color:var(--muted);font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + ch.snippet + '</div></div><span style="color:var(--faint);font-size:11px">' + ch.time + '</span></div>'
+    ).join('');
+    var grid =
+      '<div class="cust-grid">' +
+      '<div class="card" style="padding:24px"><div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:800;font-size:15px;font-family:var(--font-head)">Order history</div><button class="btn btn-ghost btn-sm">View all</button></div><div style="margin-top:10px">' + hist + '</div></div>' +
+      '<div class="card" style="padding:24px"><div style="font-weight:800;font-size:15px;font-family:var(--font-head)">Conversations</div><div style="margin-top:8px">' + chats + '</div><button class="btn btn-outline btn-sm" style="width:100%;margin-top:14px">Open full conversation</button></div>' +
+      '</div>';
+    document.getElementById('cust-detail-body').innerHTML = head + kpis + grid;
+  }
+
+  function showCustomerList() {
+    document.getElementById('cust-list').classList.remove('hidden');
+    document.getElementById('cust-detail').classList.add('hidden');
+  }
+  function showCustomerDetail(id) {
+    document.getElementById('cust-list').classList.add('hidden');
+    document.getElementById('cust-detail').classList.remove('hidden');
+    renderCustomerDetail(id);
+  }
+
+  document.getElementById('cust-rows').addEventListener('click', e => {
+    const row = e.target.closest('[data-cust]');
+    if (row) showCustomerDetail(row.dataset.cust);
+  });
+  document.getElementById('cust-back').addEventListener('click', showCustomerList);
+
+  const custSegs = document.querySelectorAll('#cust-list .seg button');
+  custSegs.forEach(b => b.addEventListener('click', () => {
+    renderCustomerList({ t: b.textContent.trim().replace(/\s*\d+$/, ''), q: document.querySelector('#cust-list .search-box input').value.toLowerCase() });
+  }));
+  document.querySelector('#cust-list .search-box input').addEventListener('input', e => {
+    const t = document.querySelector('#cust-list .seg .active').textContent.trim().replace(/\s*\d+$/, '');
+    renderCustomerList({ t: t, q: e.target.value.toLowerCase() });
+  });
+
+  renderCustomerList();
+</script>
+
+<script>
+(function () {
+  var $ = function (s, el) { return (el || document).querySelector(s); };
+  var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
+
+  var EMOS = ['😀','😂','😍','👍','🔥','🎉','❤️','😮','🙏','❌'];
+
+  function nowTime() {
+    var d = new Date();
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  var CONVS = [
+    {
+      id:'aisha', name:'Aisha Bello', type:'customer', color:'#3BC690', initials:'AB', online:true,
+      email:'aisha.bello@gmail.com', phone:'+2348012345678', unread:1, time:'09:41',
+      pin:'Finalize offer QT-1025 before 21 Aug',
+      replies:['Got it — sending the payment today. 🎉','Perfect, thanks!','Do you have any discount for 5+ units?',"I'll confirm the delivery address in a minute."],
+      msgs:[
+        {id:1, me:false, type:'text', text:'Hi! I saw the new shea butter balm on your WhatsApp catalog — is it in stock?', time:'08:42'},
+        {id:2, me:true, type:'text', text:'Good morning Aisha! Yes, we just restocked the 250ml. Sharing the listing:', time:'08:45', tick:'read',
+          card:{type:'product', color:'linear-gradient(135deg,#D9A066,#B97A3F)', thumb:'SB', name:'Shea Butter Balm · 250ml', sub:'SKU BODY-044 · In stock', price:'$18.50'}},
+        {id:3, me:false, type:'text', text:'Is this the 250ml size?', time:'08:51', card:{type:'image', grad:'linear-gradient(135deg,#D9A066,#B97A3F)'}},
+        {id:4, me:false, type:'voice', text:'', time:'08:53', card:{dur:'0:07'}},
+        {id:5, me:false, type:'text', text:"Perfect — I'll take 3. Can you send a quotation?", time:'08:57'},
+        {id:6, me:true, type:'text', text:"Here's your quotation for 3 units with free shipping:", time:'09:02', tick:'read',
+          card:{type:'quotation', num:'QT-1025', status:'counter', total:'$52.00', expires:'valid until 21 Aug',
+            note:'Free shipping on orders above $40. Price includes 3 × Shea Butter Balm (250ml).',
+            neg:[{who:'Amira · Business', amt:'$55.50'},{who:'Aisha · Customer', amt:'$52.00'}]},
+          reactions:['👍']},
+      ]
+    },
+    {
+      id:'daniel', name:'Daniel Kim', type:'business', color:'#7BA7FF', initials:'DK', online:true,
+      email:'daniel.k@outlook.com', phone:'+2348098765432', unread:0, time:'09:15',
+      replies:['Yes, that works.','Can you share the catalogue PDF?','We ship via DHL — cost $12.'],
+      msgs:[
+        {id:1, me:false, type:'text', text:'Do you ship to Lagos this week?', time:'09:12'},
+        {id:2, me:true, type:'text', text:'Yes — dispatch runs Mon & Wed. What are you sending?', time:'09:15', tick:'read'},
+      ]
+    },
+    {
+      id:'sofia', name:'Sofia Oliveira', type:'customer', color:'#E2A23B', initials:'SO', online:false,
+      email:'sofia.o@gmail.com', phone:'+2348088761234', unread:2, time:'08:58',
+      replies:['Oh nice, thanks!','How soon can it arrive?'],
+      msgs:[
+        {id:1, me:false, type:'text', text:'Is this the 250ml size?', time:'08:57', card:{type:'image', grad:'linear-gradient(135deg,#E7B84B,#C99A2E)'}},
+        {id:2, me:false, type:'text', text:'And how much for 4 units?', time:'08:58'},
+      ]
+    },
+    {
+      id:'mei', name:'Mei Tan', type:'customer', color:'#B488D9', initials:'MT', online:false,
+      email:'mei.tan@gmail.com', phone:'+2348101112233', unread:0, time:'Yesterday',
+      replies:['Thank you! 🙌','Will order again soon.'],
+      msgs:[
+        {id:1, me:false, type:'text', text:'Thank you! The package arrived.', time:'17:02'},
+        {id:2, me:true, type:'text', text:"Glad it reached you safely 🙌", time:'17:05', tick:'read'},
+      ]
+    },
+    {
+      id:'rashid', name:'Rashid Ali', type:'business', color:'#D9806E', initials:'RA', online:true,
+      email:'rashid@alitrading.com', phone:'+2348099988776', unread:1, time:'Yesterday',
+      replies:['Alright, noted.','Send the updated PDF whenever ready.'],
+      msgs:[
+        {id:1, me:false, type:'text', text:'Actually, can we revise the quote?', time:'16:20'},
+        {id:2, me:true, type:'text', text:'Sure — sending an updated quotation tomorrow morning.', time:'16:24', tick:'read'},
+      ]
+    },
+    {
+      id:'chidi', name:'Chidi Nwosu', type:'business', color:'#8AC6A8', initials:'CN', online:false,
+      email:'chidi@nwosu.com', phone:'', unread:0, time:'Mon',
+      replies:['Great, send it over.'],
+      msgs:[
+        {id:1, me:false, type:'text', text:"I'd like a quotation for 20 units of the neem face wash.", time:'14:10'},
+        {id:2, me:true, type:'text', text:'Sure — preparing it now.', time:'14:12', tick:'delivered'},
+      ]
+    }
+  ];
+
+  var USERS = [
+    {id:'grace', name:'Grace Adeyemi', type:'customer', color:'#6EC6A3', initials:'GA', email:'grace.a@gmail.com', phone:'+2348022233344'},
+    {id:'omar', name:'Omar Hassan', type:'business', color:'#7FA8D9', initials:'OH', email:'omar@hassanstores.com', phone:'+2348055566778'},
+    {id:'lena', name:'Lena Fischer', type:'business', color:'#D9A0B8', initials:'LF', email:'lena@fischer.eu', phone:'+2348067890011'}
+  ];
+
+  var activeId = 'aisha';
+  var convFilter = 'all';
+  var replyTo = null;
+  var recording = false;
+  var cfOpen = {};
+  var replyTimer = null;
+
+  function conv(id) { return CONVS.filter(function (c) { return c.id === id; })[0]; }
+  function active() { return conv(activeId); }
+  function lastMsg(c) { return c.msgs[c.msgs.length - 1]; }
+
+  function prevText(m) {
+    if (m.type === 'voice') return '[Voice note]';
+    if (m.card && m.card.type === 'image') return '[Image]';
+    if (m.card && m.card.type === 'product') return m.card.name;
+    if (m.card && m.card.type === 'quotation') return 'Quotation ' + m.card.num;
+    return m.text || '';
+  }
+
+  /* ---------- Conversation list ---------- */
+  function renderList() {
+    var list = $('#conv-list'); if (!list) return;
+    var q = ($('#conv-search') || {}).value || '';
+    var items = CONVS.filter(function (c) {
+      var okF = convFilter === 'all' ? true : (convFilter === 'unread' ? (c.unread || 0) > 0 : c.type === convFilter);
+      var hay = (c.name + ' ' + prevText(lastMsg(c))).toLowerCase();
+      var okQ = !q || hay.indexOf(q.toLowerCase()) > -1;
+      return okF && okQ;
+    });
+    var html = '';
+    items.forEach(function (c) {
+      var last = lastMsg(c);
+      var tick = '';
+      if (last.me && last.tick) {
+        var icon = last.tick === 'sent' ? 'check' : 'checks';
+        tick = '<i class="ph ph-' + icon + (last.tick === 'read' ? ' tk' : '') + '" style="font-size:13px"></i>';
+      }
+      html += '<div class="conv' + (c.id === activeId ? ' active' : '') + '" data-c="' + c.id + '">';
+      html += '<span class="avatar' + (c.online ? ' on' : '') + '" style="background:' + c.color + '">' + c.initials + '</span>';
+      html += '<div class="conv-info">';
+      html += '<div class="conv-top"><span class="conv-name">' + esc(c.name) + '</span></div>';
+      html += '<div class="conv-prev">' + (last.me ? '<span class="you">You: </span>' : '') + tick + '<span class="pt">' + esc(prevText(last)) + '</span></div>';
+      html += '</div>';
+      html += '<div class="conv-side"><span class="conv-time">' + esc(c.time) + '</span>' + ((c.unread || 0) > 0 ? '<span class="unread">' + c.unread + '</span>' : '') + '</div>';
+      html += '</div>';
+    });
+    list.innerHTML = html || '<div class="conv-empty">No conversations match this filter.</div>';
+    var total = CONVS.reduce(function (n, c) { return n + (c.unread || 0); }, 0);
+    var sub = $('#conv-sub');
+    if (sub) sub.textContent = total ? total + (total === 1 ? ' unread conversation' : ' unread conversations') : 'All caught up';
+    var badge = document.querySelector('#screen-chat .s-badge');
+    if (badge) { badge.textContent = total; badge.style.display = total ? '' : 'none'; }
+  }
+
+  /* ---------- Message pieces ---------- */
+  function reactionsHtml(m) {
+    if (!m.reactions || !m.reactions.length) return '';
+    var map = {};
+    m.reactions.forEach(function (e) { map[e] = (map[e] || 0) + 1; });
+    var h = '';
+    for (var e in map) h += '<span class="rc"><span class="emo">' + e + '</span>' + map[e] + '</span>';
+    return h;
+  }
+
+  function metaHtml(m, inBubble) {
+    var h = '<span>' + m.time + '</span>';
+    if (m.me) {
+      var icon = m.tick === 'sent' ? 'check' : 'checks';
+      var cls = (m.tick === 'read' && !inBubble) ? 'rtick' : '';
+      h += '<i class="ph ph-' + icon + (cls ? ' ' + cls : '') + '" style="font-size:13px"></i>';
+    }
+    return '<span class="meta">' + h + '</span>';
+  }
+
+  function prodCardHtml(m) {
+    var card = m.card;
+    var html = '<div class="prod-card">';
+    html += '<span class="pthumb" style="background:' + card.color + '">' + card.thumb + '</span>';
+    html += '<div class="pinfo"><b>' + esc(card.name) + '</b><small>' + esc(card.sub) + '</small>';
+    if (card.req) html += '<div class="req"><button class="btn btn-primary btn-sm" data-act="req" data-msg="' + m.id + '"><i class="ph ph-file-text" style="font-size:13px"></i>Request Quote</button></div>';
+    html += '</div>';
+    html += '<span class="price">' + card.price + '</span>';
+    html += '</div>';
+    return html;
+  }
+
+  function qStatLabel(s) { return ({sent:'Sent', counter:'Counter offer', accepted:'Accepted', order:'Converted', rejected:'Rejected'})[s] || s; }
+  function qStatClass(s) { return 'q-st ' + ({sent:'sent', counter:'counter', accepted:'accepted', order:'order', rejected:'rejected'})[s] || 'q-st sent'; }
+
+  function qCardHtml(m) {
+    var card = m.card;
+    var s = card.status;
+    var html = '<div class="q-card">';
+    html += '<div class="q-head"><div><div class="qid"><i class="ph ph-file-text"></i>' + esc(card.num) + '</div><div class="qexp">' + esc(card.expires) + '</div></div><span class="' + qStatClass(s) + '">' + qStatLabel(s) + '</span></div>';
+    html += '<div class="q-body"><div><div class="lab">Total value</div><div class="val">' + card.total + '</div></div><div class="qright"><div class="lab">Items</div><div class="val" style="color:var(--text);font-size:15px">3</div></div></div>';
+    if (card.note) html += '<div class="q-note">' + esc(card.note) + '</div>';
+    if (card.neg && card.neg.length) {
+      html += '<div class="neg"><div class="t">Negotiation history</div>';
+      card.neg.forEach(function (n) { html += '<div class="row"><span class="who">' + esc(n.who) + '</span><span class="amt">' + n.amt + '</span></div>'; });
+      html += '</div>';
+    }
+    html += '<div class="q-acts">';
+    html += '<button class="q-btn q-pdf" title="Download PDF"><i class="ph ph-file-text"></i>PDF</button>';
+    html += '<button class="q-btn q-line" title="Share"><i class="ph ph-share-network"></i>Share</button>';
+    html += '<button class="q-btn q-line" title="View"><i class="ph ph-eye"></i>View</button>';
+    html += '</div>';
+    if (s === 'order') {
+      html += '<div class="q-note" style="background:var(--success-soft);border-color:rgba(5,150,105,.25);color:var(--success);font-weight:700">✓ Converted to order ORD-2009</div>';
+    } else if (s === 'rejected') {
+      html += '<div class="q-note" style="color:var(--muted)">This quotation was rejected.</div>';
+    } else if (s === 'accepted') {
+      html += '<button class="q-convert" data-act="convert" data-msg="' + m.id + '"><i class="ph ph-shopping-bag" style="font-size:14px"></i>Confirm &amp; Convert to Order</button>';
+    } else {
+      var latest = card.neg && card.neg.length ? card.neg[card.neg.length - 1] : null;
+      html += '<div class="q-work">';
+      if (latest) html += '<button class="wf wf-primary" data-act="finalize" data-msg="' + m.id + '"><i class="ph ph-check" style="font-size:13px"></i>Finalize Offer (' + latest.amt + ')</button>';
+      html += '<button class="wf wf-line" data-act="counter" data-msg="' + m.id + '">Counter Offer</button>';
+      html += '<button class="wf wf-danger" data-act="reject" data-msg="' + m.id + '"><i class="ph ph-x" style="font-size:13px"></i>Reject</button>';
+      html += '</div>';
+    }
+    if (cfOpen[m.id]) {
+      html += '<div class="cf-box"><input class="cf-amt" placeholder="Proposed amount (e.g. 50.00)" /><input class="cf-note" placeholder="Brief comment (optional)" /><button class="btn btn-primary" data-act="counter-submit" data-msg="' + m.id + '">Submit Offer</button></div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function msgHtml(m) {
+    var cls = m.me ? 'out' : 'in';
+    var card = m.card;
+    var hasCard = card && (card.type === 'product' || card.type === 'quotation');
+    var html = '<div class="msg ' + cls + '" data-id="' + m.id + '"><div class="mwrap">';
+    html += '<div class="qa">';
+    html += '<button data-a="reply" title="Reply"><i class="ph ph-arrow-bend-left" style="font-size:14px"></i></button>';
+    html += '<button data-a="forward" title="Forward"><i class="ph ph-share-network" style="font-size:14px"></i></button>';
+    html += '<button data-a="delete" class="del" title="Delete"' + (m.me ? '' : ' disabled') + '><i class="ph ph-trash" style="font-size:14px"></i></button>';
+    html += '<button data-a="react" title="React"><i class="ph ph-smiley" style="font-size:14px"></i></button>';
+    html += '<div class="emo-pick" style="display:none">' + EMOS.map(function (e) { return '<button data-e="' + e + '">' + e + '</button>'; }).join('') + '</div>';
+    html += '</div>';
+
+    if (m.type === 'voice') {
+      var bars = '<span class="bars">';
+      for (var i = 0; i < 22; i++) bars += '<i class="' + (i % 3 === 0 ? 'hi' : '') + '"></i>';
+      bars += '</span>';
+      html += '<div class="bubble ' + cls + '"><div class="vnote' + (m.me ? ' out' : '') + '"><span class="play"><i class="ph ph-play" style="font-size:12px"></i></span>' + bars + '<span class="dur">' + card.dur + '</span></div>' + metaHtml(m, true) + '</div>';
+    } else if (card && card.type === 'image') {
+      html += '<div class="bubble ' + cls + '">';
+      html += '<div class="img-wrap" style="background:' + card.grad + '"><i class="ph ph-image" style="font-size:26px;color:rgba(255,255,255,.85)"></i></div>';
+      html += (m.text ? '<p>' + esc(m.text) + '</p>' : '') + metaHtml(m, true) + '</div>';
+    } else {
+      if (m.text || m.replyTo || !hasCard) {
+        html += '<div class="bubble ' + cls + '">';
+        if (m.replyTo) html += '<div class="rpv"><b>' + esc(m.replyTo.sender) + '</b><span>' + esc(m.replyTo.text) + '</span></div>';
+        if (m.text) html += '<p>' + esc(m.text) + '</p>';
+        if (!hasCard) html += metaHtml(m, true);
+        html += '</div>';
+      }
+      if (hasCard) {
+        html += card.type === 'product' ? prodCardHtml(m) : qCardHtml(m);
+        html += '<div class="card-meta' + (m.me ? ' out' : '') + '">' + metaHtml(m, false) + '</div>';
+      }
+    }
+    var rc = reactionsHtml(m);
+    if (rc) html += '<div class="rc-row' + (m.me ? ' out' : '') + '">' + rc + '</div>';
+    html += '</div></div>';
+    return html;
+  }
+
+  /* ---------- Thread ---------- */
+  function renderThread() {
+    var col = $('#thread-col'); if (!col) return;
+    var c = active(); if (!c) return;
+
+    var av = $('#th-ava');
+    av.className = 'avatar' + (c.online ? ' on' : '');
+    av.style.background = c.color;
+    av.textContent = c.initials;
+    $('#th-name').textContent = c.name;
+    $('#th-sub').textContent = (c.online ? 'Online' : 'Offline') + ' · ' + c.email;
+
+    var wa = $('#btn-wa');
+    var phoneOk = c.phone && String(c.phone).replace(/\D/g, '').length >= 7;
+    wa.classList.toggle('dim', !phoneOk);
+    wa.onclick = function () { if (phoneOk) window.open('https://wa.me/' + String(c.phone).replace(/\D/g, ''), '_blank'); };
+
+    var msgs = c.msgs;
+    var q = $('#th-search-input') ? $('#th-search-input').value.trim().toLowerCase() : '';
+    if (q) msgs = msgs.filter(function (m) { return (m.text || '').toLowerCase().indexOf(q) > -1; });
+
+    var html = '';
+    if (c.pin) html += '<div class="pin-bar"><i class="ph ph-pin" style="font-size:14px"></i><span class="pn">Pinned: ' + esc(c.pin) + '</span><span class="cnt">2 total</span></div>';
+    html += '<div class="day-div">Today</div>';
+    msgs.forEach(function (m) { html += msgHtml(m); });
+    if (c.typing) html += '<div class="typing"><span class="t-bub"><i></i><i></i><i></i></span><span>' + esc(c.name) + ' is typing…</span></div>';
+    col.innerHTML = html;
+    var tb = $('#thread-body'); if (tb) tb.scrollTop = tb.scrollHeight;
+  }
+
+  function addMsg(c, m, opts) {
+    c.msgs.push(m);
+    c.time = nowTime();
+    c.unread = 0;
+    if (!(opts && opts.keepReply)) setReply(null);
+    renderList();
+    renderThread();
+  }
+
+  function addReply(c, text) {
+    addMsg(c, { id: 'm' + Date.now(), me: false, type: 'text', text: text, time: nowTime() }, { keepReply: true });
+  }
+
+  function simulateReply(c) {
+    c.typing = true;
+    renderThread();
+    clearTimeout(replyTimer);
+    replyTimer = setTimeout(function () {
+      c.typing = false;
+      var pool = c.replies || ['Got it — thanks!'];
+      addMsg(c, { id: 'm' + Date.now(), me: false, type: 'text', text: pool[Math.floor(Math.random() * pool.length)], time: nowTime() }, { keepReply: true });
+    }, 1700);
+  }
+
+  /* ---------- Composer ---------- */
+  var ta = $('#chat-input');
+  function autoGrow() { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 110) + 'px'; }
+  function updateSend() { $('#btn-send').disabled = !ta.value.trim(); }
+
+  function sendText() {
+    var val = ta.value.trim();
+    if (!val) return;
+    var c = active();
+    var m = { id: 'm' + Date.now(), me: true, type: 'text', text: val, time: nowTime(), tick: 'sent' };
+    if (replyTo) m.replyTo = { sender: active().name, text: replyTo.text };
+    addMsg(c, m);
+    ta.value = '';
+    autoGrow();
+    updateSend();
+    simulateReply(c);
+  }
+
+  function sendImage(caption) {
+    addMsg(active(), { id: 'm' + Date.now(), me: true, type: 'text', text: caption, time: nowTime(), tick: 'sent', card: { type: 'image', grad: 'linear-gradient(135deg,#D9A066,#B97A3F)' } });
+    simulateReply(active());
+  }
+
+  /* ---------- Reply / delete / react / forward ---------- */
+  function setReply(m) {
+    replyTo = m ? { id: m.id, text: m.text || prevText(m) } : null;
+    var bar = $('#reply-bar');
+    if (!replyTo) { bar.style.display = 'none'; return; }
+    $('#reply-who').textContent = 'Replying to ' + active().name;
+    $('#reply-text').textContent = replyTo.text;
+    bar.style.display = 'flex';
+  }
+
+  function deleteMsg(m) {
+    var c = active();
+    var i = c.msgs.indexOf(m);
+    if (i > -1) c.msgs.splice(i, 1);
+    if (replyTo && String(replyTo.id) === String(m.id)) setReply(null);
+    renderList(); renderThread();
+  }
+
+  function toggleReact(m, e) {
+    if (!m.reactions) m.reactions = [];
+    var i = m.reactions.indexOf(e);
+    if (i > -1) m.reactions.splice(i, 1); else m.reactions.push(e);
+    renderThread();
+  }
+
+  var fwdMsg = null;
+  function openForward(m) {
+    fwdMsg = m;
+    var html = '<div class="modal">';
+    html += '<div class="modal-head"><b>Forward Message</b><button class="x" id="modal-x"><i class="ph ph-x" style="font-size:16px"></i></button></div>';
+    html += '<div class="modal-body"><div id="fwd-list">';
+    CONVS.forEach(function (c) {
+      html += '<div class="u-row" data-fwd="' + c.id + '" style="cursor:pointer"><span class="avatar avatar-sm" style="background:' + c.color + '">' + c.initials + '</span><div class="uinfo"><b>' + esc(c.name) + '</b><small>' + esc(c.email) + '</small></div><i class="ph ph-caret-right" style="font-size:14px;color:var(--faint)"></i></div>';
+    });
+    html += '</div></div></div>';
+    openModal(html);
+    var fl = $('#fwd-list');
+    fl.addEventListener('click', function (e) {
+      var row = e.target.closest('[data-fwd]');
+      if (!row) return;
+      var c = conv(row.dataset.fwd);
+      var clone = { id: 'm' + Date.now(), me: true, type: fwdMsg.type, text: fwdMsg.text || '', time: nowTime(), tick: 'sent' };
+      if (fwdMsg.card) clone.card = JSON.parse(JSON.stringify(fwdMsg.card));
+      addMsg(c, clone, { keepReply: true });
+      closeModal();
+      activeId = c.id;
+      setReply(null);
+      renderList(); renderThread();
+    });
+  }
+
+  /* ---------- Modal ---------- */
+  function openModal(html) {
+    var w = $('#modal-wrap');
+    w.innerHTML = html;
+    w.style.display = 'flex';
+    var x = $('#modal-x'); if (x) x.onclick = closeModal;
+    w.onclick = function (e) { if (e.target === w) closeModal(); };
+  }
+  function closeModal() { var w = $('#modal-wrap'); if (w) w.style.display = 'none'; }
+
+  function openFind() {
+    var html = '<div class="modal">';
+    html += '<div class="modal-head"><b>Find Users</b><button class="x" id="modal-x"><i class="ph ph-x" style="font-size:16px"></i></button></div>';
+    html += '<div class="modal-body">';
+    USERS.forEach(function (u) {
+      html += '<div class="u-row"><span class="avatar avatar-sm" style="background:' + u.color + '">' + u.initials + '</span><div class="uinfo"><b>' + esc(u.name) + '</b><small>' + esc(u.email) + '</small></div><button class="btn btn-primary btn-sm" data-add="' + u.id + '"><i class="ph ph-plus" style="font-size:12px"></i>Add</button></div>';
+    });
+    html += '<p style="color:var(--muted);font-size:11.5px;margin-top:14px">Add a user to start a new conversation. They will be able to see your WhatsApp catalog.</p>';
+    html += '</div></div>';
+    openModal(html);
+    var wrap = $('#modal-wrap');
+    wrap.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-add]');
+      if (!b) return;
+      var u = USERS.filter(function (x) { return x.id === b.dataset.add; })[0];
+      if (!u || conv(u.id)) return;
+      CONVS.unshift({
+        id: u.id, name: u.name, type: u.type, color: u.color, initials: u.initials, online: true,
+        email: u.email, phone: u.phone, unread: 0, time: 'now',
+        replies: ['Hello! Nice to connect.','Thanks for reaching out — let\'s talk.'],
+        msgs: [{ id: 1, me: false, type: 'text', text: 'Hi! I found your business on WhatsApp.', time: nowTime() }]
+      });
+      closeModal();
+      activeId = u.id;
+      setReply(null);
+      renderList(); renderThread();
+    });
+  }
+
+  /* ---------- Wire-up ---------- */
+  $('#conv-list').addEventListener('click', function (e) {
+    var el = e.target.closest('[data-c]');
+    if (!el) return;
+    activeId = el.dataset.c;
+    setReply(null);
+    renderList(); renderThread();
+    var cm = document.querySelector('.chat-main');
+    if (cm && window.matchMedia('(max-width:820px)').matches) cm.classList.add('thread-on');
+  });
+
+  $('#conv-search').addEventListener('input', renderList);
+  $('#conv-filter').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-f]');
+    if (!b) return;
+    convFilter = b.dataset.f;
+    $$('#conv-filter button').forEach(function (x) { x.classList.remove('active'); });
+    b.classList.add('active');
+    renderList();
+  });
+
+  $('#btn-add-user').onclick = openFind;
+  $('#btn-find').onclick = openFind;
+  $('#btn-new').onclick = openFind;
+
+  $('#btn-thsearch').onclick = function () {
+    var open = $('#th-search').style.display !== 'none';
+    $('#th-search').style.display = open ? 'none' : 'flex';
+    $('#btn-thsearch').classList.toggle('on', !open);
+    if (!open) $('#th-search-input').focus();
+  };
+  $('#th-search-close').onclick = function () {
+    $('#th-search').style.display = 'none';
+    $('#btn-thsearch').classList.remove('on');
+    $('#th-search-input').value = '';
+    renderThread();
+  };
+  $('#th-search-input').addEventListener('input', renderThread);
+
+  $('#btn-records').onclick = function () {
+    var r = $('#records');
+    r.classList.toggle('closed', !r.classList.contains('closed'));
+  };
+  $('#btn-records-close').onclick = function () { $('#records').classList.add('closed'); };
+  $$('.rec-sec-h').forEach(function (b) {
+    b.onclick = function () {
+      var sec = b.closest('.rec-sec');
+      sec.classList.toggle('open');
+    };
+  });
+
+  $('#btn-send-product').onclick = function () {
+    addMsg(active(), { id: 'm' + Date.now(), me: true, type: 'text', text: 'You can order this directly:', time: nowTime(), tick: 'sent', card: { type: 'product', color: 'linear-gradient(135deg,#D9A066,#B97A3F)', thumb: 'SB', name: 'Shea Butter Balm · 250ml', sub: 'SKU BODY-044 · In stock', price: '$18.50' } });
+    simulateReply(active());
+  };
+  $('#btn-send-request').onclick = function () {
+    addMsg(active(), { id: 'm' + Date.now(), me: false, type: 'text', text: '', time: nowTime(), card: { type: 'product', color: 'linear-gradient(135deg,#7FBFD9,#4E93B9)', thumb: 'T', name: 'Rice Water Toner · 200ml', sub: 'SKU TON-003', price: '$12.00', req: true } });
+  };
+  $('#btn-send-quote').onclick = function () {
+    var c = active();
+    var n = 1026 + CONVS.length;
+    addMsg(c, { id: 'm' + Date.now(), me: true, type: 'text', text: 'Here is a draft quotation for you:', time: nowTime(), tick: 'sent', card: { type: 'quotation', num: 'QT-' + n, status: 'sent', total: '$96.40', expires: 'valid until 21 Aug', note: 'Prepared from your recent conversation.', neg: [] } });
+    simulateReply(c);
+  };
+
+  $('#btn-attach').onclick = function () { sendImage('Shared an attachment'); };
+  $('#btn-camera').onclick = function () { sendImage('Shared a photo'); };
+
+  $('#btn-emoji').onclick = function (e) {
+    e.stopPropagation();
+    var p = $('#emo-pick');
+    p.style.display = p.style.display === 'none' ? 'flex' : 'none';
+  };
+  $('#emo-pick').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-cemo]');
+    if (!b) return;
+    ta.value += b.dataset.cemo;
+    autoGrow(); updateSend(); ta.focus();
+  });
+
+  $('#btn-mic').onclick = function () {
+    if (recording) {
+      recording = false;
+      $('#btn-mic').classList.remove('on');
+      ta.placeholder = 'Type your message…';
+      var dur = '0:' + String(Math.floor(4 + Math.random() * 6)).padStart(2, '0');
+      addMsg(active(), { id: 'm' + Date.now(), me: true, type: 'voice', text: '', time: nowTime(), tick: 'sent', card: { dur: dur } });
+      simulateReply(active());
+    } else {
+      recording = true;
+      $('#btn-mic').classList.add('on');
+      ta.placeholder = 'Recording… tap the mic to stop';
+    }
+  };
+
+  $('#thread-col').addEventListener('click', function (e) {
+    var msgEl = e.target.closest('.msg');
+    if (!msgEl) return;
+    var c = active();
+    var m = c.msgs.filter(function (x) { return String(x.id) === String(msgEl.dataset.id); })[0];
+    if (!m) return;
+
+    var qaBtn = e.target.closest('.qa button[data-a]');
+    if (qaBtn) {
+      e.preventDefault(); e.stopPropagation();
+      var a = qaBtn.dataset.a;
+      if (a === 'reply') setReply(m);
+      else if (a === 'forward') openForward(m);
+      else if (a === 'delete') deleteMsg(m);
+      else if (a === 'react') {
+        $$('.qa .emo-pick').forEach(function (p) { p.style.display = 'none'; });
+        var pick = qaBtn.parentElement.querySelector('.emo-pick');
+        pick.style.display = 'flex';
+      }
+      return;
+    }
+    var emoBtn = e.target.closest('.emo-pick button[data-e]');
+    if (emoBtn) {
+      toggleReact(m, emoBtn.dataset.e);
+      $$('.qa .emo-pick').forEach(function (p) { p.style.display = 'none'; });
+      return;
+    }
+    var act = e.target.closest('[data-act]');
+    if (act) {
+      var target = c.msgs.filter(function (x) { return String(x.id) === String(act.dataset.msg); })[0];
+      var action = act.dataset.act;
+      if (action === 'finalize') { target.card.status = 'accepted'; renderThread(); addReply(c, 'Perfect — sending the payment today. 🎉'); }
+      else if (action === 'reject') { target.card.status = 'rejected'; renderThread(); }
+      else if (action === 'counter') { cfOpen[target.id] = !cfOpen[target.id]; renderThread(); }
+      else if (action === 'counter-submit') {
+        var box = act.closest('.cf-box');
+        var amt = parseFloat((box.querySelector('.cf-amt').value || '').trim());
+        if (!(amt > 0)) return;
+        var money = '$' + amt.toFixed(2);
+        target.card.neg.push({ who: 'Amira · Business', amt: money });
+        target.card.total = money;
+        target.card.status = 'counter';
+        cfOpen[target.id] = false;
+        renderThread();
+      }
+      else if (action === 'convert') { target.card.status = 'order'; renderThread(); addReply(c, 'Payment received — thank you! 🎉'); }
+      else if (action === 'req') {
+        addMsg(c, { id: 'm' + Date.now(), me: true, type: 'text', text: 'Could you send a quotation for this product?', time: nowTime(), tick: 'sent' });
+        simulateReply(c);
+      }
+    }
+  });
+
+  $('#reply-close').onclick = function () { setReply(null); };
+
+  ta.addEventListener('input', function () { autoGrow(); updateSend(); });
+  ta.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendText(); }
+  });
+  $('#composer').addEventListener('submit', function (e) { e.preventDefault(); sendText(); });
+
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('#composer .box')) {
+      $('#emo-pick').style.display = 'none';
+    }
+    if (!e.target.closest('.qa')) {
+      $$('.qa .emo-pick').forEach(function (p) { p.style.display = 'none'; });
+    }
+    if (!e.target.closest('#modal-wrap')) closeModal();
+  });
+
+  /* ---------- Init ---------- */
+  $('#emo-pick').innerHTML = EMOS.map(function (e) { return '<button type="button" data-cemo="' + e + '">' + e + '</button>'; }).join('');
+  updateSend();
+  renderList();
+  renderThread();
+  labelTables();
+})();
+
+/* ---------- Dark/Light toggle ---------- */
+(function () {
+  function applyMode(mode) {
+    document.documentElement.setAttribute('data-theme', mode);
+    localStorage.setItem('ccrm-mode', mode);
+    var btns = document.querySelectorAll('.dl-btn');
+    btns.forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-mode') === mode); });
+    btns.forEach(function (b) { b.style.background = b.classList.contains('active') ? 'rgba(255,255,255,.15)' : 'transparent'; });
+    var fab = document.getElementById('dl-toggle');
+    if (fab) fab.style.background = mode === 'dark' ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.1)';
+  }
+  document.getElementById('dl-toggle').addEventListener('click', function (e) {
+    var b = e.target.closest('.dl-btn');
+    if (b) applyMode(b.getAttribute('data-mode'));
+  });
+  applyMode(localStorage.getItem('ccrm-mode') || 'light');
+})();
+
+/* ---------- Payment reminders ---------- */
+(function () {
+  var total = document.querySelectorAll('.rem-btn').length;
+  function markSent(btn) {
+    if (btn.dataset.done) return;
+    btn.dataset.done = '1';
+    btn.classList.remove('btn-primary');
+    btn.classList.add('btn-done');
+    btn.innerHTML = '<i class="ph ph-check-circle" style="font-size:13px"></i>Sent';
+    var done = document.querySelectorAll('.rem-btn[data-done]').length;
+    var note = document.getElementById('rem-note');
+    var all = document.getElementById('btn-remind-all');
+    if (done === total) {
+      if (note) note.style.display = 'flex';
+      if (all) {
+        all.classList.add('btn-done');
+        all.classList.remove('btn-ghost');
+        all.innerHTML = '<i class="ph ph-checks" style="font-size:13px"></i>All sent';
+      }
+    }
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.rem-btn');
+    if (b) { markSent(b); return; }
+    if (e.target.closest('#btn-remind-all')) {
+      document.querySelectorAll('.rem-btn').forEach(markSent);
+    }
+  });
+})();
+/* ---------- Mobile 4+1 tab bar (Instagram-style) ---------- */
+(function () {
+  var bar = document.getElementById('tab-bar-inner');
+  var sheet = document.getElementById('more-sheet');
+  var grid = document.getElementById('more-grid');
+  var backdrop = document.getElementById('more-backdrop');
+  if (!bar || !sheet || !grid || !backdrop) return;
+
+  var PRIMARY = [
+    { id: 'dashboard', icon: 'ph-squares-four', label: 'Home' },
+    { id: 'chat', icon: 'ph-chat-circle', label: 'Chat', badge: '4' },
+    { id: 'orders', icon: 'ph-shopping-bag', label: 'Orders' },
+    { id: 'customers', icon: 'ph-users', label: 'Customers' }
+  ];
+  var MORE = [
+    { id: 'products', icon: 'ph-tag', label: 'Products' },
+    { id: 'quotations', icon: 'ph-file-text', label: 'Quotations' },
+    { id: 'invoices', icon: 'ph-receipt', label: 'Invoices' },
+    { id: 'settings', icon: 'ph-gear', label: 'Settings' }
+  ];
+
+  function getActiveScreen() {
+    var a = document.querySelector('.preview button.active');
+    return a ? a.getAttribute('data-screen') : 'dashboard';
+  }
+
+  function nav(id) {
+    var pb = document.querySelector('.preview button[data-screen="' + id + '"]');
+    if (pb) pb.click();
+    closeSheet();
+    update();
+  }
+
+  PRIMARY.forEach(function (n) {
+    var el = document.createElement('button');
+    el.className = 'tab-item';
+    el.setAttribute('data-nav', n.id);
+    el.innerHTML = (n.badge ? '<span class="tab-badge">' + n.badge + '</span>' : '') +
+      '<i class="ph ' + n.icon + '"></i><span>' + n.label + '</span>';
+    bar.appendChild(el);
+  });
+
+  var moreBtn = document.createElement('button');
+  moreBtn.className = 'tab-item';
+  moreBtn.setAttribute('data-nav', 'more');
+  moreBtn.innerHTML = '<div class="tab-more-icon"><i class="ph ph-dots-three"></i></div><span>More</span>';
+  bar.appendChild(moreBtn);
+
+  MORE.forEach(function (n) {
+    var el = document.createElement('div');
+    el.className = 'more-item';
+    el.setAttribute('data-nav', n.id);
+    el.innerHTML = '<i class="ph ' + n.icon + '"></i><span>' + n.label + '</span>';
+    grid.appendChild(el);
+  });
+
+  function update() {
+    var cur = getActiveScreen();
+    bar.querySelectorAll('.tab-item').forEach(function (el) {
+      var id = el.getAttribute('data-nav');
+      if (id === 'more') { el.classList.remove('active'); return; }
+      el.classList.toggle('active', id === cur);
+    });
+    grid.querySelectorAll('.more-item').forEach(function (el) {
+      el.classList.toggle('active', el.getAttribute('data-nav') === cur);
+    });
+    var inMore = MORE.some(function (n) { return n.id === cur; });
+    moreBtn.classList.toggle('active', inMore);
+  }
+
+  function openSheet() { backdrop.classList.add('open'); sheet.classList.add('open'); }
+  function closeSheet() { backdrop.classList.remove('open'); sheet.classList.remove('open'); }
+
+  bar.addEventListener('click', function (e) {
+    var item = e.target.closest('.tab-item');
+    if (!item) return;
+    if (item.getAttribute('data-nav') === 'more') { openSheet(); return; }
+    nav(item.getAttribute('data-nav'));
+  });
+
+  grid.addEventListener('click', function (e) {
+    var item = e.target.closest('.more-item');
+    if (item) nav(item.getAttribute('data-nav'));
+  });
+
+  backdrop.addEventListener('click', closeSheet);
+
+  var sy = 0;
+  sheet.addEventListener('touchstart', function (e) { sy = e.touches[0].clientY; }, { passive: true });
+  sheet.addEventListener('touchend', function (e) { if (e.changedTouches[0].clientY - sy > 50) closeSheet(); });
+
+  document.querySelector('.preview').addEventListener('click', function () { setTimeout(update, 10); });
+  update();
+})();
+</script>
+</body>
+</html>

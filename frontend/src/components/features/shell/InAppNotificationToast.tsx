@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAppContext } from "@/contexts/AppContext";
 
 export interface ToastNotificationItem {
   id: string;
@@ -10,12 +12,6 @@ export interface ToastNotificationItem {
   message_preview: string;
   timestamp: string;
   unread_count?: number;
-}
-
-interface Props {
-  notification: ToastNotificationItem | null;
-  onOpenConversation: (conversationId: number) => void;
-  onClose: () => void;
 }
 
 export const playNotificationChime = () => {
@@ -29,8 +25,8 @@ export const playNotificationChime = () => {
     const gain = ctx.createGain();
 
     osc.type = "sine";
-    osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
-    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.15); // A5
+    osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.15);
 
     gain.gain.setValueAtTime(0.15, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.35);
@@ -45,20 +41,18 @@ export const playNotificationChime = () => {
   }
 };
 
-export const InAppNotificationToast: React.FC<Props> = ({
-  notification,
-  onOpenConversation,
-  onClose,
-}) => {
+export const InAppNotificationToast: React.FC = () => {
+  const { activeToast, setSelectedConversation, handleCloseToast } = useAppContext();
+  const router = useRouter();
   const [visible, setVisible] = useState(false);
   const playedNotificationIdsRef = React.useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    if (notification) {
+    if (activeToast) {
       setVisible(true);
 
-      if (!playedNotificationIdsRef.current.has(notification.id)) {
-        playedNotificationIdsRef.current.add(notification.id);
+      if (!playedNotificationIdsRef.current.has(activeToast.id)) {
+        playedNotificationIdsRef.current.add(activeToast.id);
         playNotificationChime();
 
         if ("vibrate" in navigator) {
@@ -70,16 +64,16 @@ export const InAppNotificationToast: React.FC<Props> = ({
 
       const timer = setTimeout(() => {
         setVisible(false);
-        setTimeout(onClose, 300);
+        setTimeout(handleCloseToast, 300);
       }, 6000);
 
       return () => clearTimeout(timer);
     } else {
       setVisible(false);
     }
-  }, [notification, onClose]);
+  }, [activeToast, handleCloseToast]);
 
-  if (!notification) return null;
+  if (!activeToast) return null;
 
   return (
     <div
@@ -89,42 +83,41 @@ export const InAppNotificationToast: React.FC<Props> = ({
     >
       <div
         onClick={() => {
-          onOpenConversation(notification.conversation_id);
-          onClose();
+          setSelectedConversation(activeToast.conversation_id);
+          router.push("/chat");
+          handleCloseToast();
         }}
         className="bg-card border border-border text-foreground rounded-[14px] p-3.5 shadow-[var(--shadow-soft)] hover:border-primary/40 hover:shadow-card transition-all cursor-pointer group flex items-start space-x-3.5"
       >
-        {/* Sender Avatar */}
         <div className="relative flex-shrink-0">
-          {notification.sender_avatar ? (
+          {activeToast.sender_avatar ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={notification.sender_avatar}
-              alt={notification.sender_name}
+              src={activeToast.sender_avatar}
+              alt={activeToast.sender_name}
               className="w-11 h-11 rounded-full object-cover ring-2 ring-primary/40 group-hover:ring-primary"
             />
           ) : (
             <div className="w-11 h-11 rounded-full bg-primary flex items-center justify-center font-bold text-white shadow-inner text-sm">
-              {notification.sender_name ? notification.sender_name.charAt(0).toUpperCase() : "U"}
+              {activeToast.sender_name ? activeToast.sender_name.charAt(0).toUpperCase() : "U"}
             </div>
           )}
-          {notification.unread_count && notification.unread_count > 1 ? (
+          {activeToast.unread_count && activeToast.unread_count > 1 ? (
             <span className="absolute -top-1 -right-1 bg-[hsl(var(--primary))] text-white text-xs font-extrabold rounded-full h-5 min-w-[20px] px-1 flex items-center justify-center border-2 border-card shadow">
-              {notification.unread_count}
+              {activeToast.unread_count}
             </span>
           ) : null}
         </div>
 
-        {/* Content */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between space-x-2">
             <h4 className="text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors">
-              {notification.sender_name}
+              {activeToast.sender_name}
             </h4>
             <span className="text-xs text-muted-foreground flex-shrink-0">Just now</span>
           </div>
           <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2 leading-relaxed font-normal">
-            {notification.message_preview}
+            {activeToast.message_preview}
           </p>
           <div className="mt-1.5 flex items-center text-xs text-primary font-medium space-x-1">
             <span>Tap to open chat</span>
@@ -134,12 +127,11 @@ export const InAppNotificationToast: React.FC<Props> = ({
           </div>
         </div>
 
-        {/* Close Button */}
         <button
           onClick={(e) => {
             e.stopPropagation();
             setVisible(false);
-            setTimeout(onClose, 300);
+            setTimeout(handleCloseToast, 300);
           }}
           className="text-muted-foreground hover:text-foreground p-1 rounded-[10px] hover:bg-muted transition-colors flex-shrink-0"
           aria-label="Dismiss notification"

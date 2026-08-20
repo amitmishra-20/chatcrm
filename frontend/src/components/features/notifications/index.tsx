@@ -1,7 +1,18 @@
-import { useEffect, useState } from "react";
-import { Bell, BellOff, CheckCircle2, ShieldAlert } from "@/components/icons";
-import { Badge as UiBadge } from "@/components/ui/badge";
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import {
+  SealCheck,
+  ChatCircle,
+  Package,
+  ShoppingBag,
+  FileText,
+  Bell,
+  BellSimple,
+  CheckFat,
+  ShieldWarning,
+} from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
+import { Badge as UiBadge } from "@/components/ui/badge";
 import { formatToLocaleString } from "@/utils/timezone";
 import {
   checkPushSubscriptionState,
@@ -9,21 +20,79 @@ import {
   unsubscribeFromPushNotifications,
   triggerTestSystemNotification,
 } from "@/lib/push";
+import { cn } from "@/lib/utils";
+import { useAppContext } from "@/contexts/AppContext";
 import type { NotificationItem } from "@/types";
 
-type NotificationsTabProps = {
-  notifications: NotificationItem[];
-  unreadNotificationCount: number;
-  markAllNotificationsAsRead: () => void;
-  clearAllNotifications: () => void;
+type NotifType = "payment" | "message" | "stock" | "order" | "quotation" | "info";
+
+function classifyNotification(n: NotificationItem): NotifType {
+  const lower = (n.title + " " + n.message).toLowerCase();
+  if (lower.includes("paid") || lower.includes("payment") || lower.includes("received"))
+    return "payment";
+  if (lower.includes("message") || lower.includes("sent you"))
+    return "message";
+  if (lower.includes("stock") || lower.includes("low"))
+    return "stock";
+  if (lower.includes("order") || lower.includes("delivered"))
+    return "order";
+  if (lower.includes("quotation") || lower.includes("accepted"))
+    return "quotation";
+  return "info";
+}
+
+const ICON_MAP: Record<NotifType, { icon: React.ElementType; bg: string; color: string }> = {
+  payment: { icon: SealCheck, bg: "var(--success-soft)", color: "var(--success)" },
+  message: { icon: ChatCircle, bg: "var(--primary-soft)", color: "var(--primary)" },
+  stock: { icon: Package, bg: "var(--warning-soft)", color: "var(--warning)" },
+  order: { icon: ShoppingBag, bg: "var(--success-soft)", color: "var(--success)" },
+  quotation: { icon: FileText, bg: "var(--accent-soft)", color: "var(--accent)" },
+  info: { icon: Bell, bg: "var(--primary-soft)", color: "var(--primary)" },
 };
 
-export default function NotificationsTab({
-  notifications,
-  unreadNotificationCount,
-  markAllNotificationsAsRead,
-  clearAllNotifications,
-}: NotificationsTabProps) {
+function dayLabel(dateStr: string): string {
+  const d = new Date(dateStr);
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfYesterday = new Date(startOfToday);
+  startOfYesterday.setDate(startOfYesterday.getDate() - 1);
+
+  if (d >= startOfToday) return "Today";
+  if (d >= startOfYesterday) return "Yesterday";
+  return "Earlier";
+}
+
+function groupByDay(items: NotificationItem[]): { label: string; items: NotificationItem[] }[] {
+  const groups = new Map<string, NotificationItem[]>();
+  for (const n of items) {
+    const key = dayLabel(n.created_at);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(n);
+  }
+  const order = ["Today", "Yesterday", "Earlier"];
+  return [...groups.entries()]
+    .sort(([a], [b]) => order.indexOf(a) - order.indexOf(b))
+    .map(([label, items]) => ({ label, items }));
+}
+
+function formatTime(dateStr: string): string {
+  const date = new Date(dateStr);
+  const now = new Date();
+  const hh = String(date.getHours()).padStart(2, "0");
+  const mm = String(date.getMinutes()).padStart(2, "0");
+  const time = `${hh}:${mm}`;
+  if (dayLabel(dateStr) === "Today") return `Today · ${time}`;
+  if (dayLabel(dateStr) === "Yesterday") return `Yesterday · ${time}`;
+  return formatToLocaleString(dateStr, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export default function NotificationsTab() {
+  const ctx = useAppContext();
   const [pushState, setPushState] = useState<{
     supported: boolean;
     permission: NotificationPermission | "unsupported";
@@ -66,120 +135,55 @@ export default function NotificationsTab({
     }
   };
 
+  const grouped = useMemo(() => {
+    const sorted = [...ctx.notifications].sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+    return groupByDay(sorted);
+  }, [ctx.notifications]);
+
   return (
-    <div className="space-y-6 animate-enter w-full h-full">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-        <div>
-          <span className="eyebrow">Alerts & updates</span>
-          <h2 className="text-[28px] font-extrabold tracking-tight text-foreground">Notifications</h2>
-          <p className="text-sm text-muted-foreground mt-0.5">Stay updated on sales activities, messages, and order updates.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <UiBadge variant="secondary">
-            {unreadNotificationCount} unread
-          </UiBadge>
-          {unreadNotificationCount > 0 && (
-            <Button variant="outline" size="sm" className="h-8 text-xs cursor-pointer" onClick={markAllNotificationsAsRead}>
-              Mark all read
-            </Button>
-          )}
-          {notifications.length > 0 && (
-            <Button variant="destructive" size="sm" className="h-8 text-xs bg-destructive/[0.12] text-destructive hover:bg-destructive/20 hover:text-destructive border-none cursor-pointer" onClick={clearAllNotifications}>
-              Clear all
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {/* Push Notification Device Status Card */}
-      <div className="bg-primary border border-[hsl(var(--primary)/0.22)] rounded-[14px] p-4 text-white shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <div className="p-2.5 rounded-xl bg-white/10 border border-white/20 text-white shrink-0">
-            {pushState.subscribed ? <Bell className="h-6 w-6 text-success" /> : <BellOff className="h-6 w-6 text-white/60" />}
+    <div className="flex flex-col gap-5">
+      {ctx.notifications.length === 0 ? (
+        <div className="flex flex-col items-center gap-2.5 py-14 px-4 border border-dashed border-border rounded-[14px] bg-surface">
+          <div className="w-11 h-11 rounded-full bg-surface-2 flex items-center justify-center text-faint">
+            <Bell weight="regular" size={20} />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm font-semibold">Mobile & Browser Push Notifications</h3>
-              {pushState.subscribed ? (
-                <span className="inline-flex items-center gap-1 text-xs font-medium bg-success/[0.12] text-success border border-success/30 px-2 py-0.5 rounded-full">
-                  <CheckCircle2 className="h-3 w-3" /> Active
-                </span>
-              ) : pushState.permission === "denied" ? (
-                <span className="inline-flex items-center gap-1 text-xs font-medium bg-destructive/[0.12] text-destructive border border-destructive/30 px-2 py-0.5 rounded-full">
-                  <ShieldAlert className="h-3 w-3" /> Blocked
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-xs font-medium bg-white/10 text-white/70 px-2 py-0.5 rounded-full">
-                  Disabled
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="self-end sm:self-center shrink-0 flex flex-wrap items-center gap-2">
-          {pushState.permission === "denied" ? (
-            <p className="text-xs text-destructive bg-destructive/[0.12] border border-destructive/30 p-2 rounded-lg">
-              Notifications blocked in browser settings. Enable permissions to receive push alerts.
-            </p>
-          ) : (
-            <>
-              {pushState.subscribed && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={async () => {
-                    await triggerTestSystemNotification();
-                  }}
-                  className="bg-white/10 hover:bg-white/20 text-white border border-white/30 text-xs h-9 px-3 rounded-xl cursor-pointer"
-                >
-                  Test System Bar
-                </Button>
-              )}
-              <Button
-                disabled={loading}
-                onClick={handleTogglePush}
-                size="sm"
-                className={pushState.subscribed
-                  ? "bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs h-9 px-4 rounded-xl cursor-pointer"
-                  : "bg-white hover:bg-white/90 text-primary font-medium text-xs h-9 px-4 rounded-xl shadow-sm cursor-pointer"
-                }
-              >
-                {loading ? "Updating..." : pushState.subscribed ? "Disable Push" : "Enable Push Notifications"}
-              </Button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {notifications.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-card py-14 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
-            <Bell className="h-5 w-5" />
-          </div>
-          <p className="text-sm font-semibold text-foreground">You&apos;re all caught up</p>
-          <p className="text-xs text-muted-foreground">New notifications will show up here.</p>
+          <p className="font-bold text-[13px]">You&apos;re all caught up</p>
+          <p className="text-muted text-xs">New notifications will show up here.</p>
         </div>
       ) : (
-        notifications.map((n) => (
-          <div
-            key={n.id}
-            className="rounded-xl border border-border bg-card p-4"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <p className="font-semibold text-foreground text-sm">{n.title}</p>
-              <UiBadge variant={n.is_read ? "secondary" : "default"}>
-                {n.is_read ? "read" : "new"}
-              </UiBadge>
+        <div>
+          {grouped.map((group) => (
+            <div key={group.label}>
+              <div className="text-xs font-extrabold text-muted pt-[22px] px-1.5 pb-2.5 tracking-[0.02em]">{group.label}</div>
+              <div className="bg-surface border border-border rounded-[var(--radius-card)] shadow-sm p-2">
+                <div className="flex flex-col">
+                {group.items.map((n) => {
+                  const type = classifyNotification(n);
+                  const { icon: Icon, bg, color } = ICON_MAP[type];
+                  return (
+                    <div key={n.id} className={cn("flex gap-3.5 items-start py-[15px] px-4 rounded-[14px] transition-colors hover:bg-surface-2")}>
+                      {!n.is_read && <span className="w-[7px] h-[7px] rounded-full bg-primary mt-[7px] shrink-0" />}
+                      <span
+                        className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px]"
+                        style={{ background: bg, color }}
+                      >
+                        <Icon weight="regular" size={16} />
+                      </span>
+                      <div className="min-w-0 flex-1 text-[13px] leading-[1.5]">
+                        {n.title && <b className="font-bold">{n.title}</b>} {n.message}
+                        <div className="text-faint text-[11px] mt-[3px]">{formatTime(n.created_at)}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+                </div>
+              </div>
             </div>
-            <p className="text-xs text-muted-foreground mt-1">{n.message}</p>
-            <p className="mt-1.5 text-xs text-muted-foreground">
-              {formatToLocaleString(n.created_at)}
-            </p>
-          </div>
-        ))
+          ))}
+        </div>
       )}
     </div>
   );
 }
-
