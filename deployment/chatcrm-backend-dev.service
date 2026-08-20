@@ -1,0 +1,14 @@
+[Unit]
+Description=ChatCRM FastAPI Backend (Development)
+After=network.target postgresql.service
+
+[Service]
+User=root
+WorkingDirectory=/var/www/chatcrm-dev/backend
+ExecStart=/var/www/chatcrm-dev/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8001 --workers 2
+Restart=always
+RestartSec=5s
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

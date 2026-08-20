@@ -1,0 +1,16 @@
+{
+  "name": "chatcrm",
+  "version": "1.0.0",
+  "description": "ChatCRM - Full Stack WhatsApp-style CRM application",
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "dev:backend": "cd backend && python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000",
+    "build:frontend": "npm --prefix frontend run build",
+    "deploy:dev": "python deploy.py dev",
+    "deploy:prod": "python deploy.py prod",
+    "deploy:all": "python deploy.py all"
+  },
+  "keywords": ["chatcrm", "crm", "fastapi", "nextjs"],
+  "author": "ChatCRM Team",
+  "license": "ISC"
+}

@@ -1,6 +1,7 @@
 import os
 import shutil
 import hashlib
+import subprocess
 from datetime import datetime, UTC
 import datetime as dt_module
 from typing import List, Optional
@@ -242,25 +243,47 @@ def list_db_tables(admin: User = Depends(require_admin_permission("manage_databa
     inspector = inspect(engine)
     tables = inspector.get_table_names()
     table_stats = []
+    is_pg = engine.url.drivername.startswith("postgresql")
     
     with engine.connect() as conn:
         for t in tables:
-            row_count = conn.execute(text(f"SELECT COUNT(*) FROM {t}")).scalar()
-            # SQLite specific table size estimate
+            try:
+                row_count = conn.execute(text(f'SELECT COUNT(*) FROM "{t}"')).scalar() or 0
+            except Exception:
+                row_count = 0
+                
+            if is_pg:
+                try:
+                    size_bytes = conn.execute(text(f"SELECT pg_total_relation_size('{t}')")).scalar() or 0
+                    storage_kb = round(size_bytes / 1024, 1)
+                except Exception:
+                    storage_kb = round(row_count * 0.2 + 4.0, 1)
+            else:
+                storage_kb = round(row_count * 0.2 + 4.0, 1) # Estimate block usage
+                
             table_stats.append({
                 "name": t,
                 "row_count": row_count,
-                "storage_kb": round(row_count * 0.2 + 4.0, 1) # Estimate block usage
+                "storage_kb": storage_kb
             })
             
     db_size = 0
-    if os.path.exists("chatcrm.db"):
-        db_size = os.path.getsize("chatcrm.db")
+    if is_pg:
+        try:
+            with engine.connect() as conn:
+                db_size = conn.execute(text("SELECT pg_database_size(current_database())")).scalar() or 0
+        except Exception:
+            db_size = 0
+        db_path = f"PostgreSQL: {engine.url.database} on {engine.url.host or 'localhost'}"
+    else:
+        if os.path.exists("chatcrm.db"):
+            db_size = os.path.getsize("chatcrm.db")
+        db_path = os.path.abspath("chatcrm.db")
         
     return {
         "tables": table_stats,
         "database_size_bytes": db_size,
-        "db_path": os.path.abspath("chatcrm.db")
+        "db_path": db_path
     }
 
 @router.get("/db/table/{table_name}/schema")
@@ -463,8 +486,15 @@ def reset_auto_increment(
     db: Session = Depends(get_db), 
     admin: User = Depends(require_admin_permission("manage_database"))
 ):
+    is_pg = engine.url.drivername.startswith("postgresql")
     with engine.begin() as conn:
-        conn.execute(text(f"DELETE FROM sqlite_sequence WHERE name = '{table_name}'"))
+        if is_pg:
+            try:
+                conn.execute(text(f"ALTER SEQUENCE IF EXISTS {table_name}_id_seq RESTART WITH 1;"))
+            except Exception as e:
+                pass
+        else:
+            conn.execute(text(f"DELETE FROM sqlite_sequence WHERE name = '{table_name}'"))
         
     log_admin_action(db, admin, "reset_auto_increment", f"Reset sequence for table {table_name}", request)
     return {"status": "success"}
@@ -476,13 +506,35 @@ os.makedirs("storage/backups", exist_ok=True)
 @router.post("/db/backup")
 def create_db_backup(request: Request, db: Session = Depends(get_db), admin: User = Depends(require_admin_permission("backup_database"))):
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    backup_filename = f"backup_{timestamp}.db"
+    is_pg = engine.url.drivername.startswith("postgresql")
+    ext = "sql" if is_pg else "db"
+    backup_filename = f"backup_{timestamp}.{ext}"
     backup_path = f"storage/backups/{backup_filename}"
     
     try:
-        shutil.copy("chatcrm.db", backup_path)
+        if is_pg:
+            url = engine.url
+            env = os.environ.copy()
+            if url.password:
+                env["PGPASSWORD"] = str(url.password)
+            cmd = [
+                "pg_dump",
+                "-h", url.host or "localhost",
+                "-p", str(url.port or 5432),
+                "-U", url.username or "postgres",
+                "-d", url.database,
+                "-f", backup_path
+            ]
+            res = subprocess.run(cmd, env=env, capture_output=True, text=True)
+            if res.returncode != 0:
+                raise HTTPException(status_code=500, detail=f"pg_dump failed: {res.stderr}")
+        else:
+            shutil.copy("chatcrm.db", backup_path)
+            
         log_admin_action(db, admin, "create_backup", f"Created database backup: {backup_filename}", request)
         return {"status": "success", "filename": backup_filename}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Backup failed: {str(e)}")
 
@@ -496,12 +548,32 @@ def restore_db_backup(payload: dict, request: Request, db: Session = Depends(get
     if not os.path.exists(backup_path):
         raise HTTPException(status_code=404, detail="Backup file not found")
         
+    is_pg = engine.url.drivername.startswith("postgresql")
     try:
-        # Close engine to release lock
-        engine.dispose()
-        shutil.copy(backup_path, "chatcrm.db")
+        if is_pg:
+            url = engine.url
+            env = os.environ.copy()
+            if url.password:
+                env["PGPASSWORD"] = str(url.password)
+            cmd = [
+                "psql",
+                "-h", url.host or "localhost",
+                "-p", str(url.port or 5432),
+                "-U", url.username or "postgres",
+                "-d", url.database,
+                "-f", backup_path
+            ]
+            res = subprocess.run(cmd, env=env, capture_output=True, text=True)
+            if res.returncode != 0:
+                raise HTTPException(status_code=500, detail=f"psql restore failed: {res.stderr}")
+        else:
+            engine.dispose()
+            shutil.copy(backup_path, "chatcrm.db")
+            
         log_admin_action(db, admin, "restore_backup", f"Restored database from: {filename}", request)
         return {"status": "success"}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Restore failed: {str(e)}")
 
@@ -510,7 +582,7 @@ def list_db_backups(admin: User = Depends(require_admin_permission("backup_datab
     backups = []
     if os.path.exists("storage/backups"):
         for f in os.listdir("storage/backups"):
-            if f.endswith(".db"):
+            if f.endswith(".db") or f.endswith(".sql"):
                 path = f"storage/backups/{f}"
                 backups.append({
                     "filename": f,

@@ -20,6 +20,14 @@ class Settings:
     
     ALLOWED_ORIGIN: str = os.getenv("CHATCRM_ALLOWED_ORIGIN", "http://localhost:3000")
     DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./chatcrm.db")
+    PORT: int = int(os.getenv("PORT", os.getenv("CHATCRM_PORT", "8000")))
+    
+    @property
+    def allowed_origins(self) -> list[str]:
+        if not self.ALLOWED_ORIGIN:
+            return ["*"]
+        origins = [orig.strip() for orig in self.ALLOWED_ORIGIN.split(",") if orig.strip()]
+        return origins if origins else ["*"]
     
     INITIAL_ADMIN_PASSWORD: str = os.getenv("CHATCRM_ADMIN_PASSWORD", "admin123")
     

@@ -1,54 +1,106 @@
-# Python
-backend/.venv/
-.venv/
-venv/
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
+# ==========================================================
+#              ChatCRM Root GitIgnore Configuration
+# ==========================================================
 
-# Environment
+# 1. Environment & Secrets (Never commit credentials)
 .env
 .env.*
 !.env.example
+!.env.*.example
+*.env
+*.env.local
+*.env.production
+*.env.development
+*.pem
+*.key
+*.crt
+*.pfx
+vapid_keys.json
+*/vapid_keys.json
+deploy.py
+deploy.ps1
+deploy-dev.py
+deploy-dev.ps1
+deploy-prod.py
+deploy-prod.ps1
+deploy*.py
+deploy*.ps1
+temp_deploy*.tar.gz
+temp_deploy_dev.tar.gz
+temp_deploy_prod.tar.gz
 
-
-# Node
-node_modules/
-npm-debug.log*
-
-# React
-build/
-dist/
-.next/
-out/
-
-# IDE
-.vscode/
-.idea/
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Logs
-*.log
-
-# Database
+# 2. Database Files, Backups & Dumps
 *.db
 *.sqlite
 *.sqlite3
+*.db-shm
+*.db-wal
+*.sql
+*.dump
+*.bak
+backend/chatcrm.db
+backend/storage/backups/
+storage/backups/
 
-# Coverage
-coverage/
-.pytest_cache/
-
-# Storage
+# 3. Dynamic Storage & User Uploads (Generated PDFs, Media, Avatars)
 backend/storage/
+storage/
+backend/storage/pdfs/
+backend/storage/chat_uploads/
+storage/pdfs/
+storage/chat_uploads/
 
-# Misc
+# 4. Python & Virtual Environments
+.venv/
+backend/.venv/
+venv/
+env/
+__pycache__/
+*/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+coverage/
+.coverage
+
+# 5. Node.js & Frontend Artifacts
+node_modules/
+frontend/node_modules/
+.next/
+frontend/.next/
+out/
+frontend/out/
+build/
+dist/
+*.tsbuildinfo
+frontend/*.tsbuildinfo
+
+# 6. Logs
+*.log
+backend/storage/app.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# 7. Archives, Bundles & Temporary Files
+*.tar
+*.tar.gz
+*.zip
+*.rar
+*.7z
+*.gz
 *.tmp
+*.temp
+*.swp
 
-
-
-
+# 8. IDE & Operating System Metadata
+.vscode/
+.idea/
+.claude/
+.DS_Store
+Thumbs.db

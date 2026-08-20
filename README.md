@@ -1,141 +1,157 @@
-# ChatCRM
+# ChatCRM — Modern WhatsApp-Style B2B & B2C CRM System
 
-ChatCRM is a conversational CRM and order management platform where customers and businesses can chat in real time and complete product inquiry, quotation, negotiation, ordering, tracking, and invoice workflows inside one interface.
+ChatCRM is a high-performance, real-time Customer Relationship Management (CRM) platform built around an intuitive WhatsApp-style interface. It unifies conversational commerce, dynamic quotation negotiations, order processing, PDF invoice generation, and super-admin database operations into a single seamless cockpit.
 
-## Stack
+---
 
-- Frontend: Next.js 16, React 19, TypeScript, Tailwind CSS
-- Backend: FastAPI, SQLAlchemy, JWT, WebSockets
-- Database: SQLite
-- PDF: ReportLab
-- Storage: Local filesystem (`backend/storage`)
+## 🌟 Key Features
 
-## MVP Features Implemented
+* **💬 WhatsApp-Style Real-Time Chat**: Live 1-on-1 messaging powered by WebSockets with real-time delivery status ticks (sent, delivered, read), typing indicators, and media attachments.
+* **📄 Interactive Quotation Engine**: Create, send, counter-offer, and accept quotations directly inside the chat stream with instant gross/tax/discount calculations.
+* **📦 Order Pipeline & Tracking**: Seamless conversion of accepted quotations into active orders with status timelines and delivery notes.
+* **🧾 Automated Invoice & PDF Generator**: Generate branded tax invoices with download support and one-click WhatsApp sharing.
+* **🔔 Web Push & Real-Time Alerts**: Multi-device web push notifications for new messages, orders, quotation status changes, and payment alerts.
+* **📊 Business & Executive Dashboards**: Visual analytics on total sales, orders, quotations, customer engagement, and outstanding balances.
+* **🛡️ SuperAdmin Cockpit & Database Explorer**: Live PostgreSQL database inspector, table row counts, size meters, schema viewer, database backup/restore, and activity logs.
 
-- Role-based registration/login for customer, business, and admin usage
-- Real-time chat with conversation creation and WebSocket messaging
-- Product catalog CRUD for business users
-- Quotation creation with automatic totals and tax computation
-- Quotation response workflow: negotiate, confirm, reject
-- Order auto-creation on quotation confirmation with tracking number
-- Order lifecycle updates and tracking endpoint
-- Invoice generation with downloadable PDF
-- Customer/business dashboards with key counters
-- Notifications feed and read status updates
-- Global search (users/products/orders/invoices)
-- Admin overview and user suspend/activate actions
+---
 
-## Project Structure
+## 🏗️ Architecture & Tech Stack
 
-- `frontend`: Next.js web app
-- `backend`: FastAPI API server
-- `.github/copilot-instructions.md`: project setup checklist record
+```mermaid
+graph TD
+    Client[Next.js 16 Client App] -->|HTTPS REST API| FastAPI[FastAPI Backend Server]
+    Client -->|WSS WebSockets| FastAPI
+    FastAPI --> PG[(PostgreSQL 16 Database)]
+    FastAPI --> SMTP[SMTP Mailer / Hostinger]
+    FastAPI --> Push[WebPush VAPID Service]
+```
 
-## Run Complete Project (Local Development)
+* **Frontend**: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS, Lucide Icons, Modern Glassmorphism Design System.
+* **Backend**: FastAPI (Python 3.12+), SQLAlchemy 2.0 ORM, Uvicorn ASGI Server, Pydantic v2, Jose JWT authentication.
+* **Database**: PostgreSQL 16 (Production/Staging) / SQLite (Zero-setup local testing fallback).
+* **Process & Proxy**: PM2 (Frontend Node.js cluster), Systemd (FastAPI services), Nginx Reverse Proxy, Let's Encrypt SSL.
+
+---
+
+## 📁 Project Directory Structure
+
+```text
+ChatCRM/
+├── backend/                  # FastAPI Python backend application
+│   ├── alembic/              # Database migrations
+│   ├── app/
+│   │   ├── config.py         # App configuration & environment loader
+│   │   ├── database.py       # SQLAlchemy engine & PostgreSQL pool setup
+│   │   ├── deps.py           # Dependency injection & role validators
+│   │   ├── main.py           # FastAPI entrypoint & router mounts
+│   │   ├── middleware.py     # CORS, Rate Limiting, Security headers
+│   │   ├── models.py         # SQLAlchemy DB models (18 tables)
+│   │   ├── schemas.py        # Pydantic validation schemas
+│   │   ├── security.py       # Bcrypt hashing & JWT access tokens
+│   │   ├── services.py       # Email OTP, PDF generation, WebPush
+│   │   └── routers/          # API route controllers (auth, chat, admin, etc.)
+│   ├── storage/              # Local uploads, generated PDFs, logs (ignored by Git)
+│   └── requirements.txt      # Python dependencies (psycopg2, fastapi, etc.)
+├── frontend/                 # Next.js frontend application
+│   ├── src/
+│   │   ├── app/              # App router pages (chat, dashboard, admin, etc.)
+│   │   ├── components/       # Reusable UI components & dialogs
+│   │   ├── hooks/            # Custom hooks (useChat, useWebSocket, etc.)
+│   │   ├── lib/              # API client, utility functions, auth state
+│   │   └── providers/        # Context providers (AppProvider, ThemeProvider)
+│   └── package.json          # Frontend npm dependencies
+├── deployment/               # VPS automation & server configurations
+│   ├── setup-vps.sh          # Master installer script for new VPS
+│   ├── deploy-dev.sh         # Development redeployment script
+│   ├── promote-prod.sh       # Staging-to-production promotion script
+│   ├── nginx-dev.conf        # Nginx config for chatcrmtest.hokoriam.com
+│   ├── nginx-prod.conf       # Nginx config for chatcrm.hokoriam.com
+│   ├── chatcrm-backend-dev.service  # Systemd service for Dev backend
+│   └── chatcrm-backend-prod.service # Systemd service for Prod backend
+├── scripts/                  # Unified developer scripts
+│   └── run-dev.js            # Cross-platform concurrent runner
+├── package.json              # Root project scripts
+├── DEPLOYMENT.md             # Complete VPS deployment & operations guide
+└── README.md                 # Project documentation
+```
+
+---
+
+## 💻 Local Development Setup
 
 ### Prerequisites
+* **Node.js**: v20.x or v22.x (`node -v`, `npm -v`)
+* **Python**: v3.10+ (`python --version`)
+* **Git**: Installed and configured
 
-- Python 3.10+ installed and available in PATH (`python --version`)
-- Node.js 20+ and npm installed (`node -v`, `npm -v`)
-- PowerShell terminal (commands below use PowerShell)
+---
 
-### 1. Clone and open project root
+### Option 1: Frontend Development with Dev VPS Backend (Recommended)
+This is the fastest way to develop frontend features locally without needing a local database or local Python environment.
 
-```powershell
-cd c:/GitHub/ChatCRM/ChatCRM
-```
+1. **Install frontend dependencies**:
+   ```powershell
+   cd frontend
+   npm install
+   ```
 
-### 2. Configure and run backend (FastAPI)
+2. **Verify `frontend/.env.local` points to Dev VPS**:
+   ```env
+   NEXT_PUBLIC_API_URL=https://chatcrmtest.hokoriam.com/api
+   ```
 
-```powershell
-cd backend
+3. **Start Next.js dev server**:
+   ```powershell
+   npm run dev
+   ```
 
-# Create virtual environment (first time only)
-python -m venv .venv
+* **Frontend UI**: `http://localhost:3000`
+* **Connected Backend**: `https://chatcrmtest.hokoriam.com/api` (Live Dev VPS PostgreSQL database)
 
-# Activate virtual environment
-.\.venv\Scripts\Activate.ps1
+---
 
-# Install dependencies
-python -m pip install -r requirements.txt
+### Option 2: Full Local Stack (Local Python Backend + Local Next.js)
 
-# Create backend environment file (first time only)
-copy .env.example .env
+1. **Configure Backend**:
+   ```powershell
+   cd backend
+   python -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   pip install -r requirements.txt
+   copy .env.example .env
+   ```
 
-# Start backend server
-python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-```
+2. **Configure Frontend**:
+   In `frontend/.env.local`, set:
+   ```env
+   NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
+   ```
 
-Backend API will be available at `http://127.0.0.1:8000`.
+3. **Run Both Servers Together (Single Command)**:
+   From the project root:
+   ```powershell
+   npm run dev:full
+   ```
+   *(Or in VS Code, press `Ctrl+Shift+B` to run the `ChatCRM: Start Full Stack` build task).*
 
-### 3. Configure and run frontend (Next.js)
+* **Frontend UI**: `http://localhost:3000`
+* **Backend API Docs (Swagger)**: `http://127.0.0.1:8000/docs`
+* **ReDoc**: `http://127.0.0.1:8000/redoc`
 
-Open a second terminal:
+---
 
-```powershell
-cd c:/GitHub/ChatCRM/ChatCRM/frontend
+## 🔑 Default Seeded Accounts
 
-# Create frontend environment file (first time only)
-copy .env.example .env.local
+Upon database initialization, the following default accounts are seeded:
 
-# Install dependencies
-npm install
+| Role | Username / ID | Password | Email | Access Permissions |
+| :--- | :--- | :--- | :--- | :--- |
+| **Super Admin** | `ThePandeyG` | `Pandey@786` | `gauravvspandey@gmail.com` | Full Administrative & Database Explorer Access |
+| **System Admin** | `admin` | `admin123` | `admin@chatcrm.local` | Standard Administrator Access |
 
-# Start frontend dev server
-npm run dev
-```
+---
 
-Frontend will be available at `http://localhost:3000`.
+## 🚀 Deployment
 
-### 4. Verify app is running
-
-- Open `http://localhost:3000` for the UI.
-- Open `http://127.0.0.1:8000/docs` for FastAPI Swagger docs.
-
-### 5. VS Code task option (already configured)
-
-Instead of manual startup, you can run these VS Code tasks:
-
-- `ChatCRM Backend Dev`
-- `ChatCRM Frontend Dev`
-
-### Troubleshooting
-
-- If PowerShell blocks activation scripts, run this once in PowerShell:
-
-```powershell
-Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-```
-
-- If frontend cannot connect to backend, confirm `frontend/.env.local` contains:
-
-```env
-NEXT_PUBLIC_API_URL=http://127.0.0.1:8000
-```
-
-## Default Admin (Auto-seeded)
-
-- User ID: `admin`
-- Password: `admin123`
-
-Use only for local development and change credentials for production.
-
-## Key Endpoints
-
-- Auth: `/auth/register`, `/auth/login`, `/auth/me`
-- Chat: `/chat/conversations`, `/chat/ws/chat/{conversation_id}`
-- Products: `/products`
-- Quotations: `/quotations`
-- Orders: `/orders`
-- Invoices: `/invoices`
-- Notifications: `/notifications`
-- Dashboard: `/dashboard/business`, `/dashboard/customer`
-- Search: `/search`
-- Admin: `/admin/overview`, `/admin/users/{id}/suspend`, `/admin/users/{id}/activate`
-
-## Notes
-
-- OTP forgot/reset endpoints are demo-style and currently return OTP in response for local testing.
-- Product and admin references in forms use numeric internal user/product IDs to keep the MVP flow simple.
-- SQLite DB file is created as `backend/chatcrm.db` at runtime.
-
+For full instructions on setting up and managing the **Development** (`chatcrmtest.hokoriam.com`) and **Production** (`chatcrm.hokoriam.com`) environments on a Linux VPS, refer to [DEPLOYMENT.md](DEPLOYMENT.md).
