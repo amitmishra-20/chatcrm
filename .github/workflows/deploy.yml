@@ -1,0 +1,114 @@
+name: CI/CD Deployment Pipeline
+
+on:
+  push:
+    branches:
+      - dev
+      - main
+  workflow_dispatch:
+    inputs:
+      target_env:
+        description: 'Manual Deploy Target'
+        required: true
+        default: 'dev'
+        type: choice
+        options:
+          - dev
+          - prod
+
+jobs:
+  # ==========================================
+  # 1. Development Deployment (chatcrmtest.hokoriam.com)
+  # ==========================================
+  deploy-dev:
+    name: Deploy to Development
+    if: github.ref == 'refs/heads/dev' || (github.event_name == 'workflow_dispatch' && github.event.inputs.target_env == 'dev')
+    runs-on: ubuntu-latest
+    steps:
+      - name: SSH & Deploy Dev Environment
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: root
+          password: ${{ secrets.VPS_PASSWORD }}
+          script: |
+            set -e
+            echo "🚀 Deploying to Development (chatcrmtest.hokoriam.com)..."
+            cd /var/www/chatcrm-dev
+            
+            # Pull latest changes
+            git fetch origin dev
+            git reset --hard origin/dev
+            echo "Switched to latest commit: $(git rev-parse --short HEAD)"
+            
+            # Backend dependencies
+            cd backend
+            if [ ! -d ".venv" ]; then
+              python3 -m venv .venv
+              .venv/bin/pip install --upgrade pip
+            fi
+            .venv/bin/pip install -r requirements.txt
+            mkdir -p storage/pdfs storage/backups
+            
+            # Frontend build
+            cd ../frontend
+            echo "NEXT_PUBLIC_API_URL=https://chatcrmtest.hokoriam.com/api" > .env.local
+            echo "PORT=3001" >> .env.local
+            npm install
+            npm run build
+            
+            # Restart services
+            systemctl restart chatcrm-backend-dev
+            pm2 restart chatcrm-frontend-dev || pm2 start /var/www/ecosystem.config.js --only chatcrm-frontend-dev
+            pm2 save
+            
+            echo "✅ Development Environment deployed successfully!"
+            curl -s https://chatcrmtest.hokoriam.com/api/ || true
+
+  # ==========================================
+  # 2. Production Deployment (chatcrm.hokoriam.com)
+  # ==========================================
+  deploy-prod:
+    name: Deploy to Production
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.target_env == 'prod')
+    runs-on: ubuntu-latest
+    steps:
+      - name: SSH & Deploy Production Environment
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: root
+          password: ${{ secrets.VPS_PASSWORD }}
+          script: |
+            set -e
+            echo "🚀 Deploying to PRODUCTION (chatcrm.hokoriam.com)..."
+            cd /var/www/chatcrm-prod
+            
+            # Pull latest changes
+            git fetch origin main
+            git reset --hard origin/main
+            echo "Switched to latest commit: $(git rev-parse --short HEAD)"
+            
+            # Backend dependencies
+            cd backend
+            if [ ! -d ".venv" ]; then
+              python3 -m venv .venv
+              .venv/bin/pip install --upgrade pip
+            fi
+            .venv/bin/pip install -r requirements.txt
+            mkdir -p storage/pdfs storage/backups
+            
+            # Frontend build
+            cd ../frontend
+            echo "NEXT_PUBLIC_API_URL=https://chatcrm.hokoriam.com/api" > .env.local
+            echo "PORT=3000" >> .env.local
+            npm install
+            npm run build
+            
+            # Restart services
+            systemctl restart chatcrm-backend-prod
+            pm2 restart chatcrm-frontend-prod || pm2 start /var/www/ecosystem.config.js --only chatcrm-frontend-prod
+            pm2 save
+            
+            echo "✅ Production Environment deployed successfully!"
+            curl -s https://chatcrm.hokoriam.com/api/ || true
