@@ -1,15 +1,44 @@
 # ChatCRM Automated Deployment & Operations Manual
 
-This guide describes the separate deployment workflows for **Development** (`chatcrmtest.hokoriam.com`) and **Production** (`chatcrm.hokoriam.com`).
+---
+
+## ⚡ Automated CI/CD Deployment (GitHub Actions)
+
+ChatCRM is configured with **Automated Continuous Deployment** via [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml).
+
+### 1. Development (Auto-deploy on Git Push)
+Whenever code is pushed to the **`dev`** branch, GitHub Actions automatically connects to the VPS, pulls changed files, builds the frontend, and reloads services:
+```bash
+git checkout dev
+git add .
+git commit -m "feat: your change"
+git push origin dev
+# ➔ Automatically deployed to https://chatcrmtest.hokoriam.com
+```
+
+### 2. Production (Admin Push / Merge)
+Production only updates when changes are merged and pushed to the **`main`** branch:
+```bash
+git checkout main
+git merge dev
+git push origin main
+# ➔ Automatically deployed to https://chatcrm.hokoriam.com
+```
+
+### 3. Manual 1-Click Trigger from Browser (GitHub UI)
+You can also trigger a deployment to **Dev** or **Prod** on demand directly from GitHub:
+1. Go to **[GitHub Actions Tab](https://github.com/ThePandeyG/ChatCRM/actions)**.
+2. Click **CI/CD Deployment Pipeline** on the left.
+3. Click **Run workflow** ➔ Select **`dev`** or **`prod`** ➔ Click **Run workflow**.
 
 ---
 
 ## 1. Environments & Access Separation
 
-| Environment | Target Domain | Deploy Script (Ignored by Git) | Access Control |
+| Environment | Target Domain | Branch | Deploy Method |
 | :--- | :--- | :--- | :--- |
-| **Development** | [https://chatcrmtest.hokoriam.com](https://chatcrmtest.hokoriam.com) | [`deploy-dev.py`](deploy-dev.py) / [`deploy-dev.ps1`](deploy-dev.ps1) | Shared with **Developers** |
-| **Production** | [https://chatcrm.hokoriam.com](https://chatcrm.hokoriam.com) | [`deploy-prod.py`](deploy-prod.py) / [`deploy-prod.ps1`](deploy-prod.ps1) | Kept **Admin / Owner Only** |
+| **Development** | [https://chatcrmtest.hokoriam.com](https://chatcrmtest.hokoriam.com) | `dev` | Auto on `git push origin dev` or `python deploy-dev.py` |
+| **Production** | [https://chatcrm.hokoriam.com](https://chatcrm.hokoriam.com) | `main` | Auto on `git push origin main` or `python deploy-prod.py` |
 
 ---
 
