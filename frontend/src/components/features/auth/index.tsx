@@ -54,13 +54,17 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
     setMode(target);
   };
 
-  const handleRegisterComplete = (email: string, devOtp?: string) => {
+  const handleRegisterComplete = (
+    email: string,
+    data: Record<string, string>,
+    type: "customer" | "business",
+    devOtp?: string
+  ) => {
     setOtpEmail(email);
+    setRegisterData(data);
+    setAccountType(type);
     setOtpDevOtp(devOtp);
     setMode("verify_email");
-    setTimeout(() => {
-      document.querySelector<HTMLInputElement>("[data-otp-input]")?.focus();
-    }, 150);
   };
 
   const handleOtpVerified = (token: string, role: Role, refreshToken?: string) => {
@@ -69,7 +73,7 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
 
   const handleForgotOtpSent = (userIdOrEmail: string, devOtp?: string) => {
     setResetUserIdOrEmail(userIdOrEmail);
-    setResetOtp(devOtp || "");
+    setResetOtp("");
     setMode("reset");
   };
 
@@ -117,6 +121,8 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
             <OtpVerification
               apiRequest={apiRequest}
               email={otpEmail}
+              registerData={registerData}
+              accountType={accountType}
               devOtp={otpDevOtp}
               onVerified={handleOtpVerified}
               onBack={() => navigate("register")}

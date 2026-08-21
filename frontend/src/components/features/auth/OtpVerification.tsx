@@ -47,11 +47,9 @@ export function OtpVerification({
   const { errors, validate, validateField } = useFormValidation(otpSchema);
 
   useEffect(() => {
-    if (devOtp) {
-      const digits = devOtp.split("");
-      if (digits.length === 6) setOtpDigits(digits);
-    }
-  }, [devOtp]);
+    // Focus first OTP input on mount
+    inputRefs.current[0]?.focus();
+  }, []);
 
   useEffect(() => {
     let interval: ReturnType<typeof setInterval> | null = null;
@@ -164,12 +162,10 @@ export function OtpVerification({
 
       if (res?.dev_otp) {
         toast.info("New Code", { description: `OTP: ${res.dev_otp}` });
-        const digits = res.dev_otp.split("");
-        if (digits.length === 6) setOtpDigits(digits);
       } else {
         toast.success("Sent", { description: "New code sent to your email." });
-        setOtpDigits(["", "", "", "", "", ""]);
       }
+      setOtpDigits(["", "", "", "", "", ""]);
       setTimerSeconds(300);
       setResendCooldown(30);
       setTimeout(() => inputRefs.current[0]?.focus(), 150);

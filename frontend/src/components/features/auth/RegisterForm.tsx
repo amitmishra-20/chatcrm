@@ -24,7 +24,12 @@ type Role = "customer" | "business" | "admin";
 
 interface RegisterFormProps {
   apiRequest: ApiRequestFn;
-  onRegisterComplete: (email: string, devOtp?: string) => void;
+  onRegisterComplete: (
+    email: string,
+    registerData: Record<string, string>,
+    accountType: "customer" | "business",
+    devOtp?: string
+  ) => void;
   onNavigate: (mode: "login") => void;
   onError: (msg: string) => void;
   error: string;
@@ -94,7 +99,17 @@ export function RegisterForm({
           description: "Verification code sent to your email.",
         });
       }
-      onRegisterComplete(payload.email as string, res?.dev_otp);
+      const cleanRegisterData: Record<string, string> = {
+        user_id: payload.user_id as string,
+        first_name: payload.first_name as string,
+        last_name: payload.last_name as string,
+        mobile_number: payload.mobile_number as string,
+        password: payload.password as string,
+      };
+      if (payload.business_name) cleanRegisterData.business_name = payload.business_name;
+      if (payload.gst_number) cleanRegisterData.gst_number = payload.gst_number;
+
+      onRegisterComplete(payload.email as string, cleanRegisterData, accountType, res?.dev_otp);
     } catch (err) {
       let msg = "Something went wrong.";
       if (err instanceof Error) {
