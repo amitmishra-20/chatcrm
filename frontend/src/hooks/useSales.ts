@@ -8,7 +8,7 @@ import {
   notifyWarning,
   parseError,
 } from "@/lib/helpers";
-import type { Invoice, MainTab, Order, Quotation } from "@/types";
+import type { Invoice, Order, Quotation } from "@/types";
 
 export interface UseSalesOptions {
   token: string;
@@ -22,13 +22,7 @@ export interface UseSalesOptions {
   selectedConversationMeta: { peer_id: number | null } | null;
   payingInvoice: Invoice | null;
   setPayingInvoice: Dispatch<SetStateAction<Invoice | null>>;
-  closeOverlay: (
-    stateKey: string,
-    setter: Dispatch<SetStateAction<Invoice | null>>,
-    closeValue?: unknown,
-  ) => void;
   handleSendMessage: (content: string) => void;
-  setActiveTab: Dispatch<SetStateAction<MainTab>>;
 }
 
 export function useSales(options: UseSalesOptions) {
@@ -44,9 +38,7 @@ export function useSales(options: UseSalesOptions) {
     selectedConversationMeta,
     payingInvoice,
     setPayingInvoice,
-    closeOverlay,
     handleSendMessage,
-    setActiveTab,
   } = options;
 
   const [cancellationConfirm, setCancellationConfirm] = useState<{
@@ -220,10 +212,6 @@ export function useSales(options: UseSalesOptions) {
     }
   };
 
-  const handleRedirectToRecord = (type: "quotation" | "order" | "invoice") => {
-    setActiveTab(type === "quotation" ? "quotations" : type === "order" ? "orders" : "invoices");
-  };
-
   const shareInvoice = async (invoiceNumber: string) => {
     const url = invoiceDownloadUrl(invoiceNumber);
     setSharingInvoiceId(invoiceNumber);
@@ -276,7 +264,7 @@ export function useSales(options: UseSalesOptions) {
         token,
       );
       notifySuccess(`Payment of ${formatCurrency(amt)} via ${paymentMethod} successful!`);
-      closeOverlay("payingInvoice", setPayingInvoice, null);
+      setPayingInvoice(null);
       await authedLoad();
     } catch (e) {
       notifyError(parseError(e));
@@ -312,7 +300,6 @@ export function useSales(options: UseSalesOptions) {
     generateInvoice,
     shareQuotationViaEmail,
     shareInvoiceViaEmail,
-    handleRedirectToRecord,
     shareInvoice,
     shareInvoiceToCustomer,
     submitPayment,

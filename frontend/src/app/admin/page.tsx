@@ -1,16 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  LayoutDashboard,
-  Database,
-  Users,
-  Settings as SettingsIcon,
-  LogOut,
-  Shield,
-  MessageSquare,
-  Folder
-} from "@/components/icons";
+import { Chats, Database, Folder, Gear, Shield, SignOut, SquaresFour, Users, WarningCircle } from "@phosphor-icons/react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +28,7 @@ export default function AdminPortal() {
   });
   const [adminUser, setAdminUser] = useState<AdminUser | null>(null);
   const [activeTab, setActiveTab] = useState<string>("dashboard");
+  const [logoutOpen, setLogoutOpen] = useState(false);
 
   // Login Form States
   const [email, setEmail] = useState("");
@@ -176,13 +169,13 @@ export default function AdminPortal() {
           </div>
 
           <div className="space-y-1 flex-1">
-            <SidebarBtn id="dashboard" icon={<LayoutDashboard className="h-4 w-4" />} label="Dashboard" active={activeTab} setActive={setActiveTab} />
+            <SidebarBtn id="dashboard" icon={<SquaresFour className="h-4 w-4" />} label="Dashboard" active={activeTab} setActive={setActiveTab} />
             <SidebarBtn id="db" icon={<Database className="h-4 w-4" />} label="Database Explorer" active={activeTab} setActive={setActiveTab} />
             <SidebarBtn id="users" icon={<Users className="h-4 w-4" />} label="User Controls" active={activeTab} setActive={setActiveTab} />
             <SidebarBtn id="admins" icon={<Shield className="h-4 w-4" />} label="Admins & Roles" active={activeTab} setActive={setActiveTab} />
-            <SidebarBtn id="conversations" icon={<MessageSquare className="h-4 w-4" />} label="Conversations" active={activeTab} setActive={setActiveTab} />
+            <SidebarBtn id="conversations" icon={<Chats className="h-4 w-4" />} label="Conversations" active={activeTab} setActive={setActiveTab} />
             <SidebarBtn id="files" icon={<Folder className="h-4 w-4" />} label="File Manager" active={activeTab} setActive={setActiveTab} />
-            <SidebarBtn id="settings" icon={<SettingsIcon className="h-4 w-4" />} label="System Settings" active={activeTab} setActive={setActiveTab} />
+            <SidebarBtn id="settings" icon={<Gear className="h-4 w-4" />} label="System Settings" active={activeTab} setActive={setActiveTab} />
           </div>
 
           <div className="border-t border-border pt-4 mt-auto">
@@ -196,10 +189,10 @@ export default function AdminPortal() {
               </div>
             </div>
             <button
-              onClick={handleLogout}
+              onClick={() => setLogoutOpen(true)}
               className="flex w-full items-center justify-center md:justify-start gap-2.5 px-0 md:px-3 py-2.5 rounded-[10px] text-xs font-semibold text-[hsl(var(--destructive))] hover:bg-[hsl(var(--destructive)/0.08)] transition-colors text-left cursor-pointer"
             >
-              <LogOut className="h-4 w-4 shrink-0" />
+              <SignOut className="h-4 w-4 shrink-0" />
               <span className="hidden min-[822px]:inline">Sign Out</span>
             </button>
           </div>
@@ -217,6 +210,36 @@ export default function AdminPortal() {
         </section>
 
       </div>
+      <Dialog open={logoutOpen} onOpenChange={setLogoutOpen}>
+        <DialogContent
+          showCloseButton={false}
+          className="sm:max-w-[400px] gap-0 rounded-xl p-6 ring-border shadow-none"
+        >
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-danger/10">
+              <WarningCircle weight="duotone" className="h-5 w-5 text-danger" />
+            </div>
+            <DialogHeader className="gap-1.5 pt-0.5">
+              <DialogTitle className="font-[family-name:var(--font-head)] text-[15px] font-extrabold tracking-[-0.01em] text-text">
+                Sign out?
+              </DialogTitle>
+              <DialogDescription className="text-[13px] leading-relaxed text-muted">
+                You&rsquo;ll be returned to the admin login screen.
+              </DialogDescription>
+            </DialogHeader>
+          </div>
+
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button variant="outline" onClick={() => setLogoutOpen(false)}>
+              Stay logged in
+            </Button>
+            <Button variant="destructive" onClick={() => { setLogoutOpen(false); handleLogout(); }}>
+              <SignOut weight="bold" size={18} />
+              Sign out
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <LegalFooter />
     </main>
   );

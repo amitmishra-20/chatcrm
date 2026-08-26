@@ -10,7 +10,6 @@ import {
   Receipt,
   MagnifyingGlass,
   DotsThree,
-  Storefront,
   CaretDown,
   Bell,
   Moon,
@@ -19,8 +18,9 @@ import {
   UserCircle,
   Plus,
   Download,
-  Upload,
-  Checks
+  Checks,
+  SignOut,
+  WarningCircle
 } from "@phosphor-icons/react";
 import type { IconProps } from "@phosphor-icons/react";
 import { apiUrl } from "@/lib/api";
@@ -28,21 +28,24 @@ import { cn } from "@/lib/utils";
 import { shellTitleFromPath, shellSubtitle } from "@/lib/helpers";
 import type { MainTab } from "@/types";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle
+} from "@/components/ui/dialog";
 import { useState, useEffect } from "react";
-import { useAppContext } from "@/contexts/AppContext";
-
-const pathToTab: Record<string, MainTab> = {
-  "/dashboard": "overview",
-  "/chat": "chat",
-  "/profile": "profile",
-  "/products": "products",
-  "/quotations": "quotations",
-  "/orders": "orders",
-  "/invoices": "invoices",
-  "/notifications": "notifications",
-  "/search": "search",
-  "/customers": "customers",
-};
+import { useAuthContext } from "@/contexts/AuthContext";
+import { useNotificationStore } from "@/stores/notificationStore";
+import { useChatStore } from "@/stores/chatStore";
+import { useProductsContext } from "@/contexts/ProductsContext";
+import { useQuotationsContext } from "@/contexts/QuotationsContext";
+import { useOrdersInvoicesContext } from "@/contexts/OrdersInvoicesContext";
+import { useUIContext } from "@/contexts/UIContext";
+import { useUIStore } from "@/stores/uiStore";
+import { AppearanceControls } from "@/components/features/shell/AppearanceControls";
+import { pathToTab } from "@/lib/helpers";
 
 const tabIconMap: Record<MainTab, React.ComponentType<IconProps>> = {
   overview: SquaresFour,
@@ -76,26 +79,70 @@ const mobileTabs: MainTab[] = ["overview", "chat", "orders"];
 const moreSheetItems: MainTab[] = ["products", "quotations", "invoices", "profile"];
 
 export default function DashboardShell({ children }: { children: React.ReactNode }) {
-  const {
-    tabs,
-    currentUser,
-    role,
-    notifications,
-    conversations,
-    quotations,
-    orders,
-    signOut,
-    toggleAddProductForm,
-    unreadNotificationCount,
-  } = useAppContext();
+  const { tabs } = useUIContext();
+  const { currentUser, role, signOut } = useAuthContext();
+  const notifications = useNotificationStore((s) => s.notifications);
+  const unreadNotificationCount = useNotificationStore(
+    (s) => s.notifications.filter((n) => !n.is_read).length,
+  );
+  const profileOpen = useUIStore((s) => s.profileDropdownOpen);
+  const setProfileDropdownOpen = useUIStore((s) => s.setProfileDropdownOpen);
+
+  useEffect(() => {
+    if (!profileOpen) return;
+    const closeOnOutside = (e: PointerEvent) => {
+      const t = e.target as HTMLElement;
+      if (!t.closest("[data-account-chip]") && !t.closest("[data-account-menu]")) {
+        setProfileDropdownOpen(false);
+      }
+    };
+    const closeOnEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setProfileDropdownOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutside);
+    document.addEventListener("keydown", closeOnEsc);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutside);
+      document.removeEventListener("keydown", closeOnEsc);
+    };
+  }, [profileOpen, setProfileDropdownOpen]);
+  const conversations = useChatStore((s) => s.conversations);
+  const unreadMessagesCount = conversations.reduce((n, c) => n + (c.unread_count || 0), 0);
+  const { quotations } = useQuotationsContext();
+  const { orders } = useOrdersInvoicesContext();
+  const { toggleAddProductForm } = useProductsContext();
 
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
-  const [darkMode, setDarkMode] = useState(() =>
-    typeof window !== "undefined" && localStorage.getItem("ccrm-mode") === "dark",
-  );
+  // ── Appearance state lives in uiStore; effects here apply it to <html> ──
+  const themeMode = useUIStore((st) => st.themeMode);
+  const setThemeMode = useUIStore((st) => st.setThemeMode);
+  const accent = useUIStore((st) => st.accent);
+  const setAccentState = useUIStore((st) => st.setAccent);
+
+  const darkMode = themeMode === "dark";
+
+  useEffect(() => {
+    if (darkMode) {
+      document.documentElement.setAttribute("data-theme", "dark");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+    localStorage.setItem("ccrm-theme-mode", themeMode);
+  }, [themeMode, darkMode]);
+
+  useEffect(() => {
+    if (accent) {
+      document.documentElement.setAttribute("data-accent", accent);
+    } else {
+      document.documentElement.removeAttribute("data-accent");
+    }
+    localStorage.setItem("ccrm-accent", accent);
+  }, [accent]);
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
+  const signOutOpen = useUIStore((st) => st.signOutOpen);
+  const setSignOutOpen = useUIStore((st) => st.setSignOutOpen);
 
   const activeTab = pathToTab[pathname] || (pathname === "/admin" ? ("admin" as MainTab) : "chat");
 
@@ -108,26 +155,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     router.push(path);
   };
 
-  useEffect(() => {
-    const saved = localStorage.getItem("ccrm-mode");
-    if (saved === "dark") {
-      document.documentElement.setAttribute("data-theme", "dark");
-    } else {
-      document.documentElement.removeAttribute("data-theme");
-    }
-  }, []);
-
-  const toggleDark = () => {
-    const next = !darkMode;
-    setDarkMode(next);
-    if (next) {
-      document.documentElement.setAttribute("data-theme", "dark");
-      localStorage.setItem("ccrm-mode", "dark");
-    } else {
-      document.documentElement.removeAttribute("data-theme");
-      localStorage.setItem("ccrm-mode", "light");
-    }
-  };
+  const toggleDark = () => setThemeMode(darkMode ? "light" : "dark");
 
   const isChat = activeTab === "chat";
   const title = shellTitleFromPath(pathname);
@@ -187,27 +215,6 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         </button>
       </div>
 
-      <div
-        className={cn(
-          "flex items-center gap-2 mx-1 mt-3.5 mb-1.5 px-2.5 py-2 border border-border rounded-[var(--radius-ctrl)] bg-surface text-[12.5px] font-bold",
-          collapsed && "hidden"
-        )}
-      >
-        <Storefront
-          weight="regular"
-          size={15}
-          className="text-primary w-[15px] h-[15px]"
-        />
-        <span className={cn(collapsed && "hidden")}>
-          {role === "business" ? "Business" : role === "customer" ? "Customer" : "Admin"}
-        </span>
-        <CaretDown
-          weight="regular"
-          className="text-faint ml-auto"
-          size={14}
-        />
-      </div>
-
       {navSections.map((section) => (
         <div key={section.group}>
           <div
@@ -237,20 +244,20 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                 )
               )}
               <span className={cn(collapsed && "hidden")}>{tabLabel[tab]}</span>
-              {tab === "chat" && conversations.length > 0 && (
+              {tab === "chat" && unreadMessagesCount > 0 && (
                 <span
                   className={cn(
-                    "bg-primary text-on-primary text-[10.5px] font-extrabold rounded-full py-0.5 px-[7px] ml-auto",
+                    "bg-primary text-on-primary text-[10.5px] font-extrabold rounded-full px-2.5 py-1.25 ml-auto",
                     collapsed && "hidden"
                   )}
                 >
-                  {conversations.length}
+                  {unreadMessagesCount}
                 </span>
               )}
               {tab === "notifications" && unreadNotificationCount > 0 && (
                 <span
                   className={cn(
-                    "bg-primary text-on-primary text-[10.5px] font-extrabold rounded-full py-0.5 px-[7px] ml-auto",
+                    "bg-primary text-on-primary text-[10.5px] font-extrabold rounded-full px-2.5 py-1.25  ml-auto",
                     collapsed && "hidden"
                   )}
                 >
@@ -263,11 +270,47 @@ export default function DashboardShell({ children }: { children: React.ReactNode
       ))}
 
       <div
+        data-account-chip
+        role="button"
+        tabIndex={0}
+        aria-expanded={profileOpen}
+        aria-haspopup="menu"
+        onClick={() => setProfileDropdownOpen(!profileOpen)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setProfileDropdownOpen(!profileOpen);
+          }
+        }}
         className={cn(
-          "mt-auto border-t border-border flex items-center gap-2.5 pt-3 px-2 pb-0.5",
+          "relative mt-auto border-t border-border flex items-center gap-2.5 pt-3 px-2 pb-0.5 cursor-pointer select-none hover:bg-surface-2/60 transition-colors",
           collapsed && "justify-center pt-3 pb-0.5"
         )}
       >
+        {profileOpen && (
+          <div
+            data-account-menu
+            role="menu"
+            onClick={(e) => e.stopPropagation()}
+            className={cn(
+              "absolute bottom-[calc(100%+10px)] z-50 bg-surface border border-border rounded-[var(--radius-card)] shadow-lg py-1.5 w-max min-w-[210px]",
+              collapsed ? "left-1" : "left-2 right-2"
+            )}
+          >
+            <div className="py-1">
+              <AppearanceControls />
+            </div>
+            <div className="my-1.5 border-t border-border" />
+            <button
+              role="menuitem"
+              className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[12.5px] font-semibold text-red-500 hover:bg-red-500/10 transition-colors"
+              onClick={() => { setProfileDropdownOpen(false); setSignOutOpen(true); }}
+            >
+              <SignOut weight="regular" size={17} />
+              Sign out
+            </button>
+          </div>
+        )}
         <div
           className={cn(
             "w-[30px] h-[30px] rounded-full flex items-center justify-center font-extrabold text-[10.5px] text-white shrink-0",
@@ -293,13 +336,15 @@ export default function DashboardShell({ children }: { children: React.ReactNode
             <b className="text-[12.5px] block whitespace-nowrap overflow-hidden text-ellipsis">
               {currentUser?.first_name} {currentUser?.last_name}
             </b>
-            <small className="text-muted text-[11px] font-semibold">{role}</small>
+            <small className="text-muted text-[11px] font-semibold">
+              {role === "business" ? "Business" : role === "customer" ? "Customer" : "Admin"}
+            </small>
           </div>
         )}
         {!collapsed && (
           <CaretDown
             weight="regular"
-            className="text-faint ml-auto"
+            className={cn("text-faint ml-auto transition-transform", profileOpen && "rotate-180")}
             size={14}
           />
         )}
@@ -331,41 +376,6 @@ export default function DashboardShell({ children }: { children: React.ReactNode
               )}
             </div>
             <div className="flex gap-2.5 items-center max-[821px]:gap-1 max-[480px]:max-w-[58%] max-[480px]:overflow-x-auto max-[480px]:[scrollbar-width:none]">
-              {activeTab === "overview" && (
-                <Button variant="default" size="sm" className="h-9 max-[480px]:w-9 max-[480px]:px-0 max-[480px]:text-[0px]">
-                  <Download weight="regular" size={16} />Export report
-                </Button>
-              )}
-              {activeTab === "products" && (
-                <>
-                  <Button variant="outline" size="sm" className="h-9 max-[480px]:w-9 max-[480px]:px-0 max-[480px]:text-[0px]" onClick={toggleAddProductForm}>
-                    <Upload weight="regular" size={16} />Import
-                  </Button>
-                  <Button variant="default" size="sm" className="h-9 max-[480px]:w-9 max-[480px]:px-0 max-[480px]:text-[0px]" onClick={toggleAddProductForm}>
-                    <Plus weight="regular" size={16} />Add product
-                  </Button>
-                </>
-              )}
-              {activeTab === "quotations" && (
-                <Button variant="default" size="sm" className="h-9 max-[480px]:w-9 max-[480px]:px-0 max-[480px]:text-[0px]">
-                  <Plus weight="regular" size={16} />New quotation
-                </Button>
-              )}
-              {activeTab === "orders" && (
-                <Button variant="default" size="sm" className="h-9 max-[480px]:w-9 max-[480px]:px-0 max-[480px]:text-[0px]">
-                  <Plus weight="regular" size={16} />New order
-                </Button>
-              )}
-              {activeTab === "invoices" && (
-                <Button variant="default" size="sm" className="h-9 max-[480px]:w-9 max-[480px]:px-0 max-[480px]:text-[0px]">
-                  <Plus weight="regular" size={16} />Create invoice
-                </Button>
-              )}
-              {activeTab === "notifications" && (
-                <Button variant="ghost" size="sm" className="h-9 max-[480px]:w-9 max-[480px]:px-0 max-[480px]:text-[0px]">
-                  <Checks weight="regular" size={16} />Mark all read
-                </Button>
-              )}
               <button
                 className="inline-flex items-center justify-center h-9 w-9 rounded-md text-muted hover:text-text hover:bg-surface-2 transition-colors"
                 title="Search"
@@ -400,6 +410,36 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                   <Moon weight="regular" size={14} />
                 </button>
               </div>
+              {activeTab === "overview" && (
+                <Button variant="default" size="sm" className="h-9 max-[480px]:w-9 max-[480px]:px-0 max-[480px]:text-[0px]">
+                  <Download weight="regular" size={16} />Export report
+                </Button>
+              )}
+              {activeTab === "products" && (
+                <Button variant="default" size="sm" className="h-9 max-[480px]:w-9 max-[480px]:px-0 max-[480px]:text-[0px]" onClick={toggleAddProductForm}>
+                  <Plus weight="regular" size={16} />Add product
+                </Button>
+              )}
+              {activeTab === "quotations" && (
+                <Button variant="default" size="sm" className="h-9 max-[480px]:w-9 max-[480px]:px-0 max-[480px]:text-[0px]">
+                  <Plus weight="regular" size={16} />New quotation
+                </Button>
+              )}
+              {activeTab === "orders" && (
+                <Button variant="default" size="sm" className="h-9 max-[480px]:w-9 max-[480px]:px-0 max-[480px]:text-[0px]">
+                  <Plus weight="regular" size={16} />New order
+                </Button>
+              )}
+              {activeTab === "invoices" && (
+                <Button variant="default" size="sm" className="h-9 max-[480px]:w-9 max-[480px]:px-0 max-[480px]:text-[0px]">
+                  <Plus weight="regular" size={16} />Create invoice
+                </Button>
+              )}
+              {activeTab === "notifications" && (
+                <Button variant="ghost" size="sm" className="h-9 max-[480px]:w-9 max-[480px]:px-0 max-[480px]:text-[0px]">
+                  <Checks weight="regular" size={16} />Mark all read
+                </Button>
+              )}
             </div>
           </header>
         )}
@@ -428,9 +468,9 @@ export default function DashboardShell({ children }: { children: React.ReactNode
               {renderNavIcon(tab, "text-[22px] transition-colors")}
               <span>{tabLabel[tab]}</span>
               {activeTab === tab && <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-primary" aria-hidden="true" />}
-              {tab === "chat" && conversations.length > 0 && (
+              {tab === "chat" && unreadMessagesCount > 0 && (
                 <span className="absolute top-2 left-1/2 ml-2 min-w-[15px] h-[15px] rounded-full bg-danger text-white text-[8px] font-extrabold flex items-center justify-center px-1 leading-none">
-                  {conversations.length}
+                  {unreadMessagesCount}
                 </span>
               )}
             </button>
@@ -488,6 +528,41 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           ))}
         </div>
       </div>
-    </div>
+    
+      <Dialog open={signOutOpen} onOpenChange={setSignOutOpen}>
+        <DialogContent
+          showCloseButton={false}
+          className="sm:max-w-[400px] gap-0 rounded-xl p-6 ring-border shadow-none"
+        >
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-danger/10">
+              <WarningCircle weight="duotone" className="h-5 w-5 text-danger" />
+            </div>
+            <DialogHeader className="gap-1.5 pt-0.5">
+              <DialogTitle className="font-[family-name:var(--font-head)] text-[15px] font-extrabold tracking-[-0.01em] text-text">
+                Sign out?
+              </DialogTitle>
+              <DialogDescription className="text-[13px] leading-relaxed text-muted">
+                You&rsquo;ll be returned to the login screen. Messages sent while
+                offline stay queued and sync next time you log in.
+              </DialogDescription>
+            </DialogHeader>
+          </div>
+
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button variant="outline" onClick={() => setSignOutOpen(false)}>
+              Stay logged in
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => { setSignOutOpen(false); signOut(); }}
+            >
+              <SignOut weight="bold" size={18} />
+              Sign out
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+</div>
   );
 }

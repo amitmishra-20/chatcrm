@@ -9,11 +9,9 @@ export interface ChatContextValue {
   selectedConversation: number | null;
   setSelectedConversation: Dispatch<SetStateAction<number | null>>;
   selectedConversationMeta: Conversation | null;
-  visibleConversations: Conversation[];
   conversationsSidebarOpen: boolean;
   setConversationsSidebarOpen: Dispatch<SetStateAction<boolean>>;
 
-  messages: Message[];
   setMessages: Dispatch<SetStateAction<Message[]>>;
   socket: WebSocket | null;
   onlineUsers: number[];
@@ -21,17 +19,13 @@ export interface ChatContextValue {
   isSyncing: boolean;
   chatLoading: boolean;
 
-  chatListQuery: string;
-  setChatListQuery: Dispatch<SetStateAction<string>>;
-  chatQuery: string;
-  setChatQuery: Dispatch<SetStateAction<string>>;
   chatResults: ChatSearchUser[];
   setChatResults: Dispatch<SetStateAction<ChatSearchUser[]>>;
   searchDebounceRef: MutableRefObject<NodeJS.Timeout | null>;
+  searchUsers: (q: string) => Promise<ChatSearchUser[]>;
   searchChatUsers: (customQuery?: string, showToast?: boolean) => Promise<void>;
   connectUser: (peer: ChatSearchUser) => Promise<void>;
 
-  preloadMessages: (conversations: Conversation[]) => void;
   handleSendMessage: (content: string) => void;
   handleSendProductCard: (product: Product) => void;
   handleDeleteMessageLocal: (id: number | string) => void;

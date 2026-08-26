@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { usePathname, useRouter } from "next/navigation";
 import { apiRequest, apiUrl } from "@/lib/api";
-import { AppContext, type AppContextValue } from "@/contexts/AppContext";
 import { AuthContext, type AuthContextValue } from "@/contexts/AuthContext";
 import { ChatContext, type ChatContextValue } from "@/contexts/ChatContext";
-import { SalesContext, type SalesContextValue } from "@/contexts/SalesContext";
+import { DataContext, type DataContextValue } from "@/contexts/DataContext";
+import { ProductsContext, type ProductsContextValue } from "@/contexts/ProductsContext";
+import { QuotationsContext, type QuotationsContextValue } from "@/contexts/QuotationsContext";
+import { OrdersInvoicesContext, type OrdersInvoicesContextValue } from "@/contexts/OrdersInvoicesContext";
 import { ProfileContext, type ProfileContextValue } from "@/contexts/ProfileContext";
-import { NotificationContext, type NotificationContextValue } from "@/contexts/NotificationContext";
 import { SearchContext, type SearchContextValue } from "@/contexts/SearchContext";
 import { UIContext, type UIContextValue } from "@/contexts/UIContext";
 import ShellSkeleton from "@/components/features/shell/ShellSkeleton";
@@ -22,21 +24,32 @@ import {
   notifyError,
   notifyWarning,
   tabsByRole,
+  pathToTab,
 } from "@/lib/helpers";
-import type { MainTab, Product, Quotation, QuoteLine, Offer, Invoice, ChatCardProduct, DueReminderItem } from "@/types";
+import { useUIStore } from "@/stores/uiStore";
+import { useNotificationStore } from "@/stores/notificationStore";
+import type { MainTab, Product, Quotation, QuoteLine, Offer, Invoice, ChatCardProduct, DueReminderItem, Message } from "@/types";
 import { useAuth } from "@/hooks/useAuth";
 import { useNotificationToasts } from "@/hooks/useNotificationToasts";
 import { useChat } from "@/hooks/useChat";
 import { useQuotations } from "@/hooks/useQuotations";
 import { useProfile } from "@/hooks/useProfile";
 import { useSearch } from "@/hooks/useSearch";
-import { useAppData } from "@/hooks/useAppData";
-import { useDataPoller } from "@/hooks/useDataPoller";
+import { useAppData, qk, POLL_MS } from "@/hooks/useAppData";
 import { useProducts } from "@/hooks/useProducts";
 import { useSales } from "@/hooks/useSales";
 
+// Composition root: owns all hook wiring (chat <-> quotations <-> sales are
+// mutually dependent, hence the refs). Each domain is exposed through its own
+// narrow context; consumers subscribe only to what they use.
+//
+// ponytail: context values are intentionally not useMemo'd — the handler
+// functions returned by the hooks are recreated every render, so memoizing
+// here would be a no-op. To get true re-render isolation: wrap handlers in
+// useCallback inside each hook first, then memoize these values.
 export default function AppProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
 
   const {
     authHydrated,
@@ -51,10 +64,16 @@ export default function AppProvider({ children }: { children: React.ReactNode })
 
   const [error, setError] = useState("");
   const activeTabRef = useRef<MainTab>("chat");
+  // Keep the ref in sync with the real route so toast suppression and
+  // auto-read-receipt guards reflect the tab the user is actually viewing.
+  useEffect(() => {
+    activeTabRef.current = pathToTab[pathname] || (pathname === "/admin" ? "admin" : "chat");
+  }, [pathname]);
   const selectedConversationRef = useRef<number | null>(null);
   const authedLoadRef = useRef<() => Promise<void>>(async () => {});
 
-  const [conversationsSidebarOpen, setConversationsSidebarOpen] = useState(false);
+  const conversationsSidebarOpen = useUIStore((st) => st.conversationsSidebarOpen);
+  const setConversationsSidebarOpen = useUIStore((st) => st.setConversationsSidebarOpen);
 
   const {
     notifications,
@@ -87,25 +106,19 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     setConversations,
     selectedConversation,
     setSelectedConversation,
-    messages,
     setMessages,
     socket,
     onlineUsers,
     isOnline,
     isSyncing,
-    chatListQuery,
-    setChatListQuery,
-    chatPanelTab,
-    chatQuery,
-    setChatQuery,
     chatResults,
     setChatResults,
     scrollPositionCache,
     draftsCache,
+    messageCache,
     setDraft,
     setScrollPosition,
     searchDebounceRef,
-    preloadMessages,
     searchUsers,
     searchChatUsers,
     connectUser,
@@ -117,7 +130,6 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     role,
     currentUser,
     activeTabRef,
-    setActiveTab: (() => {}) as Dispatch<SetStateAction<MainTab>>,
     setError,
     setConversationsSidebarOpen,
     authedLoadRef,
@@ -179,8 +191,6 @@ export default function AppProvider({ children }: { children: React.ReactNode })
   }, [token, triggerNotificationToast, router, setSelectedConversation]);
 
   const [payingInvoice, setPayingInvoice] = useState<Invoice | null>(null);
-  const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
-  const [mobileProfileDropdownOpen, setMobileProfileDropdownOpen] = useState(false);
 
   useEffect(() => {
     selectedConversationRef.current = selectedConversation;
@@ -188,39 +198,28 @@ export default function AppProvider({ children }: { children: React.ReactNode })
       const url = new URL(window.location.href);
       if (selectedConversation) {
         url.searchParams.set("conversation_id", String(selectedConversation));
-        setActiveToast((prev) => {
-          if (prev && (prev.conversation_id === selectedConversation || !prev.conversation_id)) {
-            return null;
-          }
-          return prev;
-        });
+        const prev = useNotificationStore.getState().activeToast;
+        if (prev && (prev.conversation_id === selectedConversation || !prev.conversation_id)) {
+          useNotificationStore.getState().setActiveToast(null);
+        }
       } else {
         url.searchParams.delete("conversation_id");
       }
       window.history.replaceState(null, "", url.toString());
     }
-  }, [selectedConversation, setActiveToast]);
+  }, [selectedConversation]);
 
-  const [zoomedDp, setZoomedDp] = useState<{ url: string; name: string } | null>(null);
-
-  const [activeTimezone, setActiveTimezoneState] = useState<string>(() =>
-    typeof window !== "undefined" ? getActiveTimezone() : "UTC",
-  );
-
+  // UI slice lives in uiStore; only the timezone listener stays here.
   useEffect(() => {
     if (typeof window === "undefined") return;
     const handleTzChange = () => {
-      setActiveTimezoneState(getActiveTimezone());
+      useUIStore.getState().setActiveTimezone(getActiveTimezone());
     };
     window.addEventListener("timezonechange", handleTzChange);
     return () => {
       window.removeEventListener("timezonechange", handleTzChange);
     };
   }, []);
-
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [showMobileRecords, setShowMobileRecords] = useState(false);
-  const [manageUserId, setManageUserId] = useState("");
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -246,9 +245,6 @@ export default function AppProvider({ children }: { children: React.ReactNode })
       }
     };
   }, []);
-
-  const [commandOpen, setCommandOpen] = useState(false);
-  const [commandQuery, setCommandQuery] = useState("");
 
   const notifyBrowser = (title: string, body: string) => {
     if (typeof window !== "undefined" && "Notification" in window) {
@@ -320,8 +316,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     setProfileForm,
     setConversations,
     updateNotifications,
-    preloadMessages,
-    messageCache: { current: {} },
+    messageCache,
     scrollPositionCache,
     draftsCache,
     setError,
@@ -338,6 +333,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     editingProduct,
     setEditingProduct,
     showAddProductForm,
+    setShowAddProductForm,
     productSearchText,
     setProductSearchText,
     productCategoryFilter,
@@ -353,6 +349,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     productPageCount,
     productPageSize,
     pagedProducts,
+    uploadProductImage,
     saveProduct,
     startEditProduct,
     toggleAddProductForm,
@@ -368,14 +365,6 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     () => products.filter((p) => p.status === "active"),
     [products],
   );
-
-  const handleClosePayingInvoice = (
-    _stateKey: string,
-    setter: Dispatch<SetStateAction<Invoice | null>>,
-    closeValue?: unknown,
-  ) => {
-    setter((typeof closeValue === "undefined" ? false : closeValue) as Invoice | null);
-  };
 
   const {
     cancellationConfirm,
@@ -406,7 +395,6 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     generateInvoice,
     shareQuotationViaEmail,
     shareInvoiceViaEmail,
-    handleRedirectToRecord,
     shareInvoice,
     shareInvoiceToCustomer,
     submitPayment,
@@ -422,9 +410,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     selectedConversationMeta,
     payingInvoice,
     setPayingInvoice,
-    closeOverlay: handleClosePayingInvoice,
     handleSendMessage,
-    setActiveTab: (() => {}) as Dispatch<SetStateAction<MainTab>>,
   });
 
   const {
@@ -485,7 +471,6 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     products,
     activeProducts,
     profileForm,
-    invoicePaidDraft: {},
     searchUsers,
     authedLoad: () => authedLoadRef.current(),
     notifySuccess,
@@ -495,6 +480,34 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     apiRequest,
     apiUrl,
   });
+
+  // Poller leftovers as queries: open offer-panel negotiations and message
+  // refresh only when no live socket exists.
+  const offersQuery = useQuery({
+    queryKey: [...qk.quotations, openedOfferPanel, "negotiations"],
+    enabled: !!token && !!openedOfferPanel,
+    refetchInterval: POLL_MS,
+    queryFn: () =>
+      apiRequest<Offer[]>(`/quotations/${openedOfferPanel}/negotiations`, "GET", undefined, token),
+  });
+  useEffect(() => {
+    if (offersQuery.data && openedOfferPanel) {
+      setOffersByQuotation((prev) => ({ ...prev, [openedOfferPanel]: offersQuery.data }));
+    }
+  }, [offersQuery.data, openedOfferPanel, setOffersByQuotation]);
+
+  const polledMessagesQuery = useQuery({
+    queryKey: qk.messages(selectedConversation ?? 0),
+    enabled: !!token && !!selectedConversation && !socket,
+    refetchInterval: POLL_MS,
+    queryFn: () =>
+      apiRequest<Message[]>(`/chat/messages/${selectedConversation}`, "GET", undefined, token),
+  });
+  useEffect(() => {
+    if (!socket && selectedConversation && polledMessagesQuery.data) {
+      setMessages(polledMessagesQuery.data);
+    }
+  }, [polledMessagesQuery.data, socket, selectedConversation, setMessages]);
 
   useEffect(() => {
     notifyBrowserRef.current = notifyBrowser;
@@ -518,32 +531,11 @@ export default function AppProvider({ children }: { children: React.ReactNode })
 
   const tabs = useMemo(() => tabsByRole[role] || [], [role]);
 
-  const visibleConversations = useMemo(() => {
-    const base = conversations.filter((conversation) => {
-      const query = chatListQuery.trim().toLowerCase();
-      if (!query) return true;
-      return (
-        conversation.peer_name.toLowerCase().includes(query) ||
-        (conversation.peer_user_id || "").toLowerCase().includes(query)
-      );
-    });
-    base.sort((a, b) => {
-      const timeA = a.last_message_time ? new Date(a.last_message_time).getTime() : 0;
-      const timeB = b.last_message_time ? new Date(b.last_message_time).getTime() : 0;
-      return timeB - timeA;
-    });
-    if (chatPanelTab === "unread")
-      return base.slice(0, Math.max(1, Math.ceil(base.length / 3)));
-    if (chatPanelTab === "starred")
-      return base.slice(0, Math.max(1, Math.ceil(base.length / 4)));
-    return base;
-  }, [conversations, chatListQuery, chatPanelTab]);
-
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setCommandOpen((prev) => !prev);
+        useUIStore.getState().setCommandOpen((prev) => !prev);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -566,25 +558,6 @@ export default function AppProvider({ children }: { children: React.ReactNode })
       window.removeEventListener("session-expired", handleExpired);
     };
   }, []);
-
-  useDataPoller({
-    token,
-    role,
-    selectedBusinessCatalogId,
-    selectedConversation,
-    socket,
-    openedOfferPanel,
-    setConversations,
-    updateNotifications,
-    setQuotations,
-    setOrders,
-    setInvoices,
-    setProducts,
-    setAdminOverview,
-    setDashboard,
-    setOffersByQuotation,
-    setMessages,
-  });
 
   const requestQuotationForProduct = async (product: Product | ChatCardProduct) => {
     let businessId = selectedBusinessCatalogId;
@@ -650,12 +623,16 @@ export default function AppProvider({ children }: { children: React.ReactNode })
 
   const manageUser = async (action: "suspend" | "activate") => {
     await apiRequest(
-      `/admin/users/${Number(manageUserId)}/${action}`,
+      `/admin/users/${Number(useUIStore.getState().manageUserId)}/${action}`,
       "PATCH",
       undefined,
       token,
     );
     await authedLoad();
+  };
+
+  const handleRedirectToRecord = (type: "quotation" | "order" | "invoice") => {
+    router.push(type === "quotation" ? "/quotations" : type === "order" ? "/orders" : "/invoices");
   };
 
   if (!authHydrated) {
@@ -681,32 +658,37 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     authHydrated,
   };
 
+  const dataValue: DataContextValue = {
+    dashboard,
+    setDashboard,
+    adminOverview,
+    setAdminOverview,
+    dueReminders,
+    handleOpenChatReminder,
+    selectedBusinessCatalogId,
+    authedLoad,
+  };
+
   const chatValue: ChatContextValue = {
     conversations,
     setConversations,
     selectedConversation,
     setSelectedConversation,
     selectedConversationMeta,
-    visibleConversations,
     conversationsSidebarOpen,
     setConversationsSidebarOpen,
-    messages,
     setMessages,
     socket,
     onlineUsers,
     isOnline,
     isSyncing,
     chatLoading,
-    chatListQuery,
-    setChatListQuery,
-    chatQuery,
-    setChatQuery,
     chatResults,
     setChatResults,
     searchDebounceRef,
+    searchUsers,
     searchChatUsers,
     connectUser,
-    preloadMessages,
     handleSendMessage,
     handleSendProductCard,
     handleDeleteMessageLocal,
@@ -716,7 +698,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     setScrollPosition,
   };
 
-  const salesValue: SalesContextValue = {
+  const productsValue: ProductsContextValue = {
     products,
     setProducts,
     peerProducts,
@@ -729,6 +711,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     editingProduct,
     setEditingProduct,
     showAddProductForm,
+    setShowAddProductForm,
     toggleAddProductForm,
     productSearchText,
     setProductSearchText,
@@ -745,11 +728,15 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     productPageCount,
     productPageSize,
     pagedProducts,
+    uploadProductImage,
     saveProduct,
     startEditProduct,
     deleteProduct,
     updateProductStatus,
     requestQuotationForProduct,
+  };
+
+  const quotationsValue: QuotationsContextValue = {
     quotations,
     setQuotations,
     filteredQuotations,
@@ -806,12 +793,17 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     loadOffers,
     quotationDownloadUrl,
     shareQuotationViaEmail,
+  };
+
+  const ordersInvoicesValue: OrdersInvoicesContextValue = {
     orders,
     setOrders,
     filteredOrders,
     boardOrders,
     orderFilter,
     setOrderFilter,
+    orderView,
+    setOrderView,
     orderStatuses,
     cancellationConfirm,
     setCancellationConfirm,
@@ -839,8 +831,6 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     setPaymentMethod,
     submitPayment,
     updateInvoicePaymentStatus,
-    dueReminders,
-    handleOpenChatReminder,
   };
 
   const profileValue: ProfileContextValue = {
@@ -857,18 +847,6 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     saveProfile,
   };
 
-  const notificationValue: NotificationContextValue = {
-    notifications,
-    unreadNotificationCount,
-    markAllNotificationsAsRead,
-    clearAllNotifications,
-    activeToast,
-    setActiveToast,
-    handleCloseToast,
-    triggerNotificationToast,
-    updateNotifications,
-  };
-
   const searchValue: SearchContextValue = {
     searchText,
     setSearchText,
@@ -879,64 +857,30 @@ export default function AppProvider({ children }: { children: React.ReactNode })
   };
 
   const uiValue: UIContextValue = {
-    mobileMenuOpen,
-    setMobileMenuOpen,
-    showMobileRecords,
-    setShowMobileRecords,
-    mobileProfileDropdownOpen,
-    setMobileProfileDropdownOpen,
-    profileDropdownOpen,
-    setProfileDropdownOpen,
-    zoomedDp,
-    setZoomedDp,
-    commandOpen,
-    setCommandOpen,
-    commandQuery,
-    setCommandQuery,
     tabs,
-    activeTimezone,
-    manageUserId,
-    setManageUserId,
     manageUser,
   };
 
-  const ctxValue: AppContextValue = {
-    ...authValue,
-    ...chatValue,
-    ...salesValue,
-    ...profileValue,
-    ...notificationValue,
-    ...searchValue,
-    ...uiValue,
-    error,
-    orderView,
-    setOrderView,
-    dashboard,
-    setDashboard,
-    adminOverview,
-    setAdminOverview,
-    selectedBusinessCatalogId,
-    authedLoad,
-    searchUsers,
-  };
-
+  // ponytail: values intentionally unmemoized — see note at component head.
   return (
     <AuthContext.Provider value={authValue}>
-      <ChatContext.Provider value={chatValue}>
-        <SalesContext.Provider value={salesValue}>
-          <ProfileContext.Provider value={profileValue}>
-            <NotificationContext.Provider value={notificationValue}>
-              <SearchContext.Provider value={searchValue}>
-                <UIContext.Provider value={uiValue}>
-                  <AppContext.Provider value={ctxValue}>
-                    {children}
-                  </AppContext.Provider>
-                </UIContext.Provider>
-              </SearchContext.Provider>
-            </NotificationContext.Provider>
-          </ProfileContext.Provider>
-        </SalesContext.Provider>
-      </ChatContext.Provider>
+      <DataContext.Provider value={dataValue}>
+        <ChatContext.Provider value={chatValue}>
+          <ProductsContext.Provider value={productsValue}>
+            <QuotationsContext.Provider value={quotationsValue}>
+              <OrdersInvoicesContext.Provider value={ordersInvoicesValue}>
+                <ProfileContext.Provider value={profileValue}>
+                  <SearchContext.Provider value={searchValue}>
+                    <UIContext.Provider value={uiValue}>
+                      {children}
+                    </UIContext.Provider>
+                  </SearchContext.Provider>
+                </ProfileContext.Provider>
+              </OrdersInvoicesContext.Provider>
+            </QuotationsContext.Provider>
+          </ProductsContext.Provider>
+        </ChatContext.Provider>
+      </DataContext.Provider>
     </AuthContext.Provider>
   );
 }
