@@ -3,29 +3,31 @@
 import { useRouter } from "next/navigation";
 import BusinessDashboard from "./BusinessDashboard";
 import CustomerDashboard from "./CustomerDashboard";
-import { useAuthContext } from "@/contexts/AuthContext";
-import { useChatContext } from "@/contexts/ChatContext";
-import { useDataContext } from "@/contexts/DataContext";
-import { useNotificationStore } from "@/stores/notificationStore";
-import { useChatStore } from "@/stores/chatStore";
-import { useProductsContext } from "@/contexts/ProductsContext";
-import { useQuotationsContext } from "@/contexts/QuotationsContext";
-import { useOrdersInvoicesContext } from "@/contexts/OrdersInvoicesContext";
-import { useSearchContext } from "@/contexts/SearchContext";
+import { useAppContext } from "@/contexts/AppContext";
 import { formatCurrency, formatStatusLabel, statusTone } from "@/lib/helpers";
 
 export default function DashboardContainer() {
+  const ctx = useAppContext();
   const router = useRouter();
 
-  const { role, currentUser } = useAuthContext();
-  const setSelectedConversation = useChatContext().setSelectedConversation;
-  const conversations = useChatStore((s) => s.conversations);
-  const { dueReminders, dashboard, handleOpenChatReminder } = useDataContext();
-  const notifications = useNotificationStore((s) => s.notifications);
-  const { products } = useProductsContext();
-  const { quotations } = useQuotationsContext();
-  const { orders, invoices, invoiceDownloadUrl, shareInvoice } = useOrdersInvoicesContext();
-  const { setSearchText, runSearch } = useSearchContext();
+  const {
+    role,
+    currentUser,
+    conversations,
+    quotations,
+    orders,
+    invoices,
+    products,
+    notifications,
+    dueReminders,
+    dashboard,
+    invoiceDownloadUrl,
+    shareInvoice,
+    setSearchText,
+    runSearch,
+    setSelectedConversation,
+    handleOpenChatReminder,
+  } = ctx;
 
   const setActiveTab = (tab: string) => {
     if (tab === "admin") {

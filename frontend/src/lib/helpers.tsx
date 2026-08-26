@@ -1,19 +1,6 @@
-import { Bell, CircleNotch, Info, WarningCircle } from "@phosphor-icons/react";
+import { Bell, CircleAlert, Info, Loader2 } from "@/components/icons";
 import { toast } from "sonner";
 import type { MainTab } from "@/types";
-
-export const pathToTab: Record<string, MainTab> = {
-  "/dashboard": "overview",
-  "/chat": "chat",
-  "/profile": "profile",
-  "/products": "products",
-  "/quotations": "quotations",
-  "/orders": "orders",
-  "/invoices": "invoices",
-  "/notifications": "notifications",
-  "/search": "search",
-  "/customers": "customers",
-};
 
 export const tabsByRole: Record<string, MainTab[]> = {
   customer: [
@@ -76,18 +63,6 @@ export function shellSubtitle(tab: MainTab): string {
 export function shellTitleFromPath(pathname: string): string {
   const segment = pathname.split("/").filter(Boolean).pop() || "";
   return titleMap[segment] || "Overview";
-}
-
-export function isChatHeartbeatContent(content?: string | null): boolean {
-  if (!content) return false;
-  const trimmed = content.trim();
-  if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) return false;
-  try {
-    const parsed = JSON.parse(trimmed);
-    return parsed?.type === "ping" || parsed?.type === "pong";
-  } catch {
-    return false;
-  }
 }
 
 export const formatLastMessagePreview = (content?: string): string => {
@@ -182,11 +157,11 @@ export function notifySuccess(message: string) {
 }
 
 export function notifyError(message: string) {
-  toast.error(message, { icon: <WarningCircle className="h-4 w-4" /> });
+  toast.error(message, { icon: <CircleAlert className="h-4 w-4" /> });
 }
 
 export function notifyWarning(message: string) {
-  toast.warning(message, { icon: <WarningCircle className="h-4 w-4" /> });
+  toast.warning(message, { icon: <CircleAlert className="h-4 w-4" /> });
 }
 
 export function notifyInfo(message: string) {
@@ -195,7 +170,7 @@ export function notifyInfo(message: string) {
 
 export function notifyLoading(message: string) {
   return toast.loading(message, {
-    icon: <CircleNotch className="h-4 w-4 animate-spin" />,
+    icon: <Loader2 className="h-4 w-4 animate-spin" />,
   });
 }
 

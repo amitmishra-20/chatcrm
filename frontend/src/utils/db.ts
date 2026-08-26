@@ -129,16 +129,7 @@ export function initDb(): Promise<IDBDatabase> {
 export async function saveOfflineConversations(conversations: Conversation[], token: string): Promise<void> {
   const db = await initDb();
   const key = await getEncryptionKey(token);
-
-  // Encrypt everything BEFORE opening the write transaction — awaiting inside
-  // an active IDB transaction lets it auto-commit and aborts the remaining puts.
-  const records = await Promise.all(
-    conversations.map(async (conv) => {
-      const { ciphertext, iv } = await encryptObject(conv, key);
-      return { conversation_id: conv.conversation_id, ciphertext, iv };
-    })
-  );
-
+  
   return new Promise((resolve, reject) => {
     const tx = db.transaction("conversations", "readwrite");
     const store = tx.objectStore("conversations");
@@ -148,7 +139,19 @@ export async function saveOfflineConversations(conversations: Conversation[], to
 
     // Clear old conversations first to keep DB in sync
     store.clear();
-    records.forEach((record) => store.put(record));
+
+    conversations.forEach(async (conv) => {
+      try {
+        const { ciphertext, iv } = await encryptObject(conv, key);
+        store.put({
+          conversation_id: conv.conversation_id,
+          ciphertext,
+          iv
+        });
+      } catch (err) {
+        console.error("Error encrypting conversation for cache:", err);
+      }
+    });
   });
 }
 
@@ -202,20 +205,6 @@ export async function saveOfflineMessages(messages: Message[], conversationId: n
   const db = await initDb();
   const key = await getEncryptionKey(token);
 
-  // Same rule as conversations: encrypt first, then a single synchronous transaction.
-  const records = await Promise.all(
-    messages.map(async (msg) => {
-      const { ciphertext, iv } = await encryptObject(msg, key);
-      return {
-        id: msg.id,
-        conversation_id: conversationId,
-        timestamp: msg.created_at || new Date().toISOString(),
-        ciphertext,
-        iv
-      };
-    })
-  );
-
   return new Promise((resolve, reject) => {
     const tx = db.transaction("messages", "readwrite");
     const store = tx.objectStore("messages");
@@ -223,7 +212,20 @@ export async function saveOfflineMessages(messages: Message[], conversationId: n
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
 
-    records.forEach((record) => store.put(record));
+    messages.forEach(async (msg) => {
+      try {
+        const { ciphertext, iv } = await encryptObject(msg, key);
+        store.put({
+          id: msg.id,
+          conversation_id: conversationId,
+          timestamp: msg.created_at || new Date().toISOString(),
+          ciphertext,
+          iv
+        });
+      } catch (err) {
+        console.error("Error encrypting message for cache:", err);
+      }
+    });
   });
 }
 
@@ -309,7 +311,6 @@ export interface OutboxItem {
   conversation_id: number;
   content: string;
   timestamp: string;
-  attempts?: number;
 }
 
 export async function addToOutbox(item: OutboxItem): Promise<void> {

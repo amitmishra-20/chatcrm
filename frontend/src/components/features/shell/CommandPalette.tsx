@@ -16,8 +16,7 @@ import {
 } from "@phosphor-icons/react";
 import type { MainTab } from "@/types";
 import { cn } from "@/lib/utils";
-import { useUIContext } from "@/contexts/UIContext";
-import { useUIStore } from "@/stores/uiStore";
+import { useAppContext } from "@/contexts/AppContext";
 
 const tabIcon: Record<MainTab, React.ReactNode> = {
   overview: <SquaresFour weight="regular" />,
@@ -83,11 +82,7 @@ function groupItems(all: MainTab[]) {
 }
 
 export default function CommandPalette() {
-  const tabs = useUIContext().tabs;
-  const commandOpen = useUIStore((s) => s.commandOpen);
-  const setCommandOpen = useUIStore((s) => s.setCommandOpen);
-  const commandQuery = useUIStore((s) => s.commandQuery);
-  const setCommandQuery = useUIStore((s) => s.setCommandQuery);
+  const { commandOpen, setCommandOpen, commandQuery, setCommandQuery, tabs } = useAppContext();
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [selIdx, setSelIdx] = useState(0);

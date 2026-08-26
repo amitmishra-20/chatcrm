@@ -103,33 +103,6 @@
   --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.45), 0 28px 56px -22px rgba(0, 0, 0, 0.6);
 }
 
-
-/* ── Appearance: accent colours (html[data-accent]) ── */
-html[data-accent="blue"] {
-  --primary: #2563EB;
-  --primary-hover: #1D4ED8;
-  --primary-soft: rgba(37, 99, 235, 0.09);
-  --primary-border: rgba(37, 99, 235, 0.26);
-}
-html[data-accent="violet"] {
-  --primary: #7C3AED;
-  --primary-hover: #6D28D9;
-  --primary-soft: rgba(124, 58, 237, 0.09);
-  --primary-border: rgba(124, 58, 237, 0.26);
-}
-html[data-accent="green"] {
-  --primary: #15803D;
-  --primary-hover: #166534;
-  --primary-soft: rgba(21, 128, 61, 0.09);
-  --primary-border: rgba(21, 128, 61, 0.26);
-}
-html[data-accent="rose"] {
-  --primary: #BE123C;
-  --primary-hover: #9F1239;
-  --primary-soft: rgba(190, 18, 60, 0.09);
-  --primary-border: rgba(190, 18, 60, 0.26);
-}
-
 [data-theme="dark"] .paper .sheet {
   color: #1A1D23;
   --text: #1A1D23;

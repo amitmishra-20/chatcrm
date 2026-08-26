@@ -2,8 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useChatContext } from "@/contexts/ChatContext";
-import { useNotificationStore, handleCloseToast } from "@/stores/notificationStore";
+import { useAppContext } from "@/contexts/AppContext";
 
 export interface ToastNotificationItem {
   id: string;
@@ -43,8 +42,7 @@ export const playNotificationChime = () => {
 };
 
 export const InAppNotificationToast: React.FC = () => {
-  const activeToast = useNotificationStore((s) => s.activeToast);
-  const { setSelectedConversation } = useChatContext();
+  const { activeToast, setSelectedConversation, handleCloseToast } = useAppContext();
   const router = useRouter();
   const [visible, setVisible] = useState(false);
   const playedNotificationIdsRef = React.useRef<Set<string>>(new Set());
