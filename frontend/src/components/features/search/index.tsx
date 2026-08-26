@@ -1,22 +1,35 @@
 "use client";
-import { Search, Boxes, ShoppingCart, FileText } from "@/components/icons";
+import { FileText, MagnifyingGlass, Package, ShoppingCart } from "@phosphor-icons/react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge as UiBadge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { useAppContext } from "@/contexts/AppContext";
+import { useAuthContext } from "@/contexts/AuthContext";
+import { useChatContext } from "@/contexts/ChatContext";
+import { useOrdersInvoicesContext } from "@/contexts/OrdersInvoicesContext";
+import { useSearchContext } from "@/contexts/SearchContext";
 import { formatCurrency, statusTone } from "@/lib/helpers";
 import type { SearchResult, ChatSearchUser, Product, Order, Invoice } from "@/types";
 
 type SearchCategory = "all" | "users" | "products" | "orders" | "invoices";
 
 export default function SearchTab() {
-  const ctx = useAppContext();
-  const users = ctx.searchResult?.users || [];
-  const products = ctx.searchResult?.products || [];
-  const orders = ctx.searchResult?.orders || [];
-  const invoices = ctx.searchResult?.invoices || [];
+  const { role } = useAuthContext();
+  const { connectUser } = useChatContext();
+  const { invoiceDownloadUrl } = useOrdersInvoicesContext();
+  const {
+    searchText,
+    setSearchText,
+    searchCategory,
+    setSearchCategory,
+    searchResult,
+    runSearch,
+  } = useSearchContext();
+  const users = searchResult?.users || [];
+  const products = searchResult?.products || [];
+  const orders = searchResult?.orders || [];
+  const invoices = searchResult?.invoices || [];
 
   const totalCount = users.length + products.length + orders.length + invoices.length;
   const hasResults = totalCount > 0;
@@ -25,30 +38,30 @@ export default function SearchTab() {
     <div className="space-y-5 animate-in fade-in duration-150 w-full h-full">
       <div>
         <span className="inline-flex items-center gap-[7px] text-[10.5px] font-extrabold tracking-[0.15em] uppercase text-primary border border-primary-border bg-primary-soft rounded-full py-[5px] px-3">Workspace lookup</span>
-        <h2 className="mt-1.5 text-[28px] font-extrabold tracking-tight text-foreground text-balance">Global Search</h2>
+        <h2 className="mt-1.5 text-[28px] font-extrabold tracking-tight text-foreground text-balance">Global MagnifyingGlass</h2>
         <p className="text-sm text-muted-foreground mt-0.5">Lookup client partners, active inventory products, order items, and billing invoices.</p>
       </div>
 
-      {/* Search Bar Wrapper */}
+      {/* MagnifyingGlass Bar Wrapper */}
       <div className="flex gap-2 bg-card p-2 rounded-[14px] border border-border shadow-[var(--shadow-card)]">
         <Input
           className="flex-1 bg-transparent border-none focus-visible:ring-0 focus-visible:ring-offset-0 text-sm h-10 px-2 text-foreground"
           placeholder="Type to search users, products, orders, invoices..."
-          value={ctx.searchText}
-          onChange={(e) => ctx.setSearchText(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && ctx.runSearch()}
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && runSearch()}
         />
-        <Button className="h-10 px-6 font-bold shadow-xs bg-primary hover:bg-primary/95 text-white" onClick={ctx.runSearch}>
-          Search
+        <Button className="h-10 px-6 font-bold shadow-xs bg-primary hover:bg-primary/95 text-white" onClick={runSearch}>
+          MagnifyingGlass
         </Button>
       </div>
 
-      {ctx.searchResult && (() => {
+      {searchResult && (() => {
         if (!hasResults) {
           return (
             <Card className="border-border bg-card rounded-[14px] p-8 text-center max-w-md mx-auto shadow-[var(--shadow-card)]">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <Search className="h-5 w-5" />
+                <MagnifyingGlass className="h-5 w-5" />
               </div>
               <p className="mt-3 font-bold text-foreground text-sm">No Matching Records</p>
               <p className="text-sm text-muted-foreground mt-1">We couldn&apos;t find any results matching your search terms. Double check spelling or try a different term.</p>
@@ -72,9 +85,9 @@ export default function SearchTab() {
                   key={cat.id}
                   className={cn(
                     "py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text",
-                    ctx.searchCategory === cat.id && "bg-surface text-text shadow-sm"
+                    searchCategory === cat.id && "bg-surface text-text shadow-sm"
                   )}
-                  onClick={() => ctx.setSearchCategory(cat.id as SearchCategory)}
+                  onClick={() => setSearchCategory(cat.id as SearchCategory)}
                 >
                   {cat.label} <b>{cat.count}</b>
                 </button>
@@ -85,7 +98,7 @@ export default function SearchTab() {
             {/* Results Container panels */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* 1. Users segment */}
-              {(ctx.searchCategory === "all" || ctx.searchCategory === "users") && users.length > 0 && (
+              {(searchCategory === "all" || searchCategory === "users") && users.length > 0 && (
                 <div className="space-y-3 md:col-span-2">
                   <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-1">Partners / Users</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -107,11 +120,11 @@ export default function SearchTab() {
                           <UiBadge variant={u.role === "business" ? "success" : "warning"} className="text-xs uppercase font-bold tracking-wider px-2 py-0.5 rounded-full">
                             {u.role}
                           </UiBadge>
-                          {ctx.role !== "admin" && (
+                          {role !== "admin" && (
                             <Button
                               size="sm"
                               className="h-8 text-xs font-bold px-3 rounded-[10px] bg-primary/[0.09] text-primary hover:bg-primary/[0.14] border-none shadow-none cursor-pointer"
-                              onClick={() => ctx.connectUser(u)}
+                              onClick={() => connectUser(u)}
                             >
                               Chat
                             </Button>
@@ -124,7 +137,7 @@ export default function SearchTab() {
               )}
 
               {/* 2. Products segment */}
-              {(ctx.searchCategory === "all" || ctx.searchCategory === "products") && products.length > 0 && (
+              {(searchCategory === "all" || searchCategory === "products") && products.length > 0 && (
                 <div className="space-y-3 md:col-span-2">
                   <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-1">Inventory Products</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -132,7 +145,7 @@ export default function SearchTab() {
                       <Card key={p.id} className="p-6 border-border bg-card rounded-[14px] shadow-[var(--shadow-card)] transition-all flex items-center justify-between gap-3 max-sm:items-start max-sm:p-4">
                         <div className="flex items-center gap-3">
                           <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center shrink-0 border border-border">
-                            <Boxes className="h-5 w-5 text-primary" />
+                            <Package className="h-5 w-5 text-primary" />
                           </div>
                           <div className="min-w-0">
                             <p className="font-bold text-xs text-foreground truncate">{p.name}</p>
@@ -150,7 +163,7 @@ export default function SearchTab() {
               )}
 
               {/* 3. Orders segment */}
-              {(ctx.searchCategory === "all" || ctx.searchCategory === "orders") && orders.length > 0 && (
+              {(searchCategory === "all" || searchCategory === "orders") && orders.length > 0 && (
                 <div className="space-y-3 md:col-span-2">
                   <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-1">Customer Orders</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -178,7 +191,7 @@ export default function SearchTab() {
               )}
 
               {/* 4. Invoices segment */}
-              {(ctx.searchCategory === "all" || ctx.searchCategory === "invoices") && invoices.length > 0 && (
+              {(searchCategory === "all" || searchCategory === "invoices") && invoices.length > 0 && (
                 <div className="space-y-3 md:col-span-2">
                   <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-1">Billing Invoices</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -198,7 +211,7 @@ export default function SearchTab() {
                             {i.payment_status}
                           </UiBadge>
                           <a
-                            href={ctx.invoiceDownloadUrl(i.invoice_number)}
+                            href={invoiceDownloadUrl(i.invoice_number)}
                             target="_blank"
                             rel="noreferrer"
                             className="text-xs font-bold text-primary hover:underline flex items-center gap-0.5 mt-0.5"

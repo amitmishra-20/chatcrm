@@ -15,6 +15,7 @@ import {
   Plus,
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
@@ -22,7 +23,8 @@ import { cn } from "@/lib/utils";
 import { formatToLocaleDateString } from "@/utils/timezone";
 import { toast } from "sonner";
 import type { Invoice } from "@/types";
-import { useAppContext } from "@/contexts/AppContext";
+import { useAuthContext } from "@/contexts/AuthContext";
+import { useOrdersInvoicesContext } from "@/contexts/OrdersInvoicesContext";
 import { formatCurrency, statusTone } from "@/lib/helpers";
 
 type InvStatus = "paid" | "outstanding" | "overdue" | "draft" | "payment_submitted";
@@ -89,9 +91,8 @@ function daysAgo(dateStr?: string): string {
 }
 
 export default function InvoicesTab() {
-  const ctx = useAppContext();
+  const { role } = useAuthContext();
   const {
-    role,
     invoices,
     invoiceOrderId,
     setInvoiceOrderId,
@@ -110,7 +111,7 @@ export default function InvoicesTab() {
     setPaymentMethod,
     submitPayment,
     shareInvoiceViaEmail,
-  } = ctx;
+  } = useOrdersInvoicesContext();
 
   const [selectedInvId, setSelectedInvId] = useState<number | null>(null);
   const [draftPaid, setDraftPaid] = useState<Record<number, string>>({});
@@ -450,13 +451,12 @@ export default function InvoicesTab() {
 
       {/* ── Payment Modal ── */}
       {payingInvoice && (
-        <div className="fixed inset-0 z-[500] flex p-5 items-center justify-center bg-[rgba(20,22,27,0.5)]" onClick={(e) => { if (e.target === e.currentTarget) setPayingInvoice(null); }}>
-          <div className="bg-surface border border-border rounded-[18px] w-full min-w-0 max-w-[430px] shadow-lg overflow-hidden animate-[riseIn_0.18s_ease_both]">
-            <div className="flex items-center justify-between py-[18px] px-[22px] border-b border-border">
-              <b className="text-[14.5px] font-bold font-[family-name:var(--font-head)]">Make Payment</b>
-              <button className="w-9 h-9 inline-flex items-center justify-center rounded-[9px] text-muted transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text text-muted" onClick={() => setPayingInvoice(null)}>×</button>
-            </div>
-            <div className="px-[22px] py-3.5 pb-5">
+        <Dialog open onOpenChange={(open) => { if (!open) setPayingInvoice(null); }}>
+          <DialogContent className="sm:max-w-[430px]">
+            <DialogHeader>
+              <DialogTitle className="text-[14.5px] font-bold">Make Payment</DialogTitle>
+            </DialogHeader>
+            <div>
               <div className="flex flex-col gap-4">
                 <div className="mb-[18px] last:mb-0">
                   <Label>Payment Method</Label>
@@ -475,8 +475,8 @@ export default function InvoicesTab() {
                 </Button>
               </div>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

@@ -2,7 +2,6 @@
 
 import React from "react";
 import { useRouter } from "next/navigation";
-import { Bell, Menu, MessageSquare, Search, X } from "@/components/icons";
 import { apiRequest, apiUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { formatToLocaleTimeString } from "@/utils/timezone";
@@ -13,16 +12,28 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import ChatHub from "./ChatHub";
 import ChatDrawer from "./ChatDrawer";
-import { useAppContext } from "@/contexts/AppContext";
+import { useAuthContext } from "@/contexts/AuthContext";
+import { useChatContext } from "@/contexts/ChatContext";
+import { useProductsContext } from "@/contexts/ProductsContext";
+import { useQuotationsContext } from "@/contexts/QuotationsContext";
+import { useOrdersInvoicesContext } from "@/contexts/OrdersInvoicesContext";
+import { useUIStore } from "@/stores/uiStore";
+import {
+  useChatStore,
+  useVisibleConversations,
+  useSelectedConversationMeta,
+} from "@/stores/chatStore";
+import { useNotificationStore } from "@/stores/notificationStore";
 import * as db from "@/utils/db";
 import {
   UserPlus,
-  Plus,
   ChatsTeardrop,
   MagnifyingGlass,
   UsersThree,
   HandWaving,
   WifiSlash,
+  X,
+  CircleNotch,
 } from "@phosphor-icons/react";
 import type {
   ChatCardProduct,
@@ -44,68 +55,55 @@ const filterTabs = ["all", "unread", "business", "customer"] as const;
 type FilterType = typeof filterTabs[number];
 
 export default function ChatFeature() {
-  const ctx = useAppContext();
-  const router = useRouter();
-  const [convFilter, setConvFilter] = React.useState<FilterType>("all");
-
   const {
     token,
     role,
     currentUser,
+    signOut,
+  } = useAuthContext();
+  const {
     selectedConversation,
     setSelectedConversation,
-    conversations,
-    messages,
-    socket,
     onlineUsers,
     isOnline,
     isSyncing,
     chatLoading,
-    quotations,
-    offersByQuotation,
-    activeTimezone,
-    showMobileRecords,
-    setShowMobileRecords,
     conversationsSidebarOpen,
     setConversationsSidebarOpen,
-    mobileProfileDropdownOpen,
-    setMobileProfileDropdownOpen,
-    unreadNotificationCount,
-    setMobileMenuOpen,
-    setZoomedDp,
-    signOut,
-    chatListQuery,
-    setChatListQuery,
-    chatQuery,
-    setChatQuery,
     chatResults,
     setChatResults,
     searchDebounceRef,
     searchChatUsers,
     connectUser,
-    visibleConversations,
     handleSendMessage,
     handleDeleteMessageLocal,
     handleSendProductCard,
-    handleCreateDirectOrder,
+    draftsCache,
+    scrollPositionCache,
+    setDraft,
+    setScrollPosition,
+  } = useChatContext();
+
+  // High-churn chat state comes straight from the store — this component no
+  // longer re-renders via the context provider.
+  const conversations = useChatStore((st) => st.conversations);
+  const messages = useChatStore((st) => st.messages);
+  const socket = useChatStore((st) => st.socket);
+  const chatListQuery = useChatStore((st) => st.chatListQuery);
+  const setChatListQuery = useChatStore((st) => st.setChatListQuery);
+  const chatQuery = useChatStore((st) => st.chatQuery);
+  const setChatQuery = useChatStore((st) => st.setChatQuery);
+  const visibleConversations = useVisibleConversations();
+  const selectedConversationMeta = useSelectedConversationMeta();
+  const {
+    quotations,
+    offersByQuotation,
     saveChatQuotation,
     respondQuotation,
     placeCounterOffer,
     finalizeOffer,
     confirmOrderFromQuotation,
-    requestQuotationForProduct,
     quotationDownloadUrl,
-    invoiceDownloadUrl,
-    handleRedirectToRecord,
-    draftsCache,
-    scrollPositionCache,
-    setDraft,
-    setScrollPosition,
-    selectedConversationMeta,
-    orders,
-    invoices,
-    products,
-    peerProducts,
     chatQuoteValidity,
     setChatQuoteValidity,
     chatQuoteDiscount,
@@ -114,7 +112,32 @@ export default function ChatFeature() {
     setChatQuoteShipping,
     chatQuoteLines,
     setChatQuoteLines,
-  } = ctx;
+  } = useQuotationsContext();
+  const {
+    handleCreateDirectOrder,
+    invoiceDownloadUrl,
+    handleRedirectToRecord,
+    orders,
+    invoices,
+  } = useOrdersInvoicesContext();
+  const { products, peerProducts, requestQuotationForProduct } = useProductsContext();
+  const activeTimezone = useUIStore((s) => s.activeTimezone);
+  const showMobileRecords = useUIStore((s) => s.showMobileRecords);
+  const setShowMobileRecords = useUIStore((s) => s.setShowMobileRecords);
+  const mobileProfileDropdownOpen = useUIStore((s) => s.mobileProfileDropdownOpen);
+  const setMobileProfileDropdownOpen = useUIStore((s) => s.setMobileProfileDropdownOpen);
+  const setMobileMenuOpen = useUIStore((s) => s.setMobileMenuOpen);
+  const setZoomedDp = useUIStore((s) => s.setZoomedDp);
+  const unreadNotificationCount = useNotificationStore(
+    (s) => s.notifications.filter((n) => !n.is_read).length,
+  );
+  const router = useRouter();
+  const [convFilter, setConvFilter] = React.useState<FilterType>("all");
+  const listSearchInputRef = React.useRef<HTMLInputElement>(null);
+
+  const focusListSearch = React.useCallback(() => {
+    listSearchInputRef.current?.focus();
+  }, []);
 
   const onDraftChange = React.useCallback(
     (convId: number, text: string) => {
@@ -185,13 +208,6 @@ export default function ChatFeature() {
 
   const unreadCount = conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0);
 
-  const getImgUrl = (url: string | null | undefined) => {
-    if (!url) return "";
-    if (url.startsWith("http://") || url.startsWith("https://")) return url;
-    const cleanPath = url.startsWith("/") ? url : `/${url}`;
-    return apiUrl(cleanPath);
-  };
-
   return (
     <>
       {/* ===== Conversation Panel ===== */}
@@ -207,17 +223,19 @@ export default function ChatFeature() {
           <button
             className="w-[34px] h-[34px] inline-flex items-center justify-center rounded-[10px] text-muted transition-[background,color] border border-border cursor-pointer hover:bg-primary-soft hover:text-primary"
             title="Search & add users"
-            onClick={() => searchChatUsers()}
+            onClick={focusListSearch}
           >
             <UserPlus weight="regular" size={17} />
           </button>
         </div>
 
-        <div className="relative mx-[18px] mt-[10px] mb-[2px]">
+        <div className="relative mx-[18px] mt-3 mb-3">
           <MagnifyingGlass weight="regular" size={18} className="absolute left-[13px] top-1/2 -translate-y-1/2 text-faint pointer-events-none" />
           <input
+            ref={listSearchInputRef}
+            aria-label="Search conversations or find users"
             className="w-full h-[42px] pl-[38px] pr-[14px] text-[13px] rounded-[var(--radius-ctrl)] border border-border bg-surface-2 text-text placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-primary/30"
-            placeholder="Search conversations…"
+            placeholder="Search conversations or find users…"
             value={chatListQuery}
             onChange={(e) => {
               const val = e.target.value;
@@ -241,23 +259,15 @@ export default function ChatFeature() {
           />
         </div>
 
-        <div className="flex items-center gap-2 mt-[10px] px-[18px] mb-[12px]">
-          <Button variant="outline" size="sm" onClick={() => searchChatUsers()}>
-            <MagnifyingGlass weight="regular" size={14} />Find Users
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => searchChatUsers()}>
-            <Plus weight="regular" size={14} />New chat
-          </Button>
-        </div>
-
-        <div className="flex gap-1.5 px-[18px] pb-3 border-b border-border mb-2">
+        <div className="flex gap-1.5 px-[18px] pb-3 border-b border-border">
           {filterTabs.map((f) => (
             <button
               key={f}
               className={cn(
-                "py-[5px] px-[12px] rounded-full text-[11.5px] font-bold text-muted border border-border bg-surface-2 cursor-pointer transition-[background,color] hover:text-text",
+                "py-[6px] px-[13px] rounded-full text-[12px] font-bold text-muted border border-border bg-surface-2 cursor-pointer transition-[background,color] hover:text-text",
                 convFilter === f && "bg-primary-soft text-primary border-primary-border"
               )}
+              aria-pressed={convFilter === f}
               onClick={() => setConvFilter(f)}
             >
               {f.charAt(0).toUpperCase() + f.slice(1)}
@@ -266,7 +276,7 @@ export default function ChatFeature() {
         </div>
 
         <div className="flex-1 overflow-y-auto px-[10px] pb-[12px]">
-          {/* Search results */}
+          {/* MagnifyingGlass results */}
           {chatResults.map((user) => {
             const isAlreadyContacted = conversations.some((c) => c.peer_id === user.id);
             return (
@@ -318,10 +328,13 @@ export default function ChatFeature() {
             const peerOnline = onlineUsers.includes(c.peer_id);
 
             return (
-              <button
+              <div
                 key={c.conversation_id}
+                role="button"
+                tabIndex={0}
+                aria-pressed={isSelected}
                 className={cn(
-                  "w-full flex gap-3 py-3 px-2.5 rounded-[14px] cursor-pointer transition-colors hover:bg-surface-2 text-left",
+                  "w-full flex gap-3 py-3 px-2.5 rounded-[14px] cursor-pointer transition-colors hover:bg-surface-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                   isSelected && "bg-primary-soft"
                 )}
                 onClick={() => {
@@ -329,16 +342,27 @@ export default function ChatFeature() {
                   setShowMobileRecords(false);
                   setConversationsSidebarOpen(false);
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedConversation(c.conversation_id);
+                    setShowMobileRecords(false);
+                    setConversationsSidebarOpen(false);
+                  }
+                }}
               >
                 <div className="relative shrink-0">
-                  <div
+                  <button
+                    type="button"
+                    aria-label={c.peer_profile_photo_url ? `View ${peerName}'s profile picture` : undefined}
+                    tabIndex={c.peer_profile_photo_url ? 0 : -1}
                     className={cn(
-                      "w-[38px] h-[38px] rounded-full flex items-center justify-center font-extrabold text-[12.5px] text-white shrink-0"
+                      "w-[38px] h-[38px] rounded-full flex items-center justify-center font-extrabold text-[12.5px] text-white shrink-0 border-none outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+                      c.peer_profile_photo_url ? "cursor-pointer" : "cursor-default"
                     )}
                     style={{
                       background: c.peer_profile_photo_url ? "transparent" : "var(--primary)",
                       color: "#fff",
-                      cursor: c.peer_profile_photo_url ? "pointer" : "default",
                     }}
                     onClick={(e) => {
                       if (c.peer_profile_photo_url) {
@@ -359,7 +383,7 @@ export default function ChatFeature() {
                     ) : (
                       <span>{peerName.charAt(0).toUpperCase()}</span>
                     )}
-                  </div>
+                  </button>
                   {peerOnline && (
                     <span className="absolute bottom-[-1px] right-[-1px] w-[10px] h-[10px] rounded-full bg-success border-2 border-surface" />
                   )}
@@ -385,12 +409,20 @@ export default function ChatFeature() {
                     <span className="inline-flex items-center justify-center min-w-[20px] h-[20px] px-[6px] rounded-full bg-primary text-white text-[10px] font-extrabold">{c.unread_count}</span>
                   )}
                 </div>
-              </button>
+              </div>
             );
           })}
 
+          {/* List loading */}
+          {chatLoading && !chatResults.length && !filteredConversations.length && (
+            <div className="py-8 flex items-center justify-center gap-2 text-faint text-xs font-semibold" role="status">
+              <CircleNotch size={16} className="animate-spin" />
+              Loading conversations…
+            </div>
+          )}
+
           {/* Empty state */}
-          {!chatResults.length && filteredConversations.length === 0 && (
+          {!chatLoading && !chatResults.length && filteredConversations.length === 0 && (
             <div className="py-[34px] px-4 text-center text-faint text-xs font-semibold leading-[1.6]">
               {conversations.length === 0 ? (
                 <div className="flex flex-col items-center">
@@ -399,7 +431,7 @@ export default function ChatFeature() {
                   </div>
                   <div className="text-text text-[13px] font-bold">No conversations yet</div>
                   <div className="text-muted text-[11.5px] mt-1 leading-relaxed">
-                    Search for users above or tap &quot;Find Users&quot; to start chatting
+                    Use the search bar above to find users and start chatting
                   </div>
                 </div>
               ) : (
@@ -458,8 +490,8 @@ export default function ChatFeature() {
 
           {/* Records Drawer */}
           <div className={cn(
-            "flex flex-col w-[300px] shrink-0 min-h-0 border-l border-border bg-surface max-[821px]:absolute max-[821px]:inset-0 max-[821px]:w-full max-[821px]:z-50 max-[821px]:border-0 max-[821px]:transition-transform max-[821px]:duration-200",
-            showMobileRecords ? "max-[821px]:translate-x-0" : "max-[821px]:translate-x-full"
+            "absolute inset-0 z-50 flex flex-col w-full bg-surface transition-transform duration-200 min-[822px]:relative min-[822px]:z-auto min-[822px]:w-[300px] min-[822px]:shrink-0 min-[822px]:border-l min-[822px]:border-border",
+            showMobileRecords ? "translate-x-0" : "translate-x-full min-[822px]:hidden"
           )}>
             <div className="flex items-center justify-between gap-[10px] px-[18px] pt-[20px] pb-[14px] border-b border-border">
               <div>
@@ -521,7 +553,7 @@ export default function ChatFeature() {
               variant="default"
               size="sm"
               className="mt-5"
-              onClick={() => searchChatUsers()}
+              onClick={focusListSearch}
             >
               <UserPlus weight="regular" size={16} />Find Users
             </Button>

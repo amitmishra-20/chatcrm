@@ -27,7 +27,6 @@ export interface UseQuotationsOptions {
   products: Product[];
   activeProducts: Product[];
   profileForm: ProfileDraft;
-  invoicePaidDraft: Record<number, number>;
   searchUsers: (q: string) => Promise<ChatSearchUser[]>;
   authedLoad: () => Promise<void>;
   notifySuccess: (message: string) => void;
@@ -46,7 +45,6 @@ export function useQuotations(options: UseQuotationsOptions) {
     products,
     activeProducts,
     profileForm,
-    invoicePaidDraft,
     searchUsers,
     authedLoad,
     notifySuccess,
@@ -356,10 +354,7 @@ export function useQuotations(options: UseQuotationsOptions) {
       "PATCH",
       {
         payment_status: paymentStatus,
-        amount_paid:
-          amountPaid !== undefined
-            ? amountPaid
-            : (invoicePaidDraft[invoiceId] ?? undefined),
+        amount_paid: amountPaid !== undefined ? amountPaid : undefined,
       },
       token,
     );

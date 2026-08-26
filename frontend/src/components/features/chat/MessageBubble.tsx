@@ -63,6 +63,7 @@ export type MessageBubbleProps = {
   visibleLimit: number;
   onLoadMore: () => void;
   filteredCount: number;
+  highlightId?: number | string | null;
   currentUser: User;
   chatLoading: boolean;
 
@@ -112,6 +113,7 @@ export function MessageBubble({
   visibleLimit,
   onLoadMore,
   filteredCount,
+  highlightId,
   currentUser,
   chatLoading,
   quotations,
@@ -223,7 +225,7 @@ export function MessageBubble({
 
   return (
     <>
-      <style>{`@media(hover:none){.msg>.mwrap>.qa{display:flex!important}}`}</style>
+      <style>{`@media(hover:none){.msg>.mwrap>.qa{display:flex!important}}@keyframes flashBg{0%,100%{background-color:transparent}30%,65%{background-color:var(--primary-soft)}}`}</style>
 
       {filteredCount > visibleLimit && (
         <div className="text-center py-2">
@@ -255,7 +257,7 @@ export function MessageBubble({
               </div>
             )}
 
-            <div className={cn("flex mb-4 group", isMe ? "justify-end" : "justify-start")}>
+            <div id={`msg-${msg.id}`} className={cn("flex mb-4 group rounded-[14px] scroll-mt-28", isMe ? "justify-end" : "justify-start", highlightId === msg.id && "animate-[flashBg_2s_ease_both]")}>
               <div className="max-w-[78%] relative">
                 {/* Reply Indicator Preview */}
                 {msg.parsed.reply_to && (

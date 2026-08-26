@@ -24,6 +24,12 @@ import type {
 } from "@/types";
 import type { ToastNotificationItem } from "@/components/features/shell/InAppNotificationToast";
 import { useWebSocket } from "./useWebSocket";
+import {
+  useChatStore,
+  messageCache,
+  scrollPositionCache,
+  draftsCache,
+} from "@/stores/chatStore";
 import { useOfflineQueue } from "./useOfflineQueue";
 import { useChatSearch } from "./useChatSearch";
 
@@ -32,7 +38,6 @@ type UseChatDeps = {
   role: Role;
   currentUser: User | null;
   activeTabRef: MutableRefObject<MainTab>;
-  setActiveTab: Dispatch<SetStateAction<MainTab>>;
   setError: Dispatch<SetStateAction<string>>;
   setConversationsSidebarOpen: Dispatch<SetStateAction<boolean>>;
   authedLoadRef: MutableRefObject<() => Promise<void>>;
@@ -68,20 +73,25 @@ export function useChat(deps: UseChatDeps) {
     setChatQuoteShippingRef,
   } = deps;
 
-  // ── Core state ──
-  const messageCache = useRef<Record<number, Message[]>>({});
-  const scrollPositionCache = useRef<Record<number, number>>({});
-  const draftsCache = useRef<Record<number, string>>({});
-  const [chatLoading, setChatLoading] = useState(false);
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [selectedConversation, setSelectedConversation] = useState<number | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [socket, setSocket] = useState<WebSocket | null>(null);
+  // ── Core state (store-backed; caches are module singletons) ──
+  const chatLoading = useChatStore((st) => st.chatLoading);
+  const setChatLoading = useChatStore((st) => st.setChatLoading);
+  const conversations = useChatStore((st) => st.conversations);
+  const setConversations = useChatStore((st) => st.setConversations);
+  const selectedConversation = useChatStore((st) => st.selectedConversation);
+  const setSelectedConversation = useChatStore((st) => st.setSelectedConversation);
+  const messages = useChatStore((st) => st.messages);
+  const setMessages = useChatStore((st) => st.setMessages);
+  const socket = useChatStore((st) => st.socket);
+  const setSocket = useChatStore((st) => st.setSocket);
+  const chatListQuery = useChatStore((st) => st.chatListQuery);
+  const setChatListQuery = useChatStore((st) => st.setChatListQuery);
+  const chatPanelTab = useChatStore((st) => st.chatPanelTab);
+  const setChatPanelTab = useChatStore((st) => st.setChatPanelTab);
+  const chatQuery = useChatStore((st) => st.chatQuery);
+  const setChatQuery = useChatStore((st) => st.setChatQuery);
   const [onlineUsers, setOnlineUsers] = useState<number[]>([]);
   const [conversationQuotations, setConversationQuotations] = useState<Quotation[]>([]);
-  const [chatListQuery, setChatListQuery] = useState("");
-  const [chatPanelTab, setChatPanelTab] = useState<"all" | "unread" | "starred">("all");
-  const [chatQuery, setChatQuery] = useState("");
 
   // ── Decomposed hooks ──
   const { isOnline, isSyncing, syncOutboxMessages } = useOfflineQueue({
@@ -337,7 +347,6 @@ export function useChat(deps: UseChatDeps) {
     setScrollPosition,
     searchDebounceRef,
     activeRequestConvId,
-    preloadMessages: () => {},
     syncOutboxMessages,
     searchUsers,
     searchChatUsers,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Users, MessageSquare, RefreshCw } from "@/components/icons";
+import { ArrowClockwise, Chats, Users } from "@phosphor-icons/react";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -53,7 +53,7 @@ export function OverviewTab({ adminRequest }: { adminRequest: AdminRequest }) {
           <p className="text-xs text-muted-foreground mt-1">Real-time system health and analytics overview</p>
         </div>
         <Button variant="outline" size="sm" className="rounded-[10px] gap-2 cursor-pointer bg-surface" onClick={loadData}>
-          <RefreshCw className="h-3.5 w-3.5" />
+          <ArrowClockwise className="h-3.5 w-3.5" />
           Refresh Stats
         </Button>
       </div>
@@ -87,7 +87,7 @@ export function OverviewTab({ adminRequest }: { adminRequest: AdminRequest }) {
         {/* Messaging Traffic Line Chart */}
         <Card className="rounded-[14px] border-border shadow-sm p-5 bg-surface">
           <CardTitle className="text-sm font-bold text-foreground mb-4 flex items-center gap-2">
-            <MessageSquare className="h-4 w-4 text-success" />
+            <Chats className="h-4 w-4 text-success" />
             Message Volumes per Day
           </CardTitle>
           <div className="h-64 w-full relative">

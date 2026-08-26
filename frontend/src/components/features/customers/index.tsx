@@ -1,7 +1,10 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { useAppContext } from "@/contexts/AppContext";
+import { useAuthContext } from "@/contexts/AuthContext";
+import { useChatContext } from "@/contexts/ChatContext";
+import { useChatStore } from "@/stores/chatStore";
+import { useOrdersInvoicesContext } from "@/contexts/OrdersInvoicesContext";
 import { useRouter } from "next/navigation";
 import {
   UserCircle,
@@ -90,7 +93,10 @@ function formatDate(dateStr?: string) {
 }
 
 export default function CustomerList() {
-  const { conversations, orders, currentUser, setSelectedConversation } = useAppContext();
+  const setSelectedConversation = useChatContext().setSelectedConversation;
+  const conversations = useChatStore((s) => s.conversations);
+  const { orders } = useOrdersInvoicesContext();
+  const { currentUser } = useAuthContext();
   const router = useRouter();
   const [filter, setFilter] = useState<"All" | Tier>("All");
   const [query, setQuery] = useState("");

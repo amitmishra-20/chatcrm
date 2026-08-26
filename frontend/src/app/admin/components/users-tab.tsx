@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Search, UserCheck, Key, Shield, Power, CheckCircle, LogOut, Trash2 } from "@/components/icons";
+import { CheckCircle, Key, MagnifyingGlass, Power, Shield, SignOut, Trash, UserCheck } from "@phosphor-icons/react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Modal } from "@/components/ui/modal";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { ADMIN_ROLES, ALL_PERMISSIONS } from "@/app/admin/lib/admin-types";
@@ -28,7 +28,7 @@ export function UsersTab({ adminRequest, currentAdmin }: { adminRequest: AdminRe
   const [assignedRole, setAssignedRole] = useState("admin");
   const [assignedPermissions, setAssignedPermissions] = useState<string[]>([]);
 
-  const { errors, validate, validateField } = useFormValidation(forceResetPasswordSchema);
+  const { errors, validate, validateField, clearErrors } = useFormValidation(forceResetPasswordSchema);
 
   const loadUsers = useCallback(async () => {
     try {
@@ -141,10 +141,10 @@ export function UsersTab({ adminRequest, currentAdmin }: { adminRequest: AdminRe
         <p className="text-xs text-muted-foreground mt-1">Impersonate users, revoke tokens, reset passwords, and audit login access</p>
       </div>
 
-      {/* Filter and Search */}
+      {/* Filter and MagnifyingGlass */}
       <div className="flex flex-wrap gap-3 items-center">
         <div className="relative max-w-sm w-full">
-          <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+          <MagnifyingGlass className="absolute left-3 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
           <Input
             placeholder="Search full name, email, user ID..."
             value={search}
@@ -165,7 +165,7 @@ export function UsersTab({ adminRequest, currentAdmin }: { adminRequest: AdminRe
           <option value="super_admin">Super Admin</option>
         </select>
         <Button size="sm" className="rounded-[10px] bg-primary text-white font-semibold cursor-pointer border-none h-9 px-4" onClick={loadUsers}>
-          Search
+          MagnifyingGlass
         </Button>
       </div>
 
@@ -223,11 +223,11 @@ export function UsersTab({ adminRequest, currentAdmin }: { adminRequest: AdminRe
                 </Button>
               )}
                 <Button size="sm" variant="outline" className="text-xs rounded-[10px] cursor-pointer bg-surface" onClick={() => forceLogout(u.id)} title="Force Log Out Devices">
-                <LogOut className="h-3 w-3 mr-1 text-muted-foreground" />
+                <SignOut className="h-3 w-3 mr-1 text-muted-foreground" />
                 Revoke
               </Button>
               <Button size="sm" variant="outline" className="text-xs rounded-[10px] text-[hsl(var(--destructive))] hover:bg-[hsl(var(--destructive)/0.08)] cursor-pointer bg-[hsl(var(--card))] border-[hsl(var(--border))]" onClick={() => deleteUser(u.id, true)} title="Delete Data & Profile">
-                <Trash2 className="h-3 w-3 mr-1" />
+                <Trash className="h-3 w-3 mr-1" />
                 Delete
               </Button>
             </div>
@@ -237,33 +237,42 @@ export function UsersTab({ adminRequest, currentAdmin }: { adminRequest: AdminRe
 
       {/* Force Reset Password Dialog */}
       {resetPwdUserId !== null && (
-        <Modal open onClose={() => setResetPwdUserId(null)} title="Force Reset Password" className="max-w-sm">
-          <form onSubmit={submitResetPassword} className="space-y-3.5">
-              <div className="space-y-1">
-                <label className="text-[13px] font-semibold text-muted-foreground">New Password</label>
-                <Input
-                  type="password"
-                  placeholder="At least 6 characters"
-                  required
-                  value={newPassword}
-                  onChange={(e) => { setNewPassword(e.target.value); validateField("password", e.target.value); }}
-                  className="rounded-[10px] border-border focus-visible:ring-primary/20 text-xs h-9 bg-surface"
-                />
-                <FieldError error={errors.password} />
-              </div>
-              <Button type="submit" className="w-full rounded-[10px] bg-primary text-white font-semibold cursor-pointer border-none h-9 mt-2 text-xs">
-                Save Password Change
-              </Button>
-            </form>
-        </Modal>
+        <Dialog open onOpenChange={(open) => { if (!open) { setResetPwdUserId(null); clearErrors(); } }}>
+          <DialogContent className="sm:max-w-sm">
+            <DialogHeader>
+              <DialogTitle>Force Reset Password</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={submitResetPassword} className="space-y-3.5">
+                <div className="space-y-1">
+                  <label className="text-[13px] font-semibold text-muted-foreground">New Password</label>
+                  <Input
+                    type="password"
+                    placeholder="At least 6 characters"
+                    required
+                    value={newPassword}
+                    onChange={(e) => { setNewPassword(e.target.value); validateField("password", e.target.value); }}
+                    className="rounded-[10px] border-border focus-visible:ring-primary/20 text-xs h-9 bg-surface"
+                  />
+                  <FieldError error={errors.password} />
+                </div>
+                <Button type="submit" className="w-full rounded-[10px] bg-primary text-white font-semibold cursor-pointer border-none h-9 mt-2 text-xs">
+                  Save Password Change
+                </Button>
+              </form>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* Edit Role & Permissions Dialog */}
       {editRoleUser !== null && (
-        <Modal open onClose={() => setEditRoleUser(null)} title="Configure Admin RBAC" className="max-w-md">
-          <p className="-mt-3 mb-3 text-xs text-muted-foreground">{editRoleUser.email}</p>
+        <Dialog open onOpenChange={(open) => { if (!open) setEditRoleUser(null); }}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Configure Admin RBAC</DialogTitle>
+            </DialogHeader>
+            <p className="-mt-2 text-xs text-muted-foreground">{editRoleUser.email}</p>
 
-          <form onSubmit={saveAdminRole} className="space-y-4">
+            <form onSubmit={saveAdminRole} className="space-y-4">
               <div className="space-y-1">
                 <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Select Role</label>
                 <select
@@ -302,7 +311,8 @@ export function UsersTab({ adminRequest, currentAdmin }: { adminRequest: AdminRe
                 Save RBAC Configuration
               </Button>
             </form>
-        </Modal>
+          </DialogContent>
+        </Dialog>
       )}
 
     </div>

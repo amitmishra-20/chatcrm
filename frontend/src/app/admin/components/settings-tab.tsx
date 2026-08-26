@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useEffect } from "react";
-import { Bell, HardDrive, Shield, RefreshCw } from "@/components/icons";
+import { ArrowClockwise, Bell, HardDrive, Shield } from "@phosphor-icons/react";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -164,7 +164,7 @@ export function SettingsTab({ adminRequest }: { adminRequest: AdminRequest }) {
             Activity Log Console
           </CardTitle>
           <Button variant="ghost" size="icon" aria-label="Refresh logs" className="h-9 w-9 text-muted-foreground rounded-[10px] cursor-pointer" onClick={loadLogs}>
-            <RefreshCw className="h-4 w-4" />
+            <ArrowClockwise className="h-4 w-4" />
           </Button>
         </div>
 

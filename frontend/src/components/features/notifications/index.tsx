@@ -21,7 +21,7 @@ import {
   triggerTestSystemNotification,
 } from "@/lib/push";
 import { cn } from "@/lib/utils";
-import { useAppContext } from "@/contexts/AppContext";
+import { useNotificationStore } from "@/stores/notificationStore";
 import type { NotificationItem } from "@/types";
 
 type NotifType = "payment" | "message" | "stock" | "order" | "quotation" | "info";
@@ -92,7 +92,7 @@ function formatTime(dateStr: string): string {
 }
 
 export default function NotificationsTab() {
-  const ctx = useAppContext();
+  const notifications = useNotificationStore((s) => s.notifications);
   const [pushState, setPushState] = useState<{
     supported: boolean;
     permission: NotificationPermission | "unsupported";
@@ -136,15 +136,15 @@ export default function NotificationsTab() {
   };
 
   const grouped = useMemo(() => {
-    const sorted = [...ctx.notifications].sort(
+    const sorted = [...notifications].sort(
       (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     );
     return groupByDay(sorted);
-  }, [ctx.notifications]);
+  }, [notifications]);
 
   return (
     <div className="flex flex-col gap-5">
-      {ctx.notifications.length === 0 ? (
+      {notifications.length === 0 ? (
         <div className="flex flex-col items-center gap-2.5 py-14 px-4 border border-dashed border-border rounded-[14px] bg-surface">
           <div className="w-11 h-11 rounded-full bg-surface-2 flex items-center justify-center text-faint">
             <Bell weight="regular" size={20} />
