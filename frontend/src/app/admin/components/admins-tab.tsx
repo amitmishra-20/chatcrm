@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Plus, Trash2 } from "@/components/icons";
+import { Plus, Trash } from "@phosphor-icons/react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Modal } from "@/components/ui/modal";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { ADMIN_ROLES, ALL_PERMISSIONS } from "@/app/admin/lib/admin-types";
@@ -27,7 +27,7 @@ export function AdminsTab({ adminRequest, currentAdmin }: { adminRequest: AdminR
   const [newAdminRole, setNewAdminRole] = useState("admin");
   const [newAdminPermissions, setNewAdminPermissions] = useState<string[]>([]);
 
-  const { errors, validate, validateField } = useFormValidation(createAdminSchema);
+  const { errors, validate, validateField, clearErrors } = useFormValidation(createAdminSchema);
 
   const loadAdmins = useCallback(async () => {
     try {
@@ -162,7 +162,7 @@ export function AdminsTab({ adminRequest, currentAdmin }: { adminRequest: AdminR
             {currentAdmin?.role === "super_admin" && a.id !== currentAdmin.id && (
               <div className="flex justify-end pt-2 border-t border-border">
                 <Button size="sm" variant="outline" className="text-xs rounded-[10px] text-[hsl(var(--destructive))] hover:bg-[hsl(var(--destructive)/0.08)] cursor-pointer bg-[hsl(var(--card))] border-[hsl(var(--border))]" onClick={() => deleteAdmin(a.id)}>
-                  <Trash2 className="h-3.5 w-3.5 mr-1" />
+                  <Trash className="h-3.5 w-3.5 mr-1" />
                   Remove Admin
                 </Button>
               </div>
@@ -173,8 +173,12 @@ export function AdminsTab({ adminRequest, currentAdmin }: { adminRequest: AdminR
 
       {/* Create Admin Dialog Form */}
       {showAddAdmin && (
-        <Modal open onClose={() => setShowAddAdmin(false)} title="Register Administrative Account" className="max-w-lg max-h-[85vh] overflow-y-auto">
-          <form onSubmit={handleCreateAdmin} className="space-y-4">
+        <Dialog open onOpenChange={(open) => { if (!open) { setShowAddAdmin(false); clearErrors(); } }}>
+          <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Register Administrative Account</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleCreateAdmin} className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-[13px] font-semibold text-muted-foreground">User ID *</label>
@@ -243,7 +247,8 @@ export function AdminsTab({ adminRequest, currentAdmin }: { adminRequest: AdminR
                 Save & Create Account
               </Button>
             </form>
-        </Modal>
+          </DialogContent>
+        </Dialog>
       )}
 
     </div>

@@ -28,6 +28,13 @@ import { cn } from "@/lib/utils";
 import { shellTitleFromPath, shellSubtitle } from "@/lib/helpers";
 import type { MainTab } from "@/types";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle
+} from "@/components/ui/dialog";
 import { useState, useEffect } from "react";
 import { useAuthContext } from "@/contexts/AuthContext";
 import { useNotificationStore } from "@/stores/notificationStore";
@@ -142,6 +149,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     localStorage.setItem("ccrm-accent", accent);
   }, [accent]);
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
+  const signOutOpen = useUIStore((st) => st.signOutOpen);
+  const setSignOutOpen = useUIStore((st) => st.setSignOutOpen);
 
   const activeTab = pathToTab[pathname] || (pathname === "/admin" ? ("admin" as MainTab) : "chat");
 
@@ -213,27 +222,6 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         </button>
       </div>
 
-      <div
-        className={cn(
-          "flex items-center gap-2 mx-1 mt-3.5 mb-1.5 px-2.5 py-2 border border-border rounded-[var(--radius-ctrl)] bg-surface text-[12.5px] font-bold",
-          collapsed && "hidden"
-        )}
-      >
-        <Storefront
-          weight="regular"
-          size={15}
-          className="text-primary w-[15px] h-[15px]"
-        />
-        <span className={cn(collapsed && "hidden")}>
-          {role === "business" ? "Business" : role === "customer" ? "Customer" : "Admin"}
-        </span>
-        <CaretDown
-          weight="regular"
-          className="text-faint ml-auto"
-          size={14}
-        />
-      </div>
-
       {navSections.map((section) => (
         <div key={section.group}>
           <div
@@ -263,20 +251,20 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                 )
               )}
               <span className={cn(collapsed && "hidden")}>{tabLabel[tab]}</span>
-              {tab === "chat" && conversations.length > 0 && (
+              {tab === "chat" && unreadMessagesCount > 0 && (
                 <span
                   className={cn(
-                    "bg-primary text-on-primary text-[10.5px] font-extrabold rounded-full py-0.5 px-[7px] ml-auto",
+                    "bg-primary text-on-primary text-[10.5px] font-extrabold rounded-full px-2.5 py-1.25 ml-auto",
                     collapsed && "hidden"
                   )}
                 >
-                  {conversations.length}
+                  {unreadMessagesCount}
                 </span>
               )}
               {tab === "notifications" && unreadNotificationCount > 0 && (
                 <span
                   className={cn(
-                    "bg-primary text-on-primary text-[10.5px] font-extrabold rounded-full py-0.5 px-[7px] ml-auto",
+                    "bg-primary text-on-primary text-[10.5px] font-extrabold rounded-full px-2.5 py-1.25  ml-auto",
                     collapsed && "hidden"
                   )}
                 >
@@ -429,9 +417,9 @@ export default function DashboardShell({ children }: { children: React.ReactNode
               {renderNavIcon(tab, "text-[22px] transition-colors")}
               <span>{tabLabel[tab]}</span>
               {activeTab === tab && <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-primary" aria-hidden="true" />}
-              {tab === "chat" && conversations.length > 0 && (
+              {tab === "chat" && unreadMessagesCount > 0 && (
                 <span className="absolute top-2 left-1/2 ml-2 min-w-[15px] h-[15px] rounded-full bg-danger text-white text-[8px] font-extrabold flex items-center justify-center px-1 leading-none">
-                  {conversations.length}
+                  {unreadMessagesCount}
                 </span>
               )}
             </button>

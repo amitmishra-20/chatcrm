@@ -7,7 +7,7 @@ import {
   CaretLeft,
   CaretRight,
 } from "@phosphor-icons/react";
-import { Modal } from "@/components/ui/modal";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatToLocaleDateString } from "@/utils/timezone";
@@ -222,13 +222,12 @@ export default function DuePaymentRemindersMatrix({
       )}
 
       {selectedCustomer && (
-        <Modal
-          open
-          onClose={() => setSelectedCustomer(null)}
-          title="Send Payment Reminder"
-          className="max-w-lg flex flex-col max-h-[90vh]"
-        >
-          <p className="-mt-3 mb-3 text-xs text-muted">{selectedCustomer.customer_name}</p>
+        <Dialog open onOpenChange={(open) => { if (!open) setSelectedCustomer(null); }}>
+          <DialogContent className="sm:max-w-lg flex flex-col max-h-[90vh]">
+            <DialogHeader>
+              <DialogTitle>Send Payment Reminder</DialogTitle>
+            </DialogHeader>
+          <p className="-mt-2 text-xs text-muted">{selectedCustomer.customer_name}</p>
 
             <div className="flex-1 overflow-y-auto flex flex-col gap-3.5">
               <div className="grid grid-cols-2 gap-3 p-3 bg-bg rounded-[14px] border border-border">
@@ -273,8 +272,9 @@ export default function DuePaymentRemindersMatrix({
                 {selectedCustomer.mobile_number || "N/A"}
               </span>
             </div>
-          </div>
-        </Modal>
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

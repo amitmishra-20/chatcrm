@@ -19,9 +19,11 @@ import { ChatHeader } from "./ChatHeader";
 import { MessageBubble } from "./MessageBubble";
 import { ChatComposer } from "./ChatComposer";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { apiRequest, apiUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { isChatHeartbeatContent } from "@/lib/helpers";
 import { formatToLocaleDateString } from "@/utils/timezone";
 import type {
   Conversation,
@@ -147,6 +149,7 @@ export default function ChatHub({
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [highlightId, setHighlightId] = useState<number | string | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -163,6 +166,26 @@ export default function ChatHub({
 
   // Pagination states
   const [visibleLimit, setVisibleLimit] = useState(30);
+
+  // Emoji picker closes on Esc or outside press
+  useEffect(() => {
+    if (!showEmojiPicker) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowEmojiPicker(false);
+    };
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as HTMLElement;
+      if (!t.closest("[data-emoji-picker]") && !t.closest("[aria-label='Insert emoji']")) {
+        setShowEmojiPicker(false);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onDown);
+    };
+  }, [showEmojiPicker]);
 
   // Scroll and camera states
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -216,7 +239,8 @@ export default function ChatHub({
         msg.content !== "__stop_typing__" &&
         !msg.content.startsWith("__seen__:") &&
         !msg.content.startsWith("__delete__:") &&
-        !msg.content.startsWith("__reaction__:")
+        !msg.content.startsWith("__reaction__:") &&
+        !isChatHeartbeatContent(msg.content)
       ) {
         processed.push({
           ...msg,
@@ -523,7 +547,35 @@ export default function ChatHub({
     return m.parsed.text.toLowerCase().includes(searchQuery.toLowerCase());
   });
 
-  const pagedMessages = filteredMessages.slice(-visibleLimit);
+  const [matchIdx, setMatchIdx] = useState(0);
+
+  const gotoMatch = (idx: number) => {
+    const target = filteredMessages[idx];
+    if (!target) return;
+    setHighlightId(target.id);
+    window.setTimeout(() => setHighlightId(null), 2000);
+    requestAnimationFrame(() => {
+      let el = document.getElementById(`msg-${target.id}`);
+      if (!el && visibleLimit < messages.length) {
+        // ponytail: match older than loaded page — expand and retry after paint
+        setVisibleLimit(messages.length);
+        window.setTimeout(() => document.getElementById(`msg-${target.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+        return;
+      }
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  };
+
+  // live: each keystroke jumps to the latest matching message
+  useEffect(() => {
+    if (!searchOpen || !searchQuery.trim() || !filteredMessages.length) return;
+    const idx = filteredMessages.length - 1;
+    setMatchIdx(idx);
+    gotoMatch(idx);
+  }, [searchQuery, searchOpen]);
+
+  // ponytail: keep full thread rendered while searching — matches only drive jump/highlight
+  const pagedMessages = messages.slice(-visibleLimit);
   const pinnedMessages = messages.filter((m) => m.parsed.pinned);
 
   const submitCounterOffer = async (qId: number) => {
@@ -572,7 +624,7 @@ export default function ChatHub({
     <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-surface max-[821px]:absolute max-[821px]:inset-0 max-[821px]:z-3" onDragEnter={handleDrag}>
       {/* Pinned Messages Bar */}
       {pinnedMessages.length > 0 && (
-        <div className="flex items-center gap-2.5 bg-[rgba(180,83,9,.08)] border border-[rgba(180,83,9,.22)] rounded-xl py-[9px] px-3.5 mb-[22px] text-xs text-warning">
+        <div className="shrink-0 flex items-center gap-2.5 bg-[rgba(180,83,9,.08)] border border-[rgba(180,83,9,.22)] rounded-xl py-[9px] px-3.5 mb-[22px] text-xs text-warning">
           <PushPin size={14} weight="fill" className="text-[var(--warning)] shrink-0" />
           <span className="font-bold whitespace-nowrap overflow-hidden text-ellipsis">&quot;{pinnedMessages[pinnedMessages.length - 1].parsed.text}&quot;</span>
           <Badge variant="outline" className="ml-auto bg-[rgba(180,83,9,.14)] border border-[rgba(180,83,9,.25)] rounded-full py-0.5 px-2 text-[10.5px] font-extrabold whitespace-nowrap">
@@ -596,28 +648,19 @@ export default function ChatHub({
         onSearchToggle={() => setSearchOpen(!searchOpen)}
         onToggleRecords={onToggleRecords}
         searchOpen={searchOpen}
+        searchQuery={searchQuery}
+        onSearchQueryChange={setSearchQuery}
+        onCloseSearch={() => { setSearchQuery(""); setSearchOpen(false); }}
+        matchCount={filteredMessages.length}
+        matchIndex={Math.min(matchIdx, Math.max(filteredMessages.length - 1, 0))}
+        onMatchPrev={() => { const n = (matchIdx - 1 + filteredMessages.length) % filteredMessages.length; setMatchIdx(n); gotoMatch(n); }}
+        onMatchNext={() => { const n = (matchIdx + 1) % filteredMessages.length; setMatchIdx(n); gotoMatch(n); }}
       />
-
-      {/* In-chat Search Drawer */}
-      {searchOpen && (
-        <div className="border-b border-border py-2.5 px-6 bg-surface-2 flex items-center gap-2.5 shrink-0">
-          <MagnifyingGlass size={14} className="text-[var(--faint)] shrink-0" />
-          <input
-            placeholder="Search chat history…"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="flex-1 h-[34px] border border-border rounded-[var(--radius-ctrl)] px-3 text-[12.5px] bg-surface outline-none text-text placeholder:text-faint focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)]"
-          />
-          <button className="inline-flex items-center justify-center w-7 h-7 rounded-lg hover:bg-surface-2 transition-colors text-muted" onClick={() => { setSearchQuery(""); setSearchOpen(false); }}>
-            <X size={14} />
-          </button>
-        </div>
-      )}
 
       {/* Thread Body / Message Area */}
       <div
         ref={scrollContainerRef}
-        className="flex-1 overflow-y-auto pt-5 px-7 pb-2.5 bg-gradient-to-b from-bg to-surface-2"
+        className="flex-1 min-h-0 overflow-y-auto pt-5 px-7 pb-2.5 bg-gradient-to-b from-bg to-surface-2"
         role="log"
         aria-live="polite"
         aria-label="Conversation messages"
@@ -631,7 +674,8 @@ export default function ChatHub({
             messages={pagedMessages}
             visibleLimit={visibleLimit}
             onLoadMore={() => setVisibleLimit((prev) => prev + 30)}
-            filteredCount={filteredMessages.length}
+            filteredCount={messages.length}
+            highlightId={highlightId}
             currentUser={currentUser}
             chatLoading={chatLoading}
             quotations={quotations}
@@ -751,16 +795,12 @@ export default function ChatHub({
 
       {/* Forward Message Modal */}
       {forwardModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-5" onClick={(e) => { if (e.target === e.currentTarget) { setForwardModalOpen(false); setForwardMessage(null); } }}>
-          <div className="absolute inset-0 bg-[rgba(23,26,32,0.5)] backdrop-blur-[8px]" />
-          <div className="relative z-10 w-full max-w-lg rounded-[18px] bg-surface border border-border shadow-lg overflow-hidden">
-            <div className="flex items-start justify-between gap-4 px-[22px] py-[18px] border-b border-border">
-              <b className="text-[14.5px] font-bold">Forward Message</b>
-              <button className="w-9 h-9 inline-flex items-center justify-center rounded-[9px] text-muted transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => { setForwardModalOpen(false); setForwardMessage(null); }}>
-                <X size={16} weight="bold" />
-              </button>
-            </div>
-            <div className="px-[22px] py-[14px] pb-5 max-h-60 overflow-y-auto flex flex-col gap-2">
+        <Dialog open onOpenChange={(open) => { if (!open) { setForwardModalOpen(false); setForwardMessage(null); } }}>
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="text-[14.5px] font-bold">Forward Message</DialogTitle>
+            </DialogHeader>
+            <div className="max-h-60 overflow-y-auto flex flex-col gap-2">
               {conversations.map((c) => (
                 <button
                   key={c.conversation_id}
@@ -772,21 +812,17 @@ export default function ChatHub({
                 </button>
               ))}
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
 
       {/* Camera Capture Modal overlay */}
       {cameraActive && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-5" onClick={(e) => { if (e.target === e.currentTarget) stopCamera(); }}>
-          <div className="absolute inset-0 bg-[rgba(23,26,32,0.5)] backdrop-blur-[8px]" />
-          <div className="relative z-10 w-full max-w-lg rounded-[18px] bg-surface border border-border shadow-lg overflow-hidden">
-            <div className="flex items-start justify-between gap-4 px-[22px] py-[18px] border-b border-border">
-              <b className="text-[14.5px] font-bold">Camera Capture</b>
-              <button type="button" className="w-9 h-9 inline-flex items-center justify-center rounded-[9px] text-muted transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={stopCamera}>
-                <X size={16} weight="bold" />
-              </button>
-            </div>
+        <Dialog open onOpenChange={(open) => { if (!open) stopCamera(); }}>
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="text-[14.5px] font-bold">Camera Capture</DialogTitle>
+            </DialogHeader>
             <div className="px-[22px] py-[14px] pb-5 flex flex-col items-center gap-4">
               <div className="relative w-full aspect-video bg-black rounded-[14px] overflow-hidden border border-border">
                 <video ref={videoRef} autoPlay playsInline className="w-full h-full object-cover" />
@@ -800,8 +836,8 @@ export default function ChatHub({
                 </button>
               </div>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

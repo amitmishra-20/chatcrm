@@ -11,14 +11,16 @@ import {
   Trash,
   X,
 } from "@phosphor-icons/react";
-import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { useAppContext } from "@/contexts/AppContext";
+import { useAuthContext } from "@/contexts/AuthContext";
+import { useProductsContext } from "@/contexts/ProductsContext";
+import { useQuotationsContext } from "@/contexts/QuotationsContext";
 import { formatCurrency, statusTone } from "@/lib/helpers";
 import type { ChatSearchUser, Offer, Product, Quotation, QuoteLine, User } from "@/types";
 import { quotationSchema } from "@/lib/validation";
@@ -47,8 +49,54 @@ function getInitials(name: string): string {
 }
 
 export default function QuotationsTab() {
-  const ctx = useAppContext();
-  const { errors: quoteErrors, validate: quoteValidate, validateField: quoteValidateField } = useFormValidation(quotationSchema);
+  const { currentUser, role } = useAuthContext();
+  const { activeProducts } = useProductsContext();
+  const {
+    addLine,
+    confirmOrderFromQuotation,
+    deliveryAddressByQuotation,
+    filteredQuotations,
+    finalizeOffer,
+    loadOffers,
+    offerAmount,
+    offerComment,
+    offersByQuotation,
+    openedOfferPanel,
+    placeCounterOffer,
+    quotationDownloadUrl,
+    quotationFilter,
+    quoteCreationMode,
+    quoteCustomerQuery,
+    quoteCustomerResults,
+    quoteDiscount,
+    quoteExtMobile,
+    quoteExtName,
+    quoteLines,
+    quoteShipping,
+    quoteValidity,
+    removeLine,
+    saveQuotation,
+    searchQuotationCustomers,
+    selectedQuoteCustomer,
+    setDeliveryAddressByQuotation,
+    setOfferAmount,
+    setOfferComment,
+    setOpenedOfferPanel,
+    setQuotationFilter,
+    setQuoteCreationMode,
+    setQuoteCustomerQuery,
+    setQuoteCustomerResults,
+    setQuoteDiscount,
+    setQuoteExtMobile,
+    setQuoteExtName,
+    setQuoteLines,
+    setQuoteShipping,
+    setQuoteValidity,
+    setSelectedQuoteCustomer,
+    shareQuotationViaEmail,
+    updateLine,
+  } = useQuotationsContext();
+  const { errors: quoteErrors, validate: quoteValidate, validateField: quoteValidateField, clearErrors: clearQuoteErrors } = useFormValidation(quotationSchema);
 
   const [quoteModalOpen, setQuoteModalOpen] = React.useState(false);
   const [emailInputOpen, setEmailInputOpen] = React.useState<Record<number, boolean>>({});
@@ -56,8 +104,8 @@ export default function QuotationsTab() {
   const [emailSending, setEmailSending] = React.useState<Record<number, boolean>>({});
 
   const copyShareableLink = (qId: number) => {
-    if (ctx.quotationDownloadUrl) {
-      navigator.clipboard.writeText(ctx.quotationDownloadUrl(qId));
+    if (quotationDownloadUrl) {
+      navigator.clipboard.writeText(quotationDownloadUrl(qId));
       toast.success("Public shareable link copied to clipboard!");
     }
   };
@@ -70,8 +118,8 @@ export default function QuotationsTab() {
     }
     setEmailSending((prev) => ({ ...prev, [qId]: true }));
     try {
-      if (ctx.shareQuotationViaEmail) {
-        await ctx.shareQuotationViaEmail(qId, email);
+      if (shareQuotationViaEmail) {
+        await shareQuotationViaEmail(qId, email);
       }
       setEmailInputOpen((prev) => ({ ...prev, [qId]: false }));
     } catch {
@@ -83,7 +131,7 @@ export default function QuotationsTab() {
 
   /* ── Metrics ── */
   const metrics = React.useMemo(() => {
-    let totalCount = ctx.filteredQuotations.length;
+    let totalCount = filteredQuotations.length;
     let totalValue = 0;
     let acceptedCount = 0;
     let acceptedValue = 0;
@@ -95,7 +143,7 @@ export default function QuotationsTab() {
     let rejected = 0;
     let counterOffer = 0;
 
-    ctx.filteredQuotations.forEach((q) => {
+    filteredQuotations.forEach((q) => {
       totalValue += q.total_value || 0;
       const status = (q.status || "").toLowerCase();
 
@@ -124,7 +172,7 @@ export default function QuotationsTab() {
       conversionRate,
       statusCounts: { sent, viewed, accepted, rejected, counterOffer },
     };
-  }, [ctx.filteredQuotations]);
+  }, [filteredQuotations]);
 
   /* ── Segmented-control tab counts ── */
   const segCounts = React.useMemo(() => {
@@ -133,7 +181,7 @@ export default function QuotationsTab() {
     let acceptedActive = 0;
     let expired = 0;
 
-    ctx.filteredQuotations.forEach((q) => {
+    filteredQuotations.forEach((q) => {
       const s = (q.status || "").toLowerCase();
       if (s === "draft") draft += 1;
       else if (s === "sent" || s === "viewed" || s === "counter_offer" || s === "negotiating") sentActive += 1;
@@ -142,7 +190,7 @@ export default function QuotationsTab() {
     });
 
     return { draft, sent: sentActive, accepted: acceptedActive, expired };
-  }, [ctx.filteredQuotations]);
+  }, [filteredQuotations]);
 
   /* ── Map filter → actual statuses for filtering ── */
   const segToStatuses = (seg: string): string[] => {
@@ -156,10 +204,10 @@ export default function QuotationsTab() {
   };
 
   const displayQuotations = React.useMemo(() => {
-    if (ctx.quotationFilter === "all") return ctx.filteredQuotations;
-    const statuses = segToStatuses(ctx.quotationFilter);
-    return ctx.filteredQuotations.filter((q) => statuses.includes(q.status));
-  }, [ctx.filteredQuotations, ctx.quotationFilter]);
+    if (quotationFilter === "all") return filteredQuotations;
+    const statuses = segToStatuses(quotationFilter);
+    return filteredQuotations.filter((q) => statuses.includes(q.status));
+  }, [filteredQuotations, quotationFilter]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -231,11 +279,11 @@ export default function QuotationsTab() {
             key={key}
             className={cn(
               "py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text",
-              ctx.quotationFilter === key && "bg-surface text-text shadow-sm"
+              quotationFilter === key && "bg-surface text-text shadow-sm"
             )}
-            onClick={() => ctx.setQuotationFilter(key)}
+            onClick={() => setQuotationFilter(key)}
           >
-            {key.charAt(0).toUpperCase() + key.slice(1)} <b>{key === "all" ? ctx.filteredQuotations.length : segCounts[key as keyof typeof segCounts]}</b>
+            {key.charAt(0).toUpperCase() + key.slice(1)} <b>{key === "all" ? filteredQuotations.length : segCounts[key as keyof typeof segCounts]}</b>
           </button>
         ))}
         </div>
@@ -311,15 +359,15 @@ export default function QuotationsTab() {
                           size="icon-sm"
                           title="View quotation"
                           onClick={() => {
-                            ctx.setOpenedOfferPanel(ctx.openedOfferPanel === q.id ? null : q.id);
-                            if (ctx.openedOfferPanel !== q.id) ctx.loadOffers(q.id);
+                            setOpenedOfferPanel(openedOfferPanel === q.id ? null : q.id);
+                            if (openedOfferPanel !== q.id) loadOffers(q.id);
                           }}
                         >
                           <FileText size={14} weight="bold" />
                         </Button>
-                        {ctx.quotationDownloadUrl && (
+                        {quotationDownloadUrl && (
                           <a
-                            href={ctx.quotationDownloadUrl(q.id)}
+                            href={quotationDownloadUrl(q.id)}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center justify-center h-[30px] w-[30px] rounded-[9px] text-text-2 hover:bg-surface-2 hover:text-text transition-all"
@@ -445,7 +493,7 @@ export default function QuotationsTab() {
 
       {/* ── Expanded Detail Panel (card below table for expanded quotation view) ── */}
       {displayQuotations.map((q) => {
-        if (ctx.openedOfferPanel !== q.id) return null;
+        if (openedOfferPanel !== q.id) return null;
         return (
           <div key={`detail-${q.id}`} className="bg-surface border border-border rounded-[var(--radius-card)] shadow-sm animate-slide-down p-5">
             <div className="flex items-center justify-between mb-4">
@@ -500,10 +548,10 @@ export default function QuotationsTab() {
             {/* Action buttons */}
             <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-border">
               <div className="flex items-center gap-2.5">
-                {ctx.quotationDownloadUrl && (
+                {quotationDownloadUrl && (
                   <Button variant="outline" size="sm" asChild>
                     <a
-                      href={ctx.quotationDownloadUrl(q.id)}
+                      href={quotationDownloadUrl(q.id)}
                       target="_blank"
                       rel="noreferrer"
                     >
@@ -559,8 +607,8 @@ export default function QuotationsTab() {
             {/* Offers / Negotiation Panel */}
             <div className="mt-4 p-3.5 bg-surface-2 rounded-[10px] border border-border">
               <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mb-2.5">Negotiation</div>
-              {ctx.offersByQuotation[q.id]?.length ? (
-                ctx.offersByQuotation[q.id].map((off) => (
+              {offersByQuotation[q.id]?.length ? (
+                offersByQuotation[q.id].map((off) => (
                   <div key={off.id} className="flex justify-between items-center text-[13px] py-2.5 border-b border-border">
                     <div>
                       <span className="font-bold">{off.sender_name}</span>
@@ -569,8 +617,8 @@ export default function QuotationsTab() {
                     </div>
                     <div className="flex items-center gap-2.5">
                       <span className="tabular-nums font-semibold">{formatCurrency(off.proposed_amount)}</span>
-                      {off.sender_id !== ctx.currentUser?.id && q.status !== "accepted" && q.status !== "converted_to_order" && (
-                        <Button size="sm" onClick={() => ctx.finalizeOffer(q.id, off.id)}>
+                      {off.sender_id !== currentUser?.id && q.status !== "accepted" && q.status !== "converted_to_order" && (
+                        <Button size="sm" onClick={() => finalizeOffer(q.id, off.id)}>
                           Finalize
                         </Button>
                       )}
@@ -587,37 +635,37 @@ export default function QuotationsTab() {
                     type="number"
                     placeholder="Counter value"
                     className="w-[160px] h-9 text-xs"
-                    value={ctx.offerAmount[q.id] || ""}
-                    onChange={(e) => ctx.setOfferAmount({ ...ctx.offerAmount, [q.id]: Number(e.target.value) })}
+                    value={offerAmount[q.id] || ""}
+                    onChange={(e) => setOfferAmount({ ...offerAmount, [q.id]: Number(e.target.value) })}
                   />
                   <Input
                     placeholder="Comment"
                     className="w-[200px] h-9 text-xs"
-                    value={ctx.offerComment[q.id] || ""}
-                    onChange={(e) => ctx.setOfferComment({ ...ctx.offerComment, [q.id]: e.target.value })}
+                    value={offerComment[q.id] || ""}
+                    onChange={(e) => setOfferComment({ ...offerComment, [q.id]: e.target.value })}
                   />
-                  <Button size="sm" onClick={() => ctx.placeCounterOffer(q.id)}>Send Offer</Button>
+                  <Button size="sm" onClick={() => placeCounterOffer(q.id)}>Send Offer</Button>
                 </div>
               )}
             </div>
 
             {/* Convert to Order */}
-            {["sent", "viewed", "counter_offer", "negotiating", "accepted"].includes(q.status) && (ctx.role === "customer" || (ctx.role === "business" && !q.has_negotiation)) && (
+            {["sent", "viewed", "counter_offer", "negotiating", "accepted"].includes(q.status) && (role === "customer" || (role === "business" && !q.has_negotiation)) && (
               <div className="mt-4 pt-3.5 border-t border-border">
                 <div className="text-xs font-bold mb-2">Convert Quotation to Order</div>
                 <div className="flex gap-2 items-center">
                   <Input
                     placeholder="Enter Delivery Address"
                     className="flex-1 h-9 text-xs"
-                    value={ctx.deliveryAddressByQuotation[q.id] || ""}
-                    onChange={(e) => ctx.setDeliveryAddressByQuotation({
-                      ...ctx.deliveryAddressByQuotation,
+                    value={deliveryAddressByQuotation[q.id] || ""}
+                    onChange={(e) => setDeliveryAddressByQuotation({
+                      ...deliveryAddressByQuotation,
                       [q.id]: e.target.value,
                     })}
                   />
                   <Button
                     size="sm"
-                    onClick={() => ctx.confirmOrderFromQuotation(q.id, ctx.deliveryAddressByQuotation[q.id])}
+                    onClick={() => confirmOrderFromQuotation(q.id, deliveryAddressByQuotation[q.id])}
                   >
                     Confirm Order
                   </Button>
@@ -625,7 +673,7 @@ export default function QuotationsTab() {
               </div>
             )}
 
-            {["sent", "viewed", "counter_offer", "negotiating", "accepted"].includes(q.status) && ctx.role === "business" && q.has_negotiation && (
+            {["sent", "viewed", "counter_offer", "negotiating", "accepted"].includes(q.status) && role === "business" && q.has_negotiation && (
               <div className="mt-4 p-3 bg-primary-soft border border-[var(--primary-border)] rounded-[10px] text-center">
                 <p className="text-xs font-semibold text-primary">
                   Awaiting customer order confirmation (negotiation occurred).
@@ -637,51 +685,48 @@ export default function QuotationsTab() {
       })}
 
       {/* ── Create Quotation Modal ── */}
-      {ctx.role === "business" && quoteModalOpen && createPortal(
-        <div className="fixed inset-0 z-[500] flex p-5 items-center justify-center bg-[rgba(20,22,27,0.5)]" onClick={(e) => { if (e.target === e.currentTarget) setQuoteModalOpen(false); }}>
-          <div className="bg-surface border border-border rounded-[18px] w-full min-w-0 max-w-[430px] shadow-lg overflow-hidden animate-[riseIn_0.18s_ease_both] max-h-[85vh] flex flex-col">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-border">
-              <b>Create Quotation</b>
-              <button className="p-1.5 rounded-lg hover:bg-surface-2 transition-colors text-muted cursor-pointer border-none bg-transparent" onClick={() => setQuoteModalOpen(false)}>
-                <X size={16} weight="bold" />
-              </button>
-            </div>
+      {role === "business" && quoteModalOpen && (
+        <Dialog open onOpenChange={(open) => { if (!open) { setQuoteModalOpen(false); clearQuoteErrors(); } }}>
+          <DialogContent className="sm:max-w-[430px] max-h-[85vh] flex flex-col p-0 gap-0 overflow-hidden">
+            <DialogHeader className="px-5 py-4 border-b border-border">
+              <DialogTitle className="font-bold">Create Quotation</DialogTitle>
+            </DialogHeader>
 
             <div className="p-5 overflow-y-auto flex-1">
-              <form onSubmit={(e) => { e.preventDefault(); const ok = quoteValidate({ creationMode: ctx.quoteCreationMode || "registered", selectedCustomer: ctx.selectedQuoteCustomer, extName: ctx.quoteExtName || "", extMobile: ctx.quoteExtMobile || "", lines: ctx.quoteLines.map(l => ({ productId: l.productId || null, quantity: l.quantity || 1 })), discount: ctx.quoteDiscount || 0, shipping: ctx.quoteShipping || 0, validity: ctx.quoteValidity || "" }); if (!ok) return; ctx.saveQuotation(e); setQuoteModalOpen(false); }} className="flex flex-col gap-3">
+              <form onSubmit={(e) => { e.preventDefault(); const ok = quoteValidate({ creationMode: quoteCreationMode || "registered", selectedCustomer: selectedQuoteCustomer, extName: quoteExtName || "", extMobile: quoteExtMobile || "", lines: quoteLines.map(l => ({ productId: l.productId || null, quantity: l.quantity || 1 })), discount: quoteDiscount || 0, shipping: quoteShipping || 0, validity: quoteValidity || "" }); if (!ok) return; saveQuotation(e); setQuoteModalOpen(false); }} className="flex flex-col gap-3">
 
                 {/* Customer mode toggle */}
                 <div className="flex gap-1">
-                  <Button type="button" variant={ctx.quoteCreationMode === "registered" ? "default" : "outline"} size="sm" className="h-6 px-2 text-[11px] rounded-md" onClick={() => ctx.setQuoteCreationMode?.("registered")}>Registered</Button>
-                  <Button type="button" variant={ctx.quoteCreationMode === "external" ? "default" : "outline"} size="sm" className="h-6 px-2 text-[11px] rounded-md" onClick={() => ctx.setQuoteCreationMode?.("external")}>WhatsApp</Button>
+                  <Button type="button" variant={quoteCreationMode === "registered" ? "default" : "outline"} size="sm" className="h-6 px-2 text-[11px] rounded-md" onClick={() => setQuoteCreationMode?.("registered")}>Registered</Button>
+                  <Button type="button" variant={quoteCreationMode === "external" ? "default" : "outline"} size="sm" className="h-6 px-2 text-[11px] rounded-md" onClick={() => setQuoteCreationMode?.("external")}>WhatsApp</Button>
                 </div>
 
-                {ctx.quoteCreationMode === "registered" ? (
+                {quoteCreationMode === "registered" ? (
                   <>
                     <div>
                       <Label>Customer</Label>
                       <div className="flex gap-1.5">
-                        <Input placeholder="Username or email" value={ctx.quoteCustomerQuery} onChange={(e) => ctx.setQuoteCustomerQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); ctx.searchQuotationCustomers(); } }} />
-                        <Button type="button" onClick={ctx.searchQuotationCustomers}>Search</Button>
+                        <Input placeholder="Username or email" value={quoteCustomerQuery} onChange={(e) => setQuoteCustomerQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); searchQuotationCustomers(); } }} />
+                        <Button type="button" onClick={searchQuotationCustomers}>Search</Button>
                       </div>
                       <FieldError error={quoteErrors.selectedCustomer} />
                     </div>
 
-                    {ctx.selectedQuoteCustomer && (
+                    {selectedQuoteCustomer && (
                       <div className="flex items-center gap-2 py-[7px] px-[10px] border border-border rounded-lg bg-surface-2">
-                        <div className="w-[26px] h-[26px] rounded-[6px] bg-primary-soft flex items-center justify-center text-primary font-extrabold text-[10px] font-[family-name:var(--font-head)]">{getInitials(ctx.selectedQuoteCustomer.full_name)}</div>
+                        <div className="w-[26px] h-[26px] rounded-[6px] bg-primary-soft flex items-center justify-center text-primary font-extrabold text-[10px] font-[family-name:var(--font-head)]">{getInitials(selectedQuoteCustomer.full_name)}</div>
                         <div className="flex-1 min-w-0">
-                          <div className="text-xs font-bold">{ctx.selectedQuoteCustomer.full_name}</div>
-                          <div className="text-[11px] text-muted">{ctx.selectedQuoteCustomer.email}</div>
+                          <div className="text-xs font-bold">{selectedQuoteCustomer.full_name}</div>
+                          <div className="text-[11px] text-muted">{selectedQuoteCustomer.email}</div>
                         </div>
-                        <Button type="button" variant="ghost" size="icon-xs" className="text-muted" onClick={() => ctx.setSelectedQuoteCustomer(null)}><X size={12} weight="bold" /></Button>
+                        <Button type="button" variant="ghost" size="icon-xs" className="text-muted" onClick={() => setSelectedQuoteCustomer(null)}><X size={12} weight="bold" /></Button>
                       </div>
                     )}
 
-                    {ctx.quoteCustomerResults.length > 0 && (
+                    {quoteCustomerResults.length > 0 && (
                       <div className="border border-border rounded-lg max-h-[90px] overflow-y-auto">
-                        {ctx.quoteCustomerResults.map((u) => (
-                          <button key={u.id} type="button" onClick={() => { ctx.setSelectedQuoteCustomer(u); ctx.setQuoteCustomerResults([]); }} className={cn("flex items-center gap-2 w-full text-left py-1.5 px-[10px] text-xs cursor-pointer bg-transparent border-none text-text border-b border-border hover:bg-surface-2 transition-colors")}>
+                        {quoteCustomerResults.map((u) => (
+                          <button key={u.id} type="button" onClick={() => { setSelectedQuoteCustomer(u); setQuoteCustomerResults([]); }} className={cn("flex items-center gap-2 w-full text-left py-1.5 px-[10px] text-xs cursor-pointer bg-transparent border-none text-text border-b border-border hover:bg-surface-2 transition-colors")}>
                             <div className="w-[22px] h-[22px] rounded-[5px] flex items-center justify-center text-white font-extrabold text-[8px] shrink-0" style={{ background: AVATAR_COLORS[hashStr(u.full_name) % AVATAR_COLORS.length] }}>{getInitials(u.full_name)}</div>
                             <span className="font-semibold">{u.full_name}</span>
                             <span className="text-muted ml-auto">{u.email}</span>
@@ -694,12 +739,12 @@ export default function QuotationsTab() {
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
                       <Label>Customer Name *</Label>
-                      <Input placeholder="John Doe" value={ctx.quoteExtName || ""} onChange={(e) => { ctx.setQuoteExtName?.(e.target.value); quoteValidateField("extName", e.target.value); }} />
+                      <Input placeholder="John Doe" value={quoteExtName || ""} onChange={(e) => { setQuoteExtName?.(e.target.value); quoteValidateField("extName", e.target.value); }} />
                       <FieldError error={quoteErrors.extName} />
                     </div>
                     <div>
                       <Label>WhatsApp Number *</Label>
-                      <Input placeholder="+919876543210" value={ctx.quoteExtMobile || ""} onChange={(e) => { ctx.setQuoteExtMobile?.(e.target.value); quoteValidateField("extMobile", e.target.value); }} />
+                      <Input placeholder="+919876543210" value={quoteExtMobile || ""} onChange={(e) => { setQuoteExtMobile?.(e.target.value); quoteValidateField("extMobile", e.target.value); }} />
                       <FieldError error={quoteErrors.extMobile} />
                     </div>
                   </div>
@@ -708,46 +753,46 @@ export default function QuotationsTab() {
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <Label>Discount (INR)</Label>
-                    <Input type="number" value={ctx.quoteDiscount} onChange={(e) => { ctx.setQuoteDiscount(Number(e.target.value)); quoteValidateField("discount", Number(e.target.value)); }} />
+                    <Input type="number" value={quoteDiscount} onChange={(e) => { setQuoteDiscount(Number(e.target.value)); quoteValidateField("discount", Number(e.target.value)); }} />
                     <FieldError error={quoteErrors.discount} />
                   </div>
                   <div>
                     <Label>Shipping (INR)</Label>
-                    <Input type="number" value={ctx.quoteShipping} onChange={(e) => { ctx.setQuoteShipping(Number(e.target.value)); quoteValidateField("shipping", Number(e.target.value)); }} />
+                    <Input type="number" value={quoteShipping} onChange={(e) => { setQuoteShipping(Number(e.target.value)); quoteValidateField("shipping", Number(e.target.value)); }} />
                     <FieldError error={quoteErrors.shipping} />
                   </div>
                 </div>
 
                 <div>
                   <Label>Valid Until</Label>
-                  <Input type="date" value={ctx.quoteValidity} onChange={(e) => { ctx.setQuoteValidity(e.target.value); quoteValidateField("validity", e.target.value); }} />
+                  <Input type="date" value={quoteValidity} onChange={(e) => { setQuoteValidity(e.target.value); quoteValidateField("validity", e.target.value); }} />
                   <FieldError error={quoteErrors.validity} />
                 </div>
 
                 <div className="border-t border-border pt-2.5">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-extrabold uppercase tracking-[0.06em] text-muted">Items</span>
-                    <Button type="button" variant="outline" size="sm" className="h-6 px-2 text-[11px] rounded-md" onClick={() => ctx.addLine(ctx.setQuoteLines)}><Plus size={12} weight="bold" /> Add</Button>
+                    <Button type="button" variant="outline" size="sm" className="h-6 px-2 text-[11px] rounded-md" onClick={() => addLine(setQuoteLines)}><Plus size={12} weight="bold" /> Add</Button>
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    {ctx.quoteLines.map((line, idx) => (
+                    {quoteLines.map((line, idx) => (
                       <div key={idx} className="flex gap-1.5 items-center">
                         <select
                           className="flex-1 h-8 rounded-md border border-border bg-surface px-3 py-1.5 text-[11px] outline-none focus:ring-2 focus:ring-ring"
                           value={line.productId}
-                          onChange={(e) => ctx.updateLine(idx, { productId: e.target.value }, ctx.setQuoteLines)}
+                          onChange={(e) => updateLine(idx, { productId: e.target.value }, setQuoteLines)}
                         >
                           <option value="">Select product</option>
-                          {ctx.activeProducts.map((p) => (
+                          {activeProducts.map((p) => (
                             <option key={p.id} value={p.id}>{p.name} — {formatCurrency(p.unit_price)}</option>
                           ))}
                         </select>
                         <div className="flex items-center border border-border rounded-[6px] h-8 overflow-hidden shrink-0">
-                          <button type="button" onClick={() => ctx.updateLine(idx, { quantity: Math.max(1, (line.quantity || 1) - 1) }, ctx.setQuoteLines)} className="w-6 h-full flex items-center justify-center border-0 border-r border-border bg-transparent text-muted cursor-pointer text-xs font-bold">−</button>
-                          <input type="number" className="w-8 h-full text-center text-[11px] border-none outline-none font-bold bg-transparent" value={line.quantity || 1} onChange={(e) => ctx.updateLine(idx, { quantity: Math.max(1, Number(e.target.value) || 1) }, ctx.setQuoteLines)} />
-                          <button type="button" onClick={() => ctx.updateLine(idx, { quantity: (line.quantity || 1) + 1 }, ctx.setQuoteLines)} className="w-6 h-full flex items-center justify-center border-0 border-l border-border bg-transparent text-muted cursor-pointer text-xs font-bold">+</button>
+                          <button type="button" onClick={() => updateLine(idx, { quantity: Math.max(1, (line.quantity || 1) - 1) }, setQuoteLines)} className="w-6 h-full flex items-center justify-center border-0 border-r border-border bg-transparent text-muted cursor-pointer text-xs font-bold">−</button>
+                          <input type="number" className="w-8 h-full text-center text-[11px] border-none outline-none font-bold bg-transparent" value={line.quantity || 1} onChange={(e) => updateLine(idx, { quantity: Math.max(1, Number(e.target.value) || 1) }, setQuoteLines)} />
+                          <button type="button" onClick={() => updateLine(idx, { quantity: (line.quantity || 1) + 1 }, setQuoteLines)} className="w-6 h-full flex items-center justify-center border-0 border-l border-border bg-transparent text-muted cursor-pointer text-xs font-bold">+</button>
                         </div>
-                        <Button type="button" variant="ghost" size="icon-xs" className="text-danger shrink-0" onClick={() => ctx.removeLine(idx, ctx.setQuoteLines)}><Trash size={12} weight="bold" /></Button>
+                        <Button type="button" variant="ghost" size="icon-xs" className="text-danger shrink-0" onClick={() => removeLine(idx, setQuoteLines)}><Trash size={12} weight="bold" /></Button>
                       </div>
                     ))}
                   </div>
@@ -758,10 +803,10 @@ export default function QuotationsTab() {
                     <div className="text-[10px] font-extrabold uppercase tracking-[0.06em] text-muted">Total</div>
                     <div className="text-lg font-extrabold font-[family-name:var(--font-head)]">
                       {formatCurrency(
-                        ctx.quoteLines.reduce((sum, l) => {
-                          const p = ctx.activeProducts.find((pp) => String(pp.id) === String(l.productId));
+                        quoteLines.reduce((sum, l) => {
+                          const p = activeProducts.find((pp) => String(pp.id) === String(l.productId));
                           return sum + (p ? p.unit_price * (l.quantity || 1) : 0);
-                        }, 0) - ctx.quoteDiscount + ctx.quoteShipping
+                        }, 0) - quoteDiscount + quoteShipping
                       )}
                     </div>
                   </div>
@@ -769,9 +814,8 @@ export default function QuotationsTab() {
                 </div>
               </form>
             </div>
-          </div>
-        </div>,
-        document.body
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

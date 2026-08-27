@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Search, MessageSquare, FileText, ShoppingCart, ChevronRight, Download } from "@/components/icons";
+import { CaretRight, Chats, Download, FileText, MagnifyingGlass, ShoppingCart } from "@phosphor-icons/react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -57,10 +57,10 @@ export default function CustomerDashboard({
 
   return (
     <div className="space-y-5 rise-in">
-      {/* 1. Global Search */}
+      {/* 1. Global MagnifyingGlass */}
       <form onSubmit={handleSearchSubmit} className="flex gap-2">
         <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-muted-foreground z-10 pointer-events-none" />
+          <MagnifyingGlass className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-muted-foreground z-10 pointer-events-none" />
           <Input
             type="text"
             placeholder="Search items, invoices, order numbers..."
@@ -70,7 +70,7 @@ export default function CustomerDashboard({
           />
         </div>
         <button type="submit" className="border-none rounded-[var(--radius-ctrl)] py-[0.6rem] px-5 sm:px-6 text-on-primary bg-primary cursor-pointer font-bold transition-[background-color,box-shadow] hover:bg-primary-hover hover:shadow-md shrink-0">
-          Search
+          MagnifyingGlass
         </button>
       </form>
 
@@ -80,7 +80,7 @@ export default function CustomerDashboard({
           <Card className="border-border/40 lg:col-span-2 shadow-sm">
             <CardHeader className="pb-3">
               <div className="flex items-center gap-2 text-primary">
-                <MessageSquare className="h-5 w-5" />
+                <Chats className="h-5 w-5" />
                 <CardTitle className="text-lg">Recent Chats</CardTitle>
               </div>
               <CardDescription>Connect instantly with your business relations.</CardDescription>
@@ -103,13 +103,13 @@ export default function CustomerDashboard({
                       {chat.peer_email}
                     </p>
                   </div>
-                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                  <CaretRight className="h-4 w-4 text-muted-foreground" />
                 </div>
               ))}
               {!conversations.length && (
                 <div className="flex flex-col items-center gap-2 py-8 text-center">
                   <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                    <MessageSquare className="h-5 w-5" />
+                    <Chats className="h-5 w-5" />
                   </div>
                   <p className="text-sm font-semibold text-foreground">No active conversations</p>
                   <p className="text-xs text-muted-foreground">Chats with businesses will appear here.</p>

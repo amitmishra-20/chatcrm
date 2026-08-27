@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
+import { useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { apiRequest, apiUrl } from "@/lib/api";
-import { parseError } from "@/lib/helpers";
+import { parseError, isChatHeartbeatContent } from "@/lib/helpers";
 import * as db from "@/utils/db";
 import type { Conversation, MainTab, Message, NotificationItem } from "@/types";
 import type { ToastNotificationItem } from "@/components/features/shell/InAppNotificationToast";
@@ -47,11 +47,11 @@ export function useWebSocket(options: UseWebSocketOptions) {
   const activeRequestConvId = useRef<number | null>(null);
   const reconnectDelay = useRef<number>(1000);
 
-  // Session key change → clear messages or mark unread
-  const [prevChatSessionKey, setPrevChatSessionKey] = useState<string>("");
+  // Session key change → clear messages or mark unread.
+  // ponytail: effect, not the render-phase prev-key pattern — these setters
+  // now write the external chatStore, and store writes during render warn.
   const chatSessionKey = `${token || "none"}:${selectedConversation ?? "none"}`;
-  if (chatSessionKey !== prevChatSessionKey) {
-    setPrevChatSessionKey(chatSessionKey);
+  useEffect(() => {
     if (!token || !selectedConversation) {
       setMessages([]);
     } else {
@@ -61,7 +61,8 @@ export function useWebSocket(options: UseWebSocketOptions) {
         )
       );
     }
-  }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatSessionKey]);
 
   // WebSocket connection + message loading
   useEffect(() => {
@@ -101,10 +102,11 @@ export function useWebSocket(options: UseWebSocketOptions) {
     )
       .then((data) => {
         if (activeRequestConvId.current !== currentConvId) return;
-        messageCache.current[currentConvId] = data;
-        setMessages(data);
+        const clean = Array.isArray(data) ? data.filter((m) => !isChatHeartbeatContent(m.content)) : [];
+        messageCache.current[currentConvId] = clean;
+        setMessages(clean);
         setChatLoading(false);
-        db.saveOfflineMessages(data, currentConvId, token).catch(() => {});
+        db.saveOfflineMessages(clean, currentConvId, token).catch(() => {});
         apiRequest<NotificationItem[]>("/notifications", "GET", undefined, token)
           .then((notifs) => updateNotifications(notifs))
           .catch(() => {});
@@ -136,7 +138,7 @@ export function useWebSocket(options: UseWebSocketOptions) {
 
         heartbeatInterval = setInterval(() => {
           if (ws && ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ type: "ping" }));
+            ws.send("__stop_typing__");
             pongTimeout = setTimeout(() => {
               if (ws && ws.readyState === WebSocket.OPEN) ws.close();
             }, 10000);
@@ -144,10 +146,28 @@ export function useWebSocket(options: UseWebSocketOptions) {
         }, 30000);
       };
 
-      ws.onmessage = (event) => {
-        const msg = JSON.parse(event.data);
+      const markMyMessagesRead = () =>
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.sender_id === currentUser?.id && m.status !== "read"
+              ? { ...m, status: "read", read_at: new Date().toISOString() }
+              : m
+          )
+        );
 
-        if (msg.type === "pong") {
+      ws.onmessage = (event) => {
+        let msg: any;
+        try {
+          msg = JSON.parse(event.data);
+        } catch {
+          // ponytail: read receipt arrives as a raw frame (__seen__:id or seen:id depending on relay)
+          if (typeof event.data === "string" && /^_{0,2}seen/.test(event.data)) {
+            markMyMessagesRead();
+          }
+          return;
+        }
+
+        if (msg.type === "pong" || msg.content === "__typing__" || msg.content === "__stop_typing__") {
           if (pongTimeout) { clearTimeout(pongTimeout); pongTimeout = null; }
           return;
         }
@@ -161,6 +181,11 @@ export function useWebSocket(options: UseWebSocketOptions) {
           } else {
             setOnlineUsers((prev) => prev.filter((id) => id !== msg.user_id));
           }
+          return;
+        }
+        // ponytail: peer signals read via raw seen/__seen__ content (not typed JSON) — flip our ticks now
+        if (/^_{0,2}seen/.test(msg.content ?? "")) {
+          markMyMessagesRead();
           return;
         }
         if (msg.type === "read_ack") {
@@ -209,6 +234,10 @@ export function useWebSocket(options: UseWebSocketOptions) {
             }
             return next;
           });
+          return;
+        }
+
+        if (isChatHeartbeatContent(msg.content)) {
           return;
         }
 
