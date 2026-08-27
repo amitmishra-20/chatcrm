@@ -164,60 +164,60 @@ export default function QuotationsTab() {
   return (
     <div className="flex flex-col gap-5">
       {/* ── KPI Grid ── */}
-      <div className="grid grid-cols-4 gap-5 max-xl:grid-cols-2 max-lg:grid-cols-1">
-        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden">
+      <div className="grid grid-cols-4 gap-5 max-xl:grid-cols-2 max-lg:grid-cols-2 [&>div]:max-sm:p-4 max-sm:gap-3">
+        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
           <div className="flex justify-between items-center">
-            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-primary-soft text-primary">
+            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-primary-soft text-primary">
               <FileText size={18} weight="fill" />
             </span>
             {metrics.pendingCount > 0 && (
-              <span className="inline-flex items-center gap-1 text-[11.5px] font-extrabold text-success"><TrendUp size={12} weight="fill" /> +{metrics.pendingCount}</span>
+              <span className="inline-flex items-center gap-1 text-[11.5px] font-extrabold text-success max-sm:hidden"><TrendUp size={12} weight="fill" /> +{metrics.pendingCount}</span>
             )}
           </div>
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Total quotes</div>
-          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums">{metrics.totalCount}</div>
-          <p className="text-muted text-[12.5px] mt-1.5">
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">Total quotes</div>
+          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{metrics.totalCount}</div>
+          </div><p className="text-muted text-[12.5px] mt-1.5 max-sm:text-[11.5px] max-sm:mt-1">
             {formatCurrency(metrics.totalValue)} total value
           </p>
         </div>
 
-        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden">
+        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
           <div className="flex justify-between items-center">
-            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-warning-soft text-warning">
+            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-warning-soft text-warning">
               <PaperPlaneTilt size={18} weight="fill" />
             </span>
           </div>
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Sent</div>
-          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums">
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">Sent</div>
+          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">
             {metrics.statusCounts.sent + metrics.statusCounts.viewed + metrics.statusCounts.counterOffer}
           </div>
-          <p className="text-muted text-[12.5px] mt-1.5">awaiting reply</p>
+          </div><p className="text-muted text-[12.5px] mt-1.5 max-sm:text-[11.5px] max-sm:mt-1">awaiting reply</p>
         </div>
 
-        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden">
+        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
           <div className="flex justify-between items-center">
-            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-success-soft text-success">
+            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-success-soft text-success">
               <CheckCircle size={18} weight="fill" />
             </span>
           </div>
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Accepted</div>
-          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums text-success">
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">Accepted</div>
+          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums max-sm:text-[20px] text-success max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">
             {metrics.acceptedCount}
           </div>
-          <p className="text-muted text-[12.5px] mt-1.5">
+          </div><p className="text-muted text-[12.5px] mt-1.5 max-sm:text-[11.5px] max-sm:mt-1">
             {formatCurrency(metrics.acceptedValue)} won
           </p>
         </div>
 
-        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden">
+        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
           <div className="flex justify-between items-center">
-            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-accent-soft text-accent">
+            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-accent-soft text-accent">
               <TrendUp size={18} weight="fill" />
             </span>
           </div>
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Conversion</div>
-          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums">{metrics.conversionRate}%</div>
-          <p className="text-muted text-[12.5px] mt-1.5">
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">Conversion</div>
+          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{metrics.conversionRate}%</div>
+          </div><p className="text-muted text-[12.5px] mt-1.5 max-sm:text-[11.5px] max-sm:mt-1">
             {metrics.acceptedCount} of {metrics.totalCount} accepted
           </p>
         </div>
@@ -242,7 +242,7 @@ export default function QuotationsTab() {
       </div>
 
       {/* ── Table Card ── */}
-      <div className="bg-surface border border-border rounded-[var(--radius-card)] shadow-sm mt-5">
+      <div className="hidden md:block bg-surface border border-border rounded-[var(--radius-card)] shadow-sm mt-5">
         <div className="overflow-x-auto [-webkit-overflow-scrolling:touch]">
           <table className="w-full border-collapse">
             <thead>
@@ -355,6 +355,92 @@ export default function QuotationsTab() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* ── Mobile Card List ── */}
+      <div className="md:hidden flex flex-col gap-3 mt-5">
+        {displayQuotations.map((q) => {
+          const customerName = q.customer_details?.name || `Customer #${q.customer_id}`;
+          const itemCount = q.items?.length || 0;
+          const detailsText = q.validity_date
+            ? `${itemCount} item${itemCount !== 1 ? "s" : ""} · valid until ${q.validity_date}`
+            : `${itemCount} item${itemCount !== 1 ? "s" : ""}`;
+
+          const chipVariant = (() => {
+            const s = (q.status || "").toLowerCase();
+            if (s === "accepted") return "accent" as const;
+            if (s === "sent" || s === "viewed" || s === "counter_offer" || s === "negotiating") return "warning" as const;
+            if (s === "expired" || s === "rejected") return "secondary" as const;
+            if (s === "draft") return "outline" as const;
+            return "secondary" as const;
+          })();
+
+          const chipLabel = (() => {
+            const s = (q.status || "").toLowerCase();
+            if (s === "counter_offer" || s === "negotiating") return "Counter Offer";
+            return q.status.charAt(0).toUpperCase() + q.status.slice(1).toLowerCase();
+          })();
+
+          return (
+            <div key={q.id} className="bg-surface border border-border rounded-[var(--radius-card)] p-[14px] shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-[38px] h-[38px] rounded-full flex items-center justify-center font-extrabold text-[12.5px] text-white shrink-0" style={{ background: getAvatarBg(customerName) }}>
+                    {getInitials(customerName)}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="font-bold text-[13.5px] truncate">{customerName}</div>
+                    <div className="font-mono text-muted text-[11.5px]">{q.quotation_number}</div>
+                  </div>
+                </div>
+                <Badge variant={chipVariant}>{chipLabel}</Badge>
+              </div>
+              <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-border/70 flex-wrap">
+                <span className="text-[11.5px] text-muted min-w-0">{detailsText}</span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="tabular-nums font-bold">{formatCurrency(q.total_value)}</span>
+                  <div className="flex gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      title="View quotation"
+                      onClick={() => {
+                        setOpenedOfferPanel(openedOfferPanel === q.id ? null : q.id);
+                        if (openedOfferPanel !== q.id) loadOffers(q.id);
+                      }}
+                    >
+                      <FileText size={14} weight="bold" />
+                    </Button>
+                    {quotationDownloadUrl && (
+                      <a
+                        href={quotationDownloadUrl(q.id)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center justify-center h-[30px] w-[30px] rounded-[9px] text-text-2 hover:bg-surface-2 hover:text-text transition-all"
+                        title="Download PDF"
+                      >
+                        <PaperPlaneTilt size={14} weight="bold" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+        {displayQuotations.length === 0 && (
+          <div className="bg-surface border border-border rounded-[var(--radius-card)] shadow-sm px-5 py-10 text-center">
+            <div className="flex flex-col items-center gap-2.5">
+              <div className="w-[44px] h-[44px] rounded-full bg-surface-2 flex items-center justify-center text-faint">
+                <FileText size={22} weight="bold" />
+              </div>
+              <p className="font-bold text-[13px]">No quotations yet</p>
+              <p className="text-muted text-xs">
+                Quotes created from conversations will appear here.
+              </p>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ── Expanded Detail Panel (card below table for expanded quotation view) ── */}

@@ -151,17 +151,17 @@ export default function BusinessDashboard() {
   return (
     <div className="rise-in">
       {/* KPI Grid */}
-      <div className="grid grid-cols-[1.35fr_1fr_1fr] gap-5 max-xl:grid-cols-[1fr_1fr] max-lg:grid-cols-1">
-        <div className="bg-surface border border-border rounded-[var(--radius-card)] shadow-sm p-6 relative overflow-hidden max-md:col-span-full">
+      <div className="grid grid-cols-[1.35fr_1fr_1fr] gap-5 max-xl:grid-cols-[1fr_1fr] max-lg:grid-cols-2 [&>div]:max-sm:p-4 max-sm:gap-3">
+        <div className="bg-surface border border-border rounded-[var(--radius-card)] shadow-sm p-6 relative overflow-hidden max-lg:col-span-2"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
           <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted">Total revenue · 30d</div>
           <div className="flex items-center gap-3 mt-2.5">
-            <div className="text-[32px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums">{formatCurrency(dashboard.total_sales || dashboard.total_revenue || 0)}</div>
+            <div className="text-[32px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums max-sm:text-[24px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{formatCurrency(dashboard.total_sales || dashboard.total_revenue || 0)}</div>
             <Badge variant={revenueTrendUp ? "success" : "danger"}>
               {revenueTrendUp ? <TrendUp weight="bold" size={12} /> : <TrendDown weight="bold" size={12} />}
               {revenueTrendText}
             </Badge>
           </div>
-          <p className="text-muted text-[12.5px] mt-2">{prevRevenueLabel}</p>
+          </div><p className="text-muted text-[12.5px] mt-2">{prevRevenueLabel}</p>
           <svg width="180" height="40" viewBox="0 0 220 54" fill="none">
             <path d={sparkArea} fill="url(#spark-rev)" />
             <path d={sparkLine} fill="none" stroke="var(--primary)" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
@@ -174,34 +174,34 @@ export default function BusinessDashboard() {
           </svg>
         </div>
 
-        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden">
+        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
           <div className="flex justify-between items-center">
-            <div className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-success-soft text-success">
+            <div className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-success-soft text-success">
               <ShoppingBag weight="regular" size={16} />
             </div>
-            <span className={cn("inline-flex items-center gap-1 text-[11.5px] font-extrabold", ordersTrend.up ? "text-success" : "text-danger")}>
+            <span className={cn("inline-flex items-center gap-1 text-[11.5px] font-extrabold max-sm:hidden", ordersTrend.up ? "text-success" : "text-danger")}>
               {ordersTrend.up ? <TrendUp weight="bold" size={12} /> : <TrendDown weight="bold" size={12} />}
               {ordersTrend.text}
             </span>
           </div>
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Total orders</div>
-          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] tabular-nums mt-1.5">{dashboard.total_orders || orders.length}</div>
-          <p className="text-muted text-[12.5px] mt-1.5">{dashboard.delivered_orders || 0} delivered this month</p>
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">Total orders</div>
+          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] tabular-nums mt-1.5 max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{dashboard.total_orders || orders.length}</div>
+          </div><p className="text-muted text-[12.5px] mt-1.5 max-sm:text-[11.5px] max-sm:mt-1">{dashboard.delivered_orders || 0} delivered this month</p>
         </div>
 
-        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden">
+        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
           <div className="flex justify-between items-center">
-            <div className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-primary-soft text-primary">
+            <div className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-primary-soft text-primary">
               <Users weight="regular" size={16} />
             </div>
-            <span className={cn("inline-flex items-center gap-1 text-[11.5px] font-extrabold", contactsTrend.up ? "text-success" : "text-danger")}>
+            <span className={cn("inline-flex items-center gap-1 text-[11.5px] font-extrabold max-sm:hidden", contactsTrend.up ? "text-success" : "text-danger")}>
               {contactsTrend.up ? <TrendUp weight="bold" size={12} /> : <TrendDown weight="bold" size={12} />}
               {contactsTrend.text}
             </span>
           </div>
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Active contacts</div>
-          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] tabular-nums mt-1.5">{dashboard.total_customers || conversations.length}</div>
-          <p className="text-muted text-[12.5px] mt-1.5">across your workspace</p>
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">Active contacts</div>
+          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] tabular-nums mt-1.5 max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{dashboard.total_customers || conversations.length}</div>
+          </div><p className="text-muted text-[12.5px] mt-1.5 max-sm:text-[11.5px] max-sm:mt-1">across your workspace</p>
         </div>
       </div>
 

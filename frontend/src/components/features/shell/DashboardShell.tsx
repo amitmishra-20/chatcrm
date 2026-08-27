@@ -9,17 +9,17 @@ import {
   FileText,
   Receipt,
   MagnifyingGlass,
-  DotsThree,
-  Storefront,
   CaretDown,
   Bell,
-  Moon,
-  Sun,
   SidebarSimple,
   UserCircle,
   Plus,
   Download,
-  Upload,
+  SignOut,
+  WarningCircle,
+  ArrowRight,
+  Sun,
+  Moon,
   Checks
 } from "@phosphor-icons/react";
 import type { IconProps } from "@phosphor-icons/react";
@@ -29,20 +29,17 @@ import { shellTitleFromPath, shellSubtitle } from "@/lib/helpers";
 import type { MainTab } from "@/types";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect } from "react";
-import { useAppContext } from "@/contexts/AppContext";
-
-const pathToTab: Record<string, MainTab> = {
-  "/dashboard": "overview",
-  "/chat": "chat",
-  "/profile": "profile",
-  "/products": "products",
-  "/quotations": "quotations",
-  "/orders": "orders",
-  "/invoices": "invoices",
-  "/notifications": "notifications",
-  "/search": "search",
-  "/customers": "customers",
-};
+import { useAuthContext } from "@/contexts/AuthContext";
+import { useNotificationStore } from "@/stores/notificationStore";
+import { useChatStore } from "@/stores/chatStore";
+import { useProductsContext } from "@/contexts/ProductsContext";
+import { useQuotationsContext } from "@/contexts/QuotationsContext";
+import { useOrdersInvoicesContext } from "@/contexts/OrdersInvoicesContext";
+import { useUIContext } from "@/contexts/UIContext";
+import { useUIStore } from "@/stores/uiStore";
+import { AppearanceControls } from "@/components/features/shell/AppearanceControls";
+import { SearchModal } from "@/components/features/shell/SearchModal";
+import { pathToTab } from "@/lib/helpers";
 
 const tabIconMap: Record<MainTab, React.ComponentType<IconProps>> = {
   overview: SquaresFour,
@@ -72,29 +69,78 @@ const tabLabel: Record<MainTab, string> = {
   admin: "Admin",
 };
 
-const mobileTabs: MainTab[] = ["overview", "chat", "orders"];
-const moreSheetItems: MainTab[] = ["products", "quotations", "invoices", "profile"];
+const mobileTabs: MainTab[] = ["overview", "chat", "orders", "search"];
+const moreSheetItems: MainTab[] = ["products", "quotations", "invoices", "customers"];
+
+const sectionLabel: Record<MainTab, string> = {
+  overview: "Core",
+  chat: "Core",
+  profile: "Account",
+  quotations: "Sales",
+  orders: "Sales",
+  invoices: "Sales",
+  notifications: "Account",
+  search: "Search",
+  products: "Sales",
+  customers: "Customers",
+  admin: "Admin",
+};
 
 export default function DashboardShell({ children }: { children: React.ReactNode }) {
-  const {
-    tabs,
-    currentUser,
-    role,
-    notifications,
-    conversations,
-    quotations,
-    orders,
-    signOut,
-    toggleAddProductForm,
-    unreadNotificationCount,
-  } = useAppContext();
+  const { tabs } = useUIContext();
+  const { currentUser, role, signOut } = useAuthContext();
+  const unreadNotificationCount = useNotificationStore(
+    (s) => s.notifications.filter((n) => !n.is_read).length,
+  );
+  const profileOpen = useUIStore((s) => s.profileDropdownOpen);
+  const setProfileDropdownOpen = useUIStore((s) => s.setProfileDropdownOpen);
+  const [searchModalOpen, setSearchModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!profileOpen) return;
+    const closeOnEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setProfileDropdownOpen(false);
+    };
+    document.addEventListener("keydown", closeOnEsc);
+    return () => document.removeEventListener("keydown", closeOnEsc);
+  }, [profileOpen, setProfileDropdownOpen]);
+  const conversations = useChatStore((s) => s.conversations);
+  const selectedConversation = useChatStore((s) => s.selectedConversation);
+  const unreadMessagesCount = conversations.reduce((n, c) => n + (c.unread_count || 0), 0);
+  const { quotations } = useQuotationsContext();
+  const { orders } = useOrdersInvoicesContext();
+  const { toggleAddProductForm } = useProductsContext();
 
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
-  const [darkMode, setDarkMode] = useState(() =>
-    typeof window !== "undefined" && localStorage.getItem("ccrm-mode") === "dark",
-  );
+  // ── Appearance state lives in uiStore; effects here apply it to <html> ──
+  const themeMode = useUIStore((st) => st.themeMode);
+  const setThemeMode = useUIStore((st) => st.setThemeMode);
+  const accent = useUIStore((st) => st.accent);
+  const setAccentState = useUIStore((st) => st.setAccent);
+
+  const darkMode = themeMode === "dark";
+
+  const toggleDark = () => setThemeMode(darkMode ? "light" : "dark");
+
+  useEffect(() => {
+    if (darkMode) {
+      document.documentElement.setAttribute("data-theme", "dark");
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+    }
+    localStorage.setItem("ccrm-theme-mode", themeMode);
+  }, [themeMode, darkMode]);
+
+  useEffect(() => {
+    if (accent) {
+      document.documentElement.setAttribute("data-accent", accent);
+    } else {
+      document.documentElement.removeAttribute("data-accent");
+    }
+    localStorage.setItem("ccrm-accent", accent);
+  }, [accent]);
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
 
   const activeTab = pathToTab[pathname] || (pathname === "/admin" ? ("admin" as MainTab) : "chat");
@@ -108,30 +154,10 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     router.push(path);
   };
 
-  useEffect(() => {
-    const saved = localStorage.getItem("ccrm-mode");
-    if (saved === "dark") {
-      document.documentElement.setAttribute("data-theme", "dark");
-    } else {
-      document.documentElement.removeAttribute("data-theme");
-    }
-  }, []);
-
-  const toggleDark = () => {
-    const next = !darkMode;
-    setDarkMode(next);
-    if (next) {
-      document.documentElement.setAttribute("data-theme", "dark");
-      localStorage.setItem("ccrm-mode", "dark");
-    } else {
-      document.documentElement.removeAttribute("data-theme");
-      localStorage.setItem("ccrm-mode", "light");
-    }
-  };
-
   const isChat = activeTab === "chat";
   const title = shellTitleFromPath(pathname);
   const subtitle = shellSubtitle(activeTab);
+  const pageSection = sectionLabel[activeTab];
 
   const navSections = [
     { group: "Core", items: ["overview", "chat"] as MainTab[] },
@@ -262,47 +288,8 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         </div>
       ))}
 
-      <div
-        className={cn(
-          "mt-auto border-t border-border flex items-center gap-2.5 pt-3 px-2 pb-0.5",
-          collapsed && "justify-center pt-3 pb-0.5"
-        )}
-      >
-        <div
-          className={cn(
-            "w-[30px] h-[30px] rounded-full flex items-center justify-center font-extrabold text-[10.5px] text-white shrink-0",
-            currentUser?.profile_photo_url ? "bg-transparent" : "bg-[var(--primary)]"
-          )}
-        >
-          {currentUser?.profile_photo_url ? (
-            <img
-              src={
-                currentUser.profile_photo_url.startsWith("http")
-                  ? currentUser.profile_photo_url
-                  : apiUrl(currentUser.profile_photo_url)
-              }
-              alt=""
-              className="h-full w-full rounded-full object-cover"
-            />
-          ) : (
-            ((currentUser?.first_name?.[0] || "") + (currentUser?.last_name?.[0] || "")).toUpperCase() || "U"
-          )}
-        </div>
-        {!collapsed && (
-          <div className="min-w-0 flex flex-col leading-[1.35]">
-            <b className="text-[12.5px] block whitespace-nowrap overflow-hidden text-ellipsis">
-              {currentUser?.first_name} {currentUser?.last_name}
-            </b>
-            <small className="text-muted text-[11px] font-semibold">{role}</small>
-          </div>
-        )}
-        {!collapsed && (
-          <CaretDown
-            weight="regular"
-            className="text-faint ml-auto"
-            size={14}
-          />
-        )}
+      <div className="font-[family-name:var(--font-head)] text-[9px] font-extrabold uppercase tracking-[0.2em] text-faint/80 px-2.5 pt-4 pb-1 mt-auto">
+        Operations Console
       </div>
     </aside>
   );
@@ -319,87 +306,98 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         )}
       >
         {!isChat && (
-          <header className="h-[66px] shrink-0 flex items-center justify-between px-[34px] max-[821px]:px-4 max-sm:px-3">
-            <div>
-              <h1 className="font-[family-name:var(--font-head)] text-[21px] tracking-[-0.02em] font-bold max-sm:text-[17px]">
+          <header className="h-[66px] shrink-0 flex items-center justify-between px-[34px] border-b border-border max-[821px]:px-4 max-sm:px-3 max-sm:h-[58px]">
+            <div className="min-w-0 flex flex-1 items-center gap-3">
+              <span className="hidden sm:block text-[10px] font-extrabold uppercase tracking-[0.18em] text-faint shrink-0">
+                {pageSection}
+              </span>
+              <span className="hidden sm:block w-px h-4 bg-border shrink-0" aria-hidden />
+              <h1 className="font-[family-name:var(--font-head)] text-[22px] tracking-[-0.02em] font-bold whitespace-nowrap truncate min-w-0 max-sm:text-[18px]">
                 {title}
               </h1>
               {subtitle && (
-                <div className="text-[12.5px] text-muted mt-0.5 max-sm:hidden">
+                <span className="hidden xl:block text-[12px] text-muted font-medium truncate min-w-0 max-w-[360px]">
                   {subtitle}
-                </div>
+                </span>
               )}
             </div>
-            <div className="flex gap-2.5 items-center max-[821px]:gap-1 max-[480px]:max-w-[58%] max-[480px]:overflow-x-auto max-[480px]:[scrollbar-width:none]">
-              {activeTab === "overview" && (
-                <Button variant="default" size="sm" className="h-9 max-[480px]:w-9 max-[480px]:px-0 max-[480px]:text-[0px]">
-                  <Download weight="regular" size={16} />Export report
-                </Button>
-              )}
-              {activeTab === "products" && (
-                <>
-                  <Button variant="outline" size="sm" className="h-9 max-[480px]:w-9 max-[480px]:px-0 max-[480px]:text-[0px]" onClick={toggleAddProductForm}>
-                    <Upload weight="regular" size={16} />Import
-                  </Button>
-                  <Button variant="default" size="sm" className="h-9 max-[480px]:w-9 max-[480px]:px-0 max-[480px]:text-[0px]" onClick={toggleAddProductForm}>
-                    <Plus weight="regular" size={16} />Add product
-                  </Button>
-                </>
-              )}
-              {activeTab === "quotations" && (
-                <Button variant="default" size="sm" className="h-9 max-[480px]:w-9 max-[480px]:px-0 max-[480px]:text-[0px]">
-                  <Plus weight="regular" size={16} />New quotation
-                </Button>
-              )}
-              {activeTab === "orders" && (
-                <Button variant="default" size="sm" className="h-9 max-[480px]:w-9 max-[480px]:px-0 max-[480px]:text-[0px]">
-                  <Plus weight="regular" size={16} />New order
-                </Button>
-              )}
-              {activeTab === "invoices" && (
-                <Button variant="default" size="sm" className="h-9 max-[480px]:w-9 max-[480px]:px-0 max-[480px]:text-[0px]">
-                  <Plus weight="regular" size={16} />Create invoice
-                </Button>
-              )}
-              {activeTab === "notifications" && (
-                <Button variant="ghost" size="sm" className="h-9 max-[480px]:w-9 max-[480px]:px-0 max-[480px]:text-[0px]">
-                  <Checks weight="regular" size={16} />Mark all read
-                </Button>
-              )}
+            <div className="flex gap-2.5 items-center shrink-0 max-[821px]:gap-1.5 max-sm:gap-2">
               <button
-                className="inline-flex items-center justify-center h-9 w-9 rounded-md text-muted hover:text-text hover:bg-surface-2 transition-colors"
+                className="hidden sm:inline-flex items-center justify-center h-9 w-9 rounded-md text-muted hover:text-text hover:bg-surface-2 transition-colors"
                 title="Search"
-                onClick={() => navigateToTab("search")}
+                onClick={() => setSearchModalOpen(true)}
               >
                 <MagnifyingGlass weight="regular" size={20} />
               </button>
               <button
-                className="inline-flex items-center justify-center h-9 w-9 rounded-md text-muted hover:text-text hover:bg-surface-2 transition-colors"
+                type="button"
+                className="relative inline-flex items-center justify-center h-9 w-9 rounded-md text-muted hover:text-text hover:bg-surface-2 transition-colors max-sm:h-10 max-sm:w-10 max-sm:rounded-[10px]"
                 title="Notifications"
                 onClick={() => navigateToTab("notifications")}
               >
                 <Bell weight="regular" size={20} />
+                {unreadNotificationCount > 0 && (
+                  <span
+                    className="absolute top-1.5 right-1.5 w-[7px] h-[7px] rounded-full bg-danger ring-2 ring-bg"
+                    aria-label={`${unreadNotificationCount} unread notifications`}
+                  />
+                )}
               </button>
-              <div className="flex items-center gap-0 bg-surface-2 border border-border rounded-[99px] p-[3px]">
+              <div className="hidden sm:flex items-center gap-0 bg-surface-2 border border-border rounded-[99px] p-[3px]">
                 <button
+                  type="button"
                   className={cn(
                     "flex items-center justify-center w-[30px] h-[26px] rounded-[99px] text-[14px] text-muted transition-colors",
                     !darkMode && "bg-surface text-text shadow-sm"
                   )}
                   onClick={() => darkMode && toggleDark()}
+                  aria-label="Light theme"
                 >
                   <Sun weight="regular" size={14} />
                 </button>
                 <button
+                  type="button"
                   className={cn(
                     "flex items-center justify-center w-[30px] h-[26px] rounded-[99px] text-[14px] text-muted transition-colors",
                     darkMode && "bg-surface text-text shadow-sm"
                   )}
                   onClick={() => !darkMode && toggleDark()}
+                  aria-label="Dark theme"
                 >
                   <Moon weight="regular" size={14} />
                 </button>
               </div>
+              <span className="hidden sm:block w-px h-[22px] bg-border shrink-0" aria-hidden />
+              {activeTab === "overview" && (
+                <Button variant="default" size="sm" className="shadow-none h-9">
+                  <Download weight="regular" size={16} />Export report
+                </Button>
+              )}
+              {activeTab === "products" && (
+                <Button variant="default" size="sm" className="shadow-none h-9" onClick={toggleAddProductForm}>
+                  <Plus weight="regular" size={16} />Add product
+                </Button>
+              )}
+              {activeTab === "quotations" && (
+                <Button variant="default" size="sm" className="shadow-none h-9">
+                  <Plus weight="regular" size={16} />New quotation
+                </Button>
+              )}
+              {activeTab === "orders" && (
+                <Button variant="default" size="sm" className="shadow-none h-9">
+                  <Plus weight="regular" size={16} />New order
+                </Button>
+              )}
+              {activeTab === "invoices" && (
+                <Button variant="default" size="sm" className="shadow-none h-9">
+                  <Plus weight="regular" size={16} />Create invoice
+                </Button>
+              )}
+              {activeTab === "notifications" && (
+                <Button variant="ghost" size="sm" className="h-9">
+                  <Checks weight="regular" size={16} />Mark all read
+                </Button>
+              )}
             </div>
           </header>
         )}
@@ -407,13 +405,16 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         {isChat ? (
           children
         ) : (
-          <div className="flex-1 overflow-y-auto pt-5 px-[34px] pb-9 max-[821px]:px-4 max-sm:px-3 max-[821px]:pb-[70px]">
+          <div className="flex-1 overflow-y-auto pt-5 px-[34px] pb-9 max-[821px]:px-4 max-sm:px-3 max-[821px]:pb-[calc(68px+env(safe-area-inset-bottom)+24px)]">
             {children}
           </div>
         )}
       </div>
 
-      <nav className="hidden fixed bottom-0 left-0 right-0 h-[68px] bg-surface/95 border-t border-border z-[60] px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(26,29,35,0.08)] backdrop-blur-sm max-[821px]:flex">
+      <nav className={cn(
+        "hidden fixed bottom-0 left-0 right-0 h-[68px] bg-surface/95 border-t border-border z-[60] px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(26,29,35,0.08)] backdrop-blur-sm",
+        isChat && selectedConversation ? "max-[821px]:hidden" : "max-[821px]:flex"
+      )}>
         <div className="flex w-full min-w-0 items-stretch justify-around h-full">
           {mobileTabs.map((tab) => (
             <button
@@ -422,7 +423,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                 "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 h-full rounded-[12px] text-muted text-[10px] font-semibold tracking-[0.01em] leading-none cursor-pointer border-none bg-transparent transition-[color,background,transform] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 focus-visible:ring-offset-[-2px]",
                 activeTab === tab && "bg-primary-soft text-primary"
               )}
-              onClick={() => navigateToTab(tab)}
+              onClick={() => (tab === "search" ? setSearchModalOpen(true) : navigateToTab(tab))}
               aria-current={activeTab === tab ? "page" : undefined}
             >
               {renderNavIcon(tab, "text-[22px] transition-colors")}
@@ -438,17 +439,30 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           <button
             className={cn(
               "relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 h-full rounded-[12px] text-muted text-[10px] font-semibold tracking-[0.01em] leading-none cursor-pointer border-none bg-transparent transition-[color,background,transform] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 focus-visible:ring-offset-[-2px]",
-              moreSheetItems.includes(activeTab) && "bg-primary-soft text-primary"
+              (moreSheetItems.includes(activeTab) || activeTab === "profile") && "bg-primary-soft text-primary"
             )}
             onClick={() => setMoreSheetOpen(!moreSheetOpen)}
             aria-expanded={moreSheetOpen}
             aria-haspopup="dialog"
+            title="Account"
           >
-            <span className="text-[22px] leading-none flex items-center justify-center w-[22px] h-[22px] rounded-[8px] transition-colors active:bg-surface-2">
-              <DotsThree weight="regular" size={22} />
+            <span className="flex items-center justify-center w-[22px] h-[22px] rounded-full overflow-hidden bg-[var(--primary)] text-white text-[9px] font-extrabold leading-none shrink-0">
+              {currentUser?.profile_photo_url ? (
+                <img
+                  src={
+                    currentUser.profile_photo_url.startsWith("http")
+                      ? currentUser.profile_photo_url
+                      : apiUrl(currentUser.profile_photo_url)
+                  }
+                  alt=""
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                ((currentUser?.first_name?.[0] || "") + (currentUser?.last_name?.[0] || "")).toUpperCase() || "U"
+              )}
             </span>
-            <span>More</span>
-            {moreSheetItems.includes(activeTab) && <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-primary" aria-hidden="true" />}
+            <span>Account</span>
+            {(moreSheetItems.includes(activeTab) || activeTab === "profile") && <span className="absolute bottom-1.5 h-1 w-1 rounded-full bg-primary" aria-hidden="true" />}
           </button>
         </div>
       </nav>
@@ -462,12 +476,44 @@ export default function DashboardShell({ children }: { children: React.ReactNode
 
       <div
         className={cn(
-          "hidden fixed bottom-0 left-0 right-0 max-h-[50vh] bg-surface rounded-t-[18px] z-[62] transition-transform max-[821px]:block",
+          "hidden fixed bottom-0 left-0 right-0 max-h-[50vh] overflow-y-auto bg-surface rounded-t-[18px] z-[62] transition-transform max-[821px]:block",
           moreSheetOpen ? "translate-y-0" : "translate-y-full"
         )}
       >
         <div className="w-9 h-1 rounded-full bg-border-strong mx-auto mt-2.5 mb-1" />
-        <div className="grid grid-cols-4 gap-1 p-3 pb-5">
+        <div className="px-4 pt-2">
+          <button
+            className="w-full flex items-center gap-3 text-left rounded-[14px] p-2 active:bg-surface-2 transition-colors"
+            onClick={() => {
+              navigateToTab("profile");
+              setMoreSheetOpen(false);
+            }}
+          >
+            <span className="flex items-center justify-center w-11 h-11 rounded-full shrink-0 overflow-hidden bg-[var(--primary)] text-white text-[13px] font-extrabold">
+              {currentUser?.profile_photo_url ? (
+                <img
+                  src={
+                    currentUser.profile_photo_url.startsWith("http")
+                      ? currentUser.profile_photo_url
+                      : apiUrl(currentUser.profile_photo_url)
+                  }
+                  alt=""
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                ((currentUser?.first_name?.[0] || "") + (currentUser?.last_name?.[0] || "")).toUpperCase() || "U"
+              )}
+            </span>
+            <span className="min-w-0 flex-1">
+              <b className="block text-[14px] leading-tight truncate">{currentUser?.first_name} {currentUser?.last_name}</b>
+              <small className="text-muted text-[11px] font-semibold">
+                {role === "business" ? "Business" : role === "customer" ? "Customer" : "Admin"}
+              </small>
+            </span>
+            <ArrowRight className="text-faint shrink-0" weight="regular" size={16} />
+          </button>
+        </div>
+        <div className="grid grid-cols-4 gap-1 p-3 pb-2">
           {moreSheetItems.map((tab) => (
             <button
               key={tab}
@@ -487,7 +533,64 @@ export default function DashboardShell({ children }: { children: React.ReactNode
             </button>
           ))}
         </div>
+        <div className="mx-4 h-px bg-border" />
+        <div className="px-2 py-2">
+          <AppearanceControls />
+          <Button
+            variant="destructive"
+            size="sm"
+            className="w-full justify-center shadow-none mt-1.5"
+            onClick={() => { setMoreSheetOpen(false); setSignOutOpen(true); }}
+          >
+            <SignOut weight="bold" size={16} />
+            Sign out
+          </Button>
+        </div>
       </div>
-    </div>
+    
+      <Dialog open={signOutOpen} onOpenChange={setSignOutOpen}>
+        <DialogContent
+          showCloseButton={false}
+          className="sm:max-w-[400px] gap-0 rounded-xl p-6 ring-border shadow-none"
+        >
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-danger/10">
+              <WarningCircle weight="duotone" className="h-5 w-5 text-danger" />
+            </div>
+            <DialogHeader className="gap-1.5 pt-0.5">
+              <DialogTitle className="font-[family-name:var(--font-head)] text-[15px] font-extrabold tracking-[-0.01em] text-text">
+                Sign out?
+              </DialogTitle>
+              <DialogDescription className="text-[13px] leading-relaxed text-muted">
+                You&rsquo;ll be returned to the login screen. Messages sent while
+                offline stay queued and sync next time you log in.
+              </DialogDescription>
+            </DialogHeader>
+          </div>
+
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button variant="outline" onClick={() => setSignOutOpen(false)}>
+              Stay logged in
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => { setSignOutOpen(false); signOut(); }}
+            >
+              <SignOut weight="bold" size={18} />
+              Sign out
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <SearchModal
+        open={searchModalOpen}
+        onClose={() => setSearchModalOpen(false)}
+        onOpenFull={() => {
+          setSearchModalOpen(false);
+          navigateToTab("search");
+        }}
+      />
+</div>
   );
 }

@@ -137,41 +137,41 @@ export default function OrdersTab() {
       </div>
 
       {/* ── KPI Grid ── */}
-      <div className="grid grid-cols-[1.35fr_1fr_1fr] gap-5 max-xl:grid-cols-[1fr_1fr] max-lg:grid-cols-1">
-        <Card className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden">
+      <div className="grid grid-cols-[1.35fr_1fr_1fr] gap-5 max-xl:grid-cols-[1fr_1fr] max-lg:grid-cols-2 [&>div]:max-sm:p-4 max-sm:gap-3">
+        <Card className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden max-lg:col-span-2"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
           <div className="flex items-center justify-between">
-            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-primary-soft text-primary">
+            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-primary-soft text-primary">
               <ShoppingBag size={16} weight="fill" />
             </span>
             {metrics.totalCount > 0 && (
-              <span className="inline-flex items-center gap-1 text-[11.5px] font-extrabold text-success"><TrendUp size={12} weight="bold" /></span>
+              <span className="inline-flex items-center gap-1 text-[11.5px] font-extrabold text-success max-sm:hidden"><TrendUp size={12} weight="bold" /></span>
             )}
           </div>
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Total orders</div>
-          <div className="text-[32px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums">{metrics.totalCount}</div>
-          <p className="text-[12.5px] text-[var(--muted)] mt-1.5">all time</p>
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">Total orders</div>
+          <div className="text-[32px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums max-sm:text-[24px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{metrics.totalCount}</div>
+          </div><p className="text-[12.5px] text-[var(--muted)] mt-1.5 max-sm:text-[11.5px] max-sm:mt-1">all time</p>
         </Card>
 
-        <Card className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden">
+        <Card className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
           <div className="flex items-center justify-between">
-            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-warning-soft text-warning">
+            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-warning-soft text-warning">
               <Clock size={16} weight="fill" />
             </span>
           </div>
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">In process</div>
-          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums text-[var(--warning)]">{metrics.inProcessCount}</div>
-          <p className="text-[12.5px] text-[var(--muted)] mt-1.5">{formatCurrency(metrics.totalValue)} in value</p>
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">In process</div>
+          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums max-sm:text-[20px] text-[var(--warning)] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{metrics.inProcessCount}</div>
+          </div><p className="text-[12.5px] text-[var(--muted)] mt-1.5 max-sm:text-[11.5px] max-sm:mt-1">{formatCurrency(metrics.totalValue)} in value</p>
         </Card>
 
-        <Card className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden">
+        <Card className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
           <div className="flex items-center justify-between">
-            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-success-soft text-success">
+            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-success-soft text-success">
               <CheckCircle size={16} weight="fill" />
             </span>
           </div>
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Delivered</div>
-          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums text-[var(--success)]">{metrics.completedCount}</div>
-          <p className="text-[12.5px] text-[var(--muted)] mt-1.5">{metrics.totalCount > 0 ? Math.round((metrics.completedCount / metrics.totalCount) * 100) : 0}% completion rate</p>
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">Delivered</div>
+          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums max-sm:text-[20px] text-[var(--success)] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{metrics.completedCount}</div>
+          </div><p className="text-[12.5px] text-[var(--muted)] mt-1.5 max-sm:text-[11.5px] max-sm:mt-1">{metrics.totalCount > 0 ? Math.round((metrics.completedCount / metrics.totalCount) * 100) : 0}% completion rate</p>
         </Card>
       </div>
 
@@ -185,7 +185,7 @@ export default function OrdersTab() {
           <p className="text-[12px] text-muted">Orders placed from quotations will appear here.</p>
         </Card>
       ) : (
-        <Card className="overflow-hidden">
+        <Card className="hidden md:block overflow-hidden">
           <div className="overflow-x-auto [-webkit-overflow-scrolling:touch]">
             <table className="w-full border-collapse">
               <thead>
@@ -246,6 +246,50 @@ export default function OrdersTab() {
           </div>
         </Card>
       )}
+
+      {/* ── Mobile Card List ── */}
+      <div className="md:hidden flex flex-col gap-3">
+        {filteredOrders.map((o) => (
+          <div key={o.id} className="bg-surface border border-border rounded-[var(--radius-card)] p-[14px] shadow-sm">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                  className="w-[38px] h-[38px] rounded-full flex items-center justify-center font-extrabold text-[12.5px] text-white shrink-0"
+                  style={{ background: avatarColor(o.customer_id) }}
+                >
+                  {initials(o.customer_id)}
+                </span>
+                <div className="min-w-0">
+                  <div className="font-[family-name:var(--font-mono)] font-bold text-[12.5px]">{o.order_id}</div>
+                  <div className="text-muted text-[11.5px]">Customer #{o.customer_id}</div>
+                </div>
+              </div>
+              <div className="font-[family-name:var(--font-mono)] font-bold text-right tabular-nums shrink-0">
+                {formatCurrency(o.total_amount)}
+              </div>
+            </div>
+            <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-border/70 flex-wrap">
+              <span className="flex items-center gap-1.5 min-w-0">
+                <Badge variant={statusBadgeVariant(statusTone(o.status))}>
+                  {o.status}
+                </Badge>
+                <span className="text-[11.5px] text-muted truncate">{o.tracking_number || "No tracking"}</span>
+              </span>
+              {(role === "admin" || (role === "business" && o.business_id === currentUser?.id)) && (
+                <select
+                  className="inline-block h-[30px] max-w-[150px] px-2 text-[11.5px] border border-border rounded bg-surface"
+                  value={o.status}
+                  onChange={(e) => updateOrderStatus(o.id, e.target.value)}
+                >
+                  {getAllowedTransitions(o.status).map((st) => (
+                    <option key={st} value={st}>{st}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

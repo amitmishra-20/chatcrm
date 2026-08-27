@@ -212,54 +212,54 @@ export default function ProductsTab() {
   return (
     <div className="flex flex-col gap-5">
       {/* ── KPI Grid ── */}
-      {ctx.role === "business" && kpis && (
-        <div className="grid grid-cols-4 gap-5 max-xl:grid-cols-2 max-lg:grid-cols-1">
-          <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden max-md:text-[26px]">
+      {role === "business" && kpis && (
+        <div className="grid grid-cols-4 gap-5 max-xl:grid-cols-2 max-lg:grid-cols-2 [&>div]:max-sm:p-4 max-sm:gap-3">
+          <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden max-md:text-[26px]"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
             <div className="flex items-center justify-between">
-              <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-success-soft text-success">
+              <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-success-soft text-success">
                 <Package size={18} weight="fill" />
               </span>
             </div>
-            <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Total products</div>
-            <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums">{kpis.total_products}</div>
-            <p className="text-muted text-[12.5px] mt-1.5">across {ctx.productCategories.length} categories</p>
+            <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">Total products</div>
+            <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{kpis.total_products}</div>
+            </div><p className="text-muted text-[12.5px] mt-1.5 max-sm:text-[11.5px] max-sm:mt-1">across {productCategories.length} categories</p>
           </div>
 
-          <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden max-md:text-[26px]">
+          <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden max-md:text-[26px]"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
             <div className="flex items-center justify-between">
-              <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-primary-soft text-primary">
+              <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-primary-soft text-primary">
                 <Receipt size={18} weight="fill" />
               </span>
             </div>
-            <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Catalog value</div>
-            <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums">{formatCurrency(kpis.total_valuation)}</div>
-            <p className="text-muted text-[12.5px] mt-1.5">at retail price</p>
+            <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">Catalog value</div>
+            <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{formatCurrency(kpis.total_valuation)}</div>
+            </div><p className="text-muted text-[12.5px] mt-1.5 max-sm:text-[11.5px] max-sm:mt-1">at retail price</p>
           </div>
 
-          <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden max-md:text-[26px]">
+          <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden max-md:text-[26px]"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
             <div className="flex items-center justify-between">
-              <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-warning-soft text-warning">
+              <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-warning-soft text-warning">
                 <Warning size={18} weight="fill" />
               </span>
             </div>
-            <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Low stock</div>
-            <div className={cn("text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums", kpis.low_stock_count > 0 && "text-warning")}>
+            <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">Low stock</div>
+            <div className={cn("text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0", kpis.low_stock_count > 0 && "text-warning")}>
               {kpis.low_stock_count}
             </div>
-            <p className="text-muted text-[12.5px] mt-1.5">reorder soon</p>
+            </div><p className="text-muted text-[12.5px] mt-1.5 max-sm:text-[11.5px] max-sm:mt-1">reorder soon</p>
           </div>
 
-          <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden max-md:text-[26px]">
+          <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden max-md:text-[26px]"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
             <div className="flex items-center justify-between">
-              <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-danger-soft text-danger">
+              <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-danger-soft text-danger">
                 <MinusCircle size={18} weight="fill" />
               </span>
             </div>
-            <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Out of stock</div>
-            <div className={cn("text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums", kpis.out_of_stock_count > 0 && "text-danger")}>
+            <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">Out of stock</div>
+            <div className={cn("text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0", kpis.out_of_stock_count > 0 && "text-danger")}>
               {kpis.out_of_stock_count}
             </div>
-            <p className="text-muted text-[12.5px] mt-1.5">needs restock</p>
+            </div><p className="text-muted text-[12.5px] mt-1.5 max-sm:text-[11.5px] max-sm:mt-1">needs restock</p>
           </div>
         </div>
       )}
@@ -289,7 +289,7 @@ export default function ProductsTab() {
                   {/* ── Product Identity ── */}
                   <div className="bg-surface border border-border rounded-[var(--radius-card)] p-[22px]">
                     <div className="flex items-center gap-2.5 mb-5">
-                      <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-primary-soft text-primary"><Package size={16} weight="fill" /></span>
+                      <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-primary-soft text-primary"><Package size={16} weight="fill" /></span>
                       <div>
                         <div className="text-sm font-extrabold text-text font-[family-name:var(--font-head)]">Product Identity</div>
                         <div className="text-xs text-muted mt-0.5">Basic details about the product</div>
@@ -372,7 +372,7 @@ export default function ProductsTab() {
                   {/* ── Identifiers ── */}
                   <div className="bg-surface border border-border rounded-[var(--radius-card)] p-[22px] mt-4">
                     <div className="flex items-center gap-2.5 mb-5">
-                      <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-warning-soft text-warning"><Receipt size={16} weight="fill" /></span>
+                      <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-warning-soft text-warning"><Receipt size={16} weight="fill" /></span>
                       <div>
                         <div className="text-sm font-extrabold text-text font-[family-name:var(--font-head)]">Identifiers</div>
                         <div className="text-xs text-muted mt-0.5">SKU, barcode, and tracking codes</div>
@@ -395,7 +395,7 @@ export default function ProductsTab() {
                   {/* ── Pricing & Inventory ── */}
                   <div className="bg-surface border border-border rounded-[var(--radius-card)] p-[22px] mt-4">
                     <div className="flex items-center gap-2.5 mb-5">
-                      <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-success-soft text-success"><TrendUp size={16} weight="fill" /></span>
+                      <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-success-soft text-success"><TrendUp size={16} weight="fill" /></span>
                       <div>
                         <div className="text-sm font-extrabold text-text font-[family-name:var(--font-head)]">Pricing &amp; Inventory</div>
                         <div className="text-xs text-muted mt-0.5">Set price, tax, and stock levels</div>
@@ -502,7 +502,7 @@ export default function ProductsTab() {
       </div>
 
       {/* ── Table Card ── */}
-      <div className="mt-5 overflow-hidden bg-surface border border-border rounded-[var(--radius-card)] shadow-sm">
+      <div className="hidden md:block mt-5 overflow-hidden bg-surface border border-border rounded-[var(--radius-card)] shadow-sm">
         <div className="overflow-x-auto [-webkit-overflow-scrolling:touch]">
           <table className="w-full border-collapse min-w-max">
             <thead>
@@ -650,6 +650,114 @@ export default function ProductsTab() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* ── Mobile Card List ── */}
+      <div className="md:hidden mt-4 flex flex-col gap-3">
+        {pagedProducts.map((product) => {
+          const threshold = product.low_stock_threshold || 5;
+          const isLowStock = product.available_quantity > 0 && product.available_quantity <= threshold;
+          const isOutOfStock = product.available_quantity <= 0;
+          const stockColor = isOutOfStock
+            ? "var(--danger)"
+            : isLowStock
+              ? "var(--warning)"
+              : "var(--muted)";
+          const chipVariant = isOutOfStock
+            ? "danger"
+            : isLowStock
+              ? "warning"
+              : "success";
+          const chipLabel = isOutOfStock
+            ? "Out of stock"
+            : isLowStock
+              ? "Low stock"
+              : "In stock";
+          return (
+            <div key={product.id} className="bg-surface border border-border rounded-[var(--radius-card)] p-[14px] shadow-sm">
+              <div className="flex items-start gap-3">
+                <span className="w-[46px] h-[46px] rounded-[12px] flex items-center justify-center text-white font-extrabold text-xs shrink-0" style={{ background: getGradient(product.name) }}>
+                  {product.image_url ? (
+                    <img src={String(product.image_url).startsWith("http") ? product.image_url : apiUrl(product.image_url)} alt={product.name} className="h-full w-full object-cover rounded-[12px]" />
+                  ) : (
+                    getInitials(product.name)
+                  )}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-[13.5px] truncate">{product.name}</div>
+                      <div className="text-faint text-[11px] mt-px font-[family-name:var(--font-mono)]">{product.sku_code || product.product_id}</div>
+                    </div>
+                    <div className="text-right shrink-0 ml-2">
+                      <div className="font-[family-name:var(--font-mono)] tabular-nums font-bold text-[13.5px] text-right">{formatCurrency(Number(product.unit_price || 0))}</div>
+                      <div className="text-[11px] text-muted mt-px">{product.category || "General"}</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-border/70 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 min-w-0">
+                  <span className="w-[7px] h-[7px] rounded-full shrink-0" style={{ background: stockColor }} />
+                  <span className="text-[11.5px] text-muted font-[family-name:var(--font-mono)]">{product.available_quantity} units</span>
+                  <Badge variant={chipVariant}>{chipLabel}</Badge>
+                </span>
+                <div className="flex gap-1 shrink-0">
+                  {role === "business" ? (
+                    <>
+                      <button className="w-[32px] h-[32px] inline-flex items-center justify-center rounded-[9px] text-faint transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => startEditProduct(product)} title="Edit">
+                        <PencilSimple size={14} weight="bold" />
+                      </button>
+                      <button className="w-[32px] h-[32px] inline-flex items-center justify-center rounded-[9px] text-faint transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => updateProductStatus(product.id, product.status !== "active")} title={product.status === "active" ? "Deactivate" : "Activate"}>
+                        {product.status === "active" ? (
+                          <Eye size={14} weight="bold" className="text-success" />
+                        ) : (
+                          <EyeSlash size={14} weight="bold" />
+                        )}
+                      </button>
+                      <button className="w-[32px] h-[32px] inline-flex items-center justify-center rounded-[9px] text-faint transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => loadStockLogs(product)} title="Stock History">
+                        <ClockCounterClockwise size={14} weight="bold" />
+                      </button>
+                      <button className="w-[32px] h-[32px] inline-flex items-center justify-center rounded-[9px] text-danger transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => deleteProduct(product.id)} title="Delete">
+                        <Trash size={14} weight="bold" />
+                      </button>
+                    </>
+                  ) : (
+                    <Button variant="outline" size="sm" onClick={() => requestQuotationForProduct(product)}>
+                      Request Quote
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+        {!pagedProducts.length && (
+          <div className="bg-surface border border-border rounded-[var(--radius-card)] shadow-sm px-5 py-10 text-center">
+            <div className="flex flex-col items-center gap-2.5">
+              <div className="h-11 w-11 rounded-full bg-surface-2 flex items-center justify-center text-faint">
+                <Package size={22} weight="bold" />
+              </div>
+              {filteredProducts.length ? (
+                <>
+                  <p className="font-bold text-[13px]">No matching products</p>
+                  <p className="text-muted text-xs">Try adjusting your search or filters.</p>
+                  <Button variant="outline" size="sm" onClick={resetFilters}>Clear filters</Button>
+                </>
+              ) : (
+                <>
+                  <p className="font-bold text-[13px]">No products yet</p>
+                  <p className="text-muted text-xs">Add your first product to start quoting.</p>
+                  {role === "business" && (
+                    <Button variant="default" size="sm" onClick={toggleAddProductForm}>
+                      <Plus size={14} weight="bold" /> Add product
+                    </Button>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ── Pagination ── */}

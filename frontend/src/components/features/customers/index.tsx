@@ -21,6 +21,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { formatLastMessagePreview } from "@/lib/helpers";
 
 type Tier = "VIP" | "Repeat" | "New";
 
@@ -204,8 +205,6 @@ export default function CustomerList() {
 
   if (selectedCustomer) {
     const conv = customerConversations[0];
-    const latestMsg = conv?.last_message_content || "";
-    const latestTime = conv ? timeAgo(conv.last_message_time) : "";
 
     return (
       <div id="cust-detail">
@@ -219,47 +218,51 @@ export default function CustomerList() {
           All customers
         </Button>
 
-        <div className="bg-surface border border-border rounded-[16px] shadow-sm flex items-start gap-5 p-6">
+        <div className="bg-surface border border-border rounded-[16px] shadow-sm grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 p-5 md:flex md:items-start md:gap-5 md:p-6">
           <span
             className={cn(
-              "inline-flex items-center justify-center rounded-full text-white text-[13px] font-bold shrink-0 w-9 h-9 !w-[64px] !h-[64px] !text-[20px]",
+              "inline-flex items-center justify-center rounded-full text-white text-[13px] font-bold shrink-0 w-9 h-9 !w-[52px] !h-[52px] !text-[16px] md:!w-[64px] md:!h-[64px] md:!text-[20px]",
               selectedCustomer.online && "relative after:content-[''] after:absolute after:bottom-0 after:right-0 after:w-2.5 after:h-2.5 after:rounded-full after:bg-[#1FAA59] after:border-2 after:border-surface"
             )}
             style={{ background: selectedCustomer.avatarColor }}
           >
             {selectedCustomer.initials}
           </span>
-          <div className="flex-1 min-w-0 border-l border-border pl-5">
-            <div className="flex items-center gap-3 flex-wrap">
-              <h2 className="font-[family-name:var(--font-head)] text-[22px] tracking-tight">
+
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap md:gap-3">
+              <h2 className="font-[family-name:var(--font-head)] text-[19px] tracking-tight min-w-0 truncate md:text-[22px]">
                 {selectedCustomer.name}
               </h2>
               {tierChip(selectedCustomer.tier, selectedCustomer.orders > 5 ? "Repeat buyer" : selectedCustomer.orders > 0 ? "Active buyer" : "New lead")}
             </div>
-            <div className="flex items-center gap-[18px] text-muted text-[12.5px] mt-2 flex-wrap">
-              {selectedCustomer.phone && (
-                <span className="flex items-center gap-1.5">
-                  <Phone weight="regular" />
-                  <span className="font-[family-name:var(--font-mono)]">{selectedCustomer.phone}</span>
-                </span>
-              )}
-              {selectedCustomer.email && (
-                <span className="flex items-center gap-1.5">
-                  <EnvelopeSimple weight="regular" />
-                  {selectedCustomer.email}
-                </span>
-              )}
-              <span className="flex items-center gap-1.5">
-                <ChatCircle weight="regular" style={{ color: "#1FAA59" }} />
-                WhatsApp customer
-              </span>
-            </div>
           </div>
-          <div className="flex items-center gap-2.5 ml-auto shrink-0 mt-1">
+
+          <div className="col-span-2 md:col-span-1 flex flex-wrap items-center gap-x-[18px] gap-y-2 text-muted text-[12.5px] border-t border-border pt-3.5 md:flex-1 md:min-w-0 md:border-t-0 md:border-l md:border-border md:pt-0 md:pl-5">
+            {selectedCustomer.phone && (
+              <span className="flex items-center gap-1.5">
+                <Phone weight="regular" />
+                <span className="font-[family-name:var(--font-mono)]">{selectedCustomer.phone}</span>
+              </span>
+            )}
+            {selectedCustomer.email && (
+              <span className="flex min-w-0 items-center gap-1.5">
+                <EnvelopeSimple weight="regular" className="shrink-0" />
+                <span className="truncate">{selectedCustomer.email}</span>
+              </span>
+            )}
+            <span className="flex items-center gap-1.5">
+              <ChatCircle weight="regular" style={{ color: "#1FAA59" }} />
+              WhatsApp customer
+            </span>
+          </div>
+
+          <div className="col-span-2 md:col-span-1 flex items-center gap-2.5 w-full md:w-auto md:ml-auto md:shrink-0 md:mt-1">
             {conv && (
               <Button
                 variant="default"
                 size="sm"
+                className="flex-1 md:flex-none"
                 onClick={() => {
                   setSelectedConversation(conv.conversation_id);
                   router.push("/chat");
@@ -269,28 +272,28 @@ export default function CustomerList() {
                 Message
               </Button>
             )}
-            <Button variant="outline" size="sm">
+            <Button variant="outline" size="sm" className="flex-1 md:flex-none">
               <PencilSimple weight="regular" />
               Edit
             </Button>
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-5 max-xl:grid-cols-[1fr_1fr] max-lg:grid-cols-1 mt-5">
-          <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6 relative overflow-hidden">
+        <div className="grid grid-cols-3 gap-5 max-xl:grid-cols-[1fr_1fr] max-lg:grid-cols-2 [&>div]:max-sm:p-4 max-sm:gap-3 mt-5">
+          <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6 relative overflow-hidden max-lg:col-span-2"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
             <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted">Total orders</div>
-            <div className="font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums text-[26px] mt-1.5">{selectedCustomer.orders}</div>
-            <p className="text-muted text-xs mt-1.5">{selectedCustomer.orders ? "across the account" : "no orders yet"}</p>
+            <div className="font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums text-[26px] mt-1.5 max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{selectedCustomer.orders}</div>
+            </div><p className="text-muted text-xs mt-1.5">{selectedCustomer.orders ? "across the account" : "no orders yet"}</p>
           </div>
-          <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6 relative overflow-hidden">
+          <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6 relative overflow-hidden"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
             <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted">Lifetime value</div>
-            <div className="font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums text-[26px] mt-1.5">{formatCurrency(selectedCustomer.spent)}</div>
-            <p className="text-muted text-xs mt-1.5">total from all orders</p>
+            <div className="font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums text-[26px] mt-1.5 max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{formatCurrency(selectedCustomer.spent)}</div>
+            </div><p className="text-muted text-xs mt-1.5">total from all orders</p>
           </div>
-          <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6 relative overflow-hidden">
+          <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6 relative overflow-hidden"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
             <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted">Last order</div>
-            <div className="font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums text-[26px] mt-1.5">{selectedCustomer.lastOrderLabel}</div>
-            <p className="text-muted text-xs mt-1.5">
+            <div className="font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums text-[26px] mt-1.5 max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{selectedCustomer.lastOrderLabel}</div>
+            </div><p className="text-muted text-xs mt-1.5">
               {selectedCustomer.orders > 0 ? (
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-success"><TrendUp weight="regular" />Active buyer</span>
               ) : (
@@ -311,7 +314,7 @@ export default function CustomerList() {
                 <div className="flex items-center gap-3 py-[13px] border-t border-border/50 last:border-0 text-faint text-xs">No orders yet</div>
               ) : customerOrders.slice(0, 5).map((o) => (
                 <div className="flex items-center gap-3 py-[13px] border-t border-border/50 last:border-0" key={o.id}>
-                  <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-success-soft text-success">
+                  <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-success-soft text-success">
                     <Check weight="regular" />
                   </span>
                   <div className="flex-1">
@@ -352,11 +355,11 @@ export default function CustomerList() {
                   </span>
                   <div className="flex-1 min-w-0">
                     <b className="text-[12.5px]">{c.peer_business_name || c.peer_name}</b>
-                    <div className="text-muted text-xs mt-0.5 whitespace-nowrap overflow-hidden text-ellipsis">
-                      {latestMsg || "No messages yet"}
-                    </div>
+<div className="text-muted text-xs mt-0.5 whitespace-nowrap overflow-hidden text-ellipsis">
+                    {formatLastMessagePreview(c.last_message_content)}
                   </div>
-                  <span className="text-faint text-[11px]">{latestTime}</span>
+                </div>
+                <span className="text-faint text-[11px]">{c.last_message_time ? timeAgo(c.last_message_time) : ""}</span>
                 </div>
               ))}
             </div>
@@ -381,47 +384,47 @@ export default function CustomerList() {
 
   return (
     <div id="cust-list">
-      <div className="grid grid-cols-[1.35fr_1fr_1fr] gap-5 max-xl:grid-cols-[1fr_1fr] max-lg:grid-cols-1">
-        <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6 relative overflow-hidden">
+      <div className="grid grid-cols-[1.35fr_1fr_1fr] gap-5 max-xl:grid-cols-[1fr_1fr] max-lg:grid-cols-2 [&>div]:max-sm:p-4 max-sm:gap-3">
+        <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6 relative overflow-hidden"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
           <div className="flex justify-between items-center">
-              <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-primary-soft text-primary">
+              <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-primary-soft text-primary">
               <UserCircle weight="regular" />
             </span>
             <span className="text-[11px] font-bold text-success"><TrendUp weight="regular" />+{counts.all > 0 ? Math.round((newThisMonth / counts.all) * 100) : 0}%</span>
           </div>
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Total customers</div>
-          <div className="font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums text-[26px] mt-1.5">{counts.all.toLocaleString()}</div>
-          <p className="text-muted text-[12.5px] mt-1.5">across your workspace</p>
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">Total customers</div>
+          <div className="font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums text-[26px] mt-1.5 max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{counts.all.toLocaleString()}</div>
+          </div><p className="text-muted text-[12.5px] mt-1.5 max-sm:text-[11.5px] max-sm:mt-1">across your workspace</p>
         </div>
-        <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6 relative overflow-hidden">
+        <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6 relative overflow-hidden"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
           <div className="flex justify-between items-center">
-            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-success-soft text-success">
+            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-success-soft text-success">
               <UserPlus weight="regular" />
             </span>
           </div>
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">New this month</div>
-          <div className="font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums text-[26px] mt-1.5">{newThisMonth}</div>
-          <p className="text-muted text-[12.5px] mt-1.5">vs {Math.max(0, newThisMonth - 8)} last month</p>
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">New this month</div>
+          <div className="font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums text-[26px] mt-1.5 max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{newThisMonth}</div>
+          </div><p className="text-muted text-[12.5px] mt-1.5 max-sm:text-[11.5px] max-sm:mt-1">vs {Math.max(0, newThisMonth - 8)} last month</p>
         </div>
-        <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6 relative overflow-hidden">
+        <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6 relative overflow-hidden"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
           <div className="flex justify-between items-center">
-            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-accent-soft text-accent">
+            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-accent-soft text-accent">
               <ShoppingBag weight="regular" />
             </span>
           </div>
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Repeat buyers</div>
-          <div className="font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums text-[26px] mt-1.5">{repeatBuyers}</div>
-          <p className="text-muted text-[12.5px] mt-1.5">{counts.all > 0 ? Math.round((repeatBuyers / counts.all) * 100) : 0}% of total</p>
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">Repeat buyers</div>
+          <div className="font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums text-[26px] mt-1.5 max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{repeatBuyers}</div>
+          </div><p className="text-muted text-[12.5px] mt-1.5 max-sm:text-[11.5px] max-sm:mt-1">{counts.all > 0 ? Math.round((repeatBuyers / counts.all) * 100) : 0}% of total</p>
         </div>
-        <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6 relative overflow-hidden">
+        <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6 relative overflow-hidden"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
           <div className="flex justify-between items-center">
-            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-warning-soft text-warning">
+            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-warning-soft text-warning">
               <Receipt weight="regular" />
             </span>
           </div>
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Lifetime value</div>
-          <div className="font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums text-[26px] mt-1.5">{formatCurrency(totalSpent)}</div>
-          <p className="text-muted text-[12.5px] mt-1.5">avg {formatCurrency(avgPerCustomer)} per customer</p>
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">Lifetime value</div>
+          <div className="font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums text-[26px] mt-1.5 max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{formatCurrency(totalSpent)}</div>
+          </div><p className="text-muted text-[12.5px] mt-1.5 max-sm:text-[11.5px] max-sm:mt-1">avg {formatCurrency(avgPerCustomer)} per customer</p>
         </div>
       </div>
 
@@ -443,7 +446,7 @@ export default function CustomerList() {
         </div>
       </div>
 
-      <div className="bg-surface border border-border rounded-[16px] shadow-sm">
+      <div className="hidden md:block bg-surface border border-border rounded-[16px] shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead>
@@ -482,6 +485,37 @@ export default function CustomerList() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* ── Mobile Card List ── */}
+      <div className="md:hidden flex flex-col gap-3">
+        {filtered.length === 0 ? (
+          <div className="bg-surface border border-border rounded-[16px] px-5 py-8 text-center text-[13px] text-faint">No customers match</div>
+        ) : (
+          filtered.map((c) => (
+            <div
+              key={c.id}
+              className="bg-surface border border-border rounded-[16px] p-[14px] shadow-sm"
+              onClick={() => setSelectedId(c.id)}
+            >
+              <div className="flex items-center gap-3">
+                <span className="inline-flex items-center justify-center rounded-full text-white text-[13px] font-bold shrink-0 w-10 h-10" style={{ background: c.avatarColor }}>{c.initials}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="font-bold text-[13.5px] truncate">{c.name}</div>
+                  {c.email && <div className="text-faint text-[11.5px] mt-px truncate">{c.email}</div>}
+                </div>
+                {tierChip(c.tier)}
+              </div>
+              <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-border/70 text-[12px]">
+                <span className="text-muted">
+                  <span className="tabular-nums font-[family-name:var(--font-mono)] font-bold text-text">{c.orders}</span> orders
+                </span>
+                <span className="tabular-nums font-[family-name:var(--font-mono)] font-bold">{formatCurrency(c.spent)}</span>
+                <span className="tabular-nums font-[family-name:var(--font-mono)] text-muted">{c.lastOrderLabel}</span>
+              </div>
+            </div>
+          ))
+        )}
       </div>
     </div>
   );

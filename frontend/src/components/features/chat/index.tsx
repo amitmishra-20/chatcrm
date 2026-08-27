@@ -265,8 +265,8 @@ export default function ChatFeature() {
           ))}
         </div>
 
-        <div className="flex-1 overflow-y-auto px-[10px] pb-[12px]">
-          {/* Search results */}
+        <div className="flex-1 overflow-y-auto px-[10px] pb-[12px] max-[821px]:pb-[calc(80px+env(safe-area-inset-bottom))]">
+          {/* MagnifyingGlass results */}
           {chatResults.map((user) => {
             const isAlreadyContacted = conversations.some((c) => c.peer_id === user.id);
             return (
