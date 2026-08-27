@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<!--
+  ChatCRM — Products on mobile (design mock, not shipped code)
+  Problem: the desktop <table> uses min-w-max inside overflow-x-auto,
+  so on phones it was a cramped horizontal-scroll table.
+  Idea: ≥640px keep the table. Below 640px swap to a card list
+  (image + name + price header, meta row, status + actions footer).
+  Mock data only.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ChatCRM · Products on Mobile — Design Mock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Lexend:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #F7F8FA;
+    --surface: #FFFFFF;
+    --surface-2: #F0F2F5;
+    --surface-3: #E9ECF0;
+    --border: #E4E7EC;
+    --border-strong: #CBD1D9;
+    --text: #1A1D23;
+    --text-2: #3F444D;
+    --muted: #6B7280;
+    --faint: #9AA1AB;
+    --primary: #C2410C;
+    --on-primary: #FFFFFF;
+    --success: #059669;
+    --warning: #B45309;
+    --danger: #DC2626;
+    --radius: 16px;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0 }
+  body {
+    font-family: 'Figtree', sans-serif;
+    background: #101014;
+    color: var(--text);
+    min-height: 100dvh;
+    padding: 40px 24px 64px;
+    overflow-x: hidden;
+  }
+
+  /* ── studio layout ── */
+  .studio { display: flex; gap: 48px; justify-content: center; align-items: flex-start; flex-wrap: wrap; max-width: 1180px; margin: 0 auto }
+  .notes { max-width: 520px; padding-top: 12px }
+  .notes h1 { font-family: 'Lexend', sans-serif; font-size: 30px; font-weight: 800; letter-spacing: -0.02em; color: #fff; line-height: 1.12 }
+  .notes .kicker { color: #7dd3c8; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 14px }
+  .notes h1 em { font-style: normal; color: #f97316 }
+  .notes .lede { color: #a6aab5; font-size: 14.5px; line-height: 1.65; margin: 16px 0 26px }
+  .notes .lede code { font-family: var(--mono); font-size: 13px; color: #e2e6ee; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); padding: 2px 6px; border-radius: 6px }
+
+  .rule { display: grid; grid-template-columns: 78px 1fr; gap: 14px; border-top: 1px solid rgba(255,255,255,.1); padding: 18px 0; align-items: start }
+  .rule .tag { font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #7dd3c8; padding-top: 2px }
+  .rule h3 { color: #fff; font-family: 'Lexend'; font-size: 14.5px; font-weight: 700; margin-bottom: 6px }
+  .rule p { color: #9aa0ac; font-size: 13.5px; line-height: 1.6 }
+  .rule p b { color: #cbd2dc; font-weight: 600 }
+
+  /* ── phone frame ── */
+  .phone {
+    width: 390px;
+    background: #0c0d10;
+    border-radius: 46px;
+    padding: 12px;
+    border: 1px solid rgba(255,255,255,.14);
+    box-shadow: 0 40px 80px -30px rgba(0,0,0,.75), 0 0 0 1px rgba(0,0,0,.6);
+    flex-shrink: 0;
+  }
+  .screen {
+    background: var(--bg);
+    border-radius: 36px;
+    height: 748px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+  .notch { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 118px; height: 28px; background: #0c0d10; border-radius: 0 0 18px 18px; z-index: 3 }
+
+  /* ── app chrome ── */
+  .statusbar { display: flex; justify-content: space-between; align-items: center; padding: 14px 22px 8px; font-family: var(--mono); font-size: 12px; color: var(--text) }
+  .pagehead { display: flex; align-items: center; gap: 12px; padding: 6px 18px 12px; margin-top: 6px }
+  .pagehead .titles { flex: 1; min-width: 0 }
+  .pagehead h2 { font-family: 'Lexend'; font-size: 21px; font-weight: 800; letter-spacing: -0.02em }
+  .pagehead .sub { color: var(--muted); font-size: 12px; margin-top: 3px }
+  .btn-add {
+    background: var(--primary); color: var(--on-primary);
+    border: 0; border-radius: 10px; height: 38px; padding: 0 16px;
+    font-weight: 700; font-size: 13px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 7px;
+    box-shadow: 0 10px 22px -12px rgba(194,65,12,.85);
+    flex-shrink: 0;
+  }
+  .btn-add:active { transform: scale(.97) }
+
+  /* ── search ── */
+  .searchwrap { position: relative; margin: 4px 18px 14px }
+  .searchwrap svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--faint); pointer-events: none }
+  .searchwrap input {
+    width: 100%; height: 42px; padding: 0 14px 0 38px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface-2); color: var(--text); font-size: 13px; font-family: inherit;
+    outline: none;
+  }
+  .searchwrap input:focus { border-color: color-mix(in srgb, var(--primary) 40%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent) }
+
+  /* ── filter chips ── */
+  .chips { display: flex; gap: 8px; padding: 0 18px 14px; overflow-x: auto; scrollbar-width: none }
+  .chips::-webkit-scrollbar { display: none }
+  .chip {
+    flex: none; border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer;
+    border-radius: 999px; padding: 7px 13px; transition: all .15s;
+  }
+  .chip b { font-family: var(--mono); font-weight: 600; margin-left: 3px }
+  .chip.on { background: color-mix(in srgb, var(--primary) 9%, transparent); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 26%, transparent) }
+
+  /* ── product cards ── */
+  .list { flex: 1; overflow-y: auto; padding: 2px 18px 86px; display: flex; flex-direction: column; gap: 10px; scrollbar-width: none }
+  .list::-webkit-scrollbar { display: none }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 1px 2px rgba(26,29,35,.05);
+    overflow: hidden;
+    transition: transform .15s ease;
+  }
+  .card:active { transform: scale(.985) }
+  .card-top { display: flex; gap: 12px; padding: 13px 14px 11px; align-items: center }
+  .thumb {
+    width: 46px; height: 46px; border-radius: 12px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 800; font-size: 14px; letter-spacing: .02em;
+    overflow: hidden;
+  }
+  .thumb img { width: 100%; height: 100%; object-fit: cover }
+  .card-mid { flex: 1; min-width: 0 }
+  .name { font-size: 13.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px }
+  .meta { color: var(--faint); font-size: 11px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .meta b { font-family: var(--mono); font-weight: 500; color: var(--muted) }
+  .price { font-family: var(--mono); font-size: 13px; font-weight: 700; letter-spacing: -0.01em; text-align: right; flex-shrink: 0 }
+
+  .card-foot {
+    display: flex; align-items: center; gap: 10px;
+    border-top: 1px solid var(--border);
+    padding: 9px 12px 9px 14px;
+  }
+  .stock { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: var(--text-2) }
+  .stock .dot { width: 7px; height: 7px; border-radius: 50% }
+  .stock .qty { font-family: var(--mono); color: var(--muted); font-weight: 600 }
+  .dot.ok { background: var(--success) } .ok { color: var(--success) }
+  .dot.low { background: var(--warning) } .low { color: var(--warning) }
+  .dot.out { background: var(--danger) } .out { color: var(--danger) }
+
+  .chip-status { font-size: 10.5px; font-weight: 800; border-radius: 999px; padding: 3px 9px; letter-spacing: .01em }
+  .chip-status.ok { background: color-mix(in srgb, var(--success) 12%, transparent); color: var(--success) }
+  .chip-status.low { background: color-mix(in srgb, var(--warning) 14%, transparent); color: var(--warning) }
+  .chip-status.out { background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger) }
+
+  .acts { margin-left: auto; display: flex; gap: 2px }
+  .act {
+    width: 30px; height: 30px; border: 0; background: transparent; color: var(--faint);
+    border-radius: 9px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    transition: background .12s, color .12s;
+  }
+  .act:hover { background: var(--surface-2); color: var(--text) }
+  .act.danger:hover { color: var(--danger) }
+  .act.on { color: var(--success) }
+
+  .empty {
+    text-align: center; color: var(--muted); font-size: 12.5px; padding: 48px 0; display: none;
+  }
+  .empty.show { display: block }
+
+  /* ── bottom tab bar ── */
+  .tabbar {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 68px;
+    background: color-mix(in srgb, var(--surface) 95%, transparent);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid var(--border);
+    display: flex; align-items: stretch; z-index: 2;
+    box-shadow: 0 -8px 24px rgba(26,29,35,.08);
+  }
+  .tab {
+    flex: 1; border: 0; background: transparent; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    color: var(--muted); font-size: 10px; font-weight: 600; position: relative;
+    font-family: inherit;
+  }
+  .tab svg { color: inherit }
+  .tab.on { color: var(--primary); background: color-mix(in srgb, var(--primary) 7%, transparent); border-radius: 12px }
+  .badge {
+    position: absolute; top: 7px; left: 50%; margin-left: 8px;
+    min-width: 15px; height: 15px; border-radius: 99px; background: var(--danger);
+    color: #fff; font-size: 8px; font-weight: 800; font-family: var(--mono);
+    display: flex; align-items: center; justify-content: center; padding: 0 4px;
+  }
+
+  /* ── product detail sheet ── */
+  .sheet-backdrop { position: absolute; inset: 0; background: rgba(20,22,27,.45); z-index: 4; opacity: 0; pointer-events: none; transition: opacity .2s }
+  .sheet-backdrop.show { opacity: 1; pointer-events: auto }
+  .sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
+    background: var(--surface); border-radius: 20px 20px 0 0;
+    max-height: 82%; display: flex; flex-direction: column;
+    transform: translateY(100%); transition: transform .3s cubic-bezier(.32,.72,0,1);
+    box-shadow: 0 -24px 60px -20px rgba(26,29,35,.35);
+    overflow: hidden;
+  }
+  .sheet.show { transform: translateY(0) }
+  .sheet .grip { width: 36px; height: 4px; border-radius: 99px; background: var(--border-strong); margin: 10px auto 4px; flex-shrink: 0 }
+  .sheet .body { display: block; overflow-y: auto; padding: 0 18px 22px; overscroll-behavior: contain }
+  .sheet-head { display: flex; gap: 12px; padding: 10px 18px 14px; align-items: center; border-bottom: 1px solid var(--border) }
+  .sheet-head .thumb { width: 52px; height: 52px; border-radius: 13px }
+  .sheet-head .titles { flex: 1; min-width: 0 }
+  .sheet-head .titles h3 { font-family: 'Lexend'; font-size: 16px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .sheet-head .titles .meta { font-size: 11.5px; margin-top: 3px }
+  .sheet .close { width: 32px; height: 32px; border: 0; background: var(--surface-2); color: var(--text-2); border-radius: 10px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0 }
+  .sheet .pricebli { display: flex; align-items: baseline; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--border) }
+  .sheet .pricebli .val { font-family: var(--mono); font-size: 24px; font-weight: 700; letter-spacing: -0.02em }
+  .sheet .pricebli .gst { color: var(--muted); font-size: 12px; font-weight: 600 }
+  .sheet .descbli { color: var(--text-2); font-size: 13px; line-height: 1.6; padding: 14px 18px 6px }
+  .sheet .infogrid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin: 12px 18px 18px }
+  .sheet .info { background: var(--surface); padding: 11px 12px }
+  .sheet .info.full { grid-column: span 2 }
+  .sheet .info .k { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); margin-bottom: 4px }
+  .sheet .info .v { font-size: 13px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 6px }
+  .sheet .info .v .mono { font-family: var(--mono); font-weight: 500; font-size: 12.5px }
+  .sheet .actions { display: flex; flex-direction: column; gap: 8px; padding: 2px 18px 10px }
+  .sheet .abtn { height: 46px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font-weight: 700; font-size: 13.5px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: inherit }
+  .sheet .abtn:active { transform: scale(.98) }
+  .sheet .abtn.primary { background: var(--primary); color: var(--on-primary); border-color: transparent }
+  .sheet .abtn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 30%, transparent) }
+</style>
+</head>
+<body>
+
+<div class="studio">
+
+  <!-- ══════════ notes ══════════ -->
+  <div class="notes">
+    <div class="kicker">Design mock · mobile</div>
+    <h1>Products as <em>cards</em>,</h1>
+    <h1>not a sideways table.</h1>
+    <p class="lede">
+      Today the product page ships a <code>min-w-max</code> table inside
+      <code>overflow-x-auto</code>, so on a phone it becomes a cramped horizontal
+      scroll. Proposal: keep the full table on ≥640px, render the card list below,
+      so every field is readable and every action is thumb-reachable.
+    </p>
+
+    <div class="rule">
+      <div class="tag">Breakpoint</div>
+      <div><h3>Table ≥640px · cards below</h3>
+      <p>One toggle at <code>md:</code>. Desktop keeps all 7 columns and bulk editing; the card is only rendered inside <code>hidden md:block</code> / <code>md:hidden</code> wrappers in <b>products/index.tsx</b>.</p></div>
+    </div>
+
+    <div class="rule">
+      <div class="tag">Card anatomy</div>
+      <div><h3>Three stacked rows</h3>
+      <p><b>Top:</b> product photo + name, category · SKU, right-aligned mono price.<br>
+      <b>Footer:</b> colour-coded stock (dot + units + chip) and the 4 existing actions — edit, activate/hide, stock history, delete.</p></div>
+    </div>
+
+    <div class="rule">
+      <div class="tag">Density</div>
+      <div><h3>10px gap cards, 13.5px type</h3>
+      <p>Compact enough to show ~5 products per screen, airy enough to tap accurately. Tap targets (46px thumbs, 30px actions) stay pointer-friendly.</p></div>
+    </div>
+
+    <div class="rule">
+      <div class="tag">Interaction</div>
+      <div><h3>Tap to filter</h3>
+      <p>The chips below the search bar drive stock filters exactly like the desktop pills. <b>Try them — the cards update live.</b></p></div>
+    </div>
+  </div>
+
+  <!-- ══════════ phone ══════════ -->
+  <div class="phone">
+    <div class="screen">
+      <div class="notch"></div>
+
+      <div class="statusbar"><span>9:41</span><span>5G ▮▮▮</span></div>
+
+      <div class="pagehead">
+        <div class="titles">
+          <h2>Products</h2>
+          <div class="sub">12 products · 3 low on stock</div>
+        </div>
+        <button class="btn-add" onclick="void 0">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          Add
+        </button>
+      </div>
+
+      <div class="searchwrap">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="7" cy="7" r="5"/><path d="m11 11 3 3"/></svg>
+        <input placeholder="Search products…" id="search" aria-label="Search products" />
+      </div>
+
+      <div class="chips" role="tablist" aria-label="Stock filter">
+        <button class="chip on" data-filter="all">All <b>12</b></button>
+        <button class="chip" data-filter="in">In stock <b>8</b></button>
+        <button class="chip" data-filter="low">Low stock <b>3</b></button>
+        <button class="chip" data-filter="out">Out of stock <b>1</b></button>
+      </div>
+
+      <div class="list" id="list">
+        <!-- data-stock drives the filter demo (mock) -->
+
+        <article class="card" data-stock="in">
+          <div class="card-top">
+            <div class="thumb"><img src="https://picsum.photos/seed/phone15/96/96" alt=""></div>
+            <div class="card-mid"><div class="name">iPhone 15 Pro Max</div><div class="meta">Electronics · <b>MOB-PRM-001</b></div></div>
+            <div class="price">₹1,29,900</div>
+          </div>
+          <div class="card-foot">
+            <span class="stock"><span class="dot ok"></span>In stock<span class="qty">· 18 units</span></span>
+            <span class="chip-status ok">In stock</span>
+            <div class="acts">
+              <button class="act" title="Edit"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11.3 1.7a2 2 0 0 1 3 3L5 14l-3.5 1L2.5 11l8.8-9.3Z"/></svg></button>
+              <button class="act on" title="Hide"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 8S4 3.8 8 3.8 14.5 8 14.5 8 12 12.2 8 12.2 1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="2.2"/></svg></button>
+              <button class="act" title="Stock history"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg></button>
+              <button class="act danger" title="Delete"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h12M6 4V2.5h4V4M4 4l.7 9h6.6l.7-9M6.5 7v3.5M9.5 7v3.5"/></svg></button>
+            </div>
+          </div>
+        </article>
+
+        <article class="card" data-stock="in">
+          <div class="card-top">
+            <div class="thumb"><img src="https://picsum.photos/seed/airpodspro/96/96" alt=""></div>
+            <div class="card-mid"><div class="name">AirPods Pro 2</div><div class="meta">Audio · <b>AUD-APP-002</b></div></div>
+            <div class="price">₹24,999</div>
+          </div>
+          <div class="card-foot">
+            <span class="stock"><span class="dot ok"></span>In stock<span class="qty">· 32 units</span></span>
+            <span class="chip-status ok">In stock</span>
+            <div class="acts">
+              <button class="act" title="Edit"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11.3 1.7a2 2 0 0 1 3 3L5 14l-3.5 1L2.5 11l8.8-9.3Z"/></svg></button>
+              <button class="act on" title="Hide"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 8S4 3.8 8 3.8 14.5 8 14.5 8 12 12.2 8 12.2 1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="2.2"/></svg></button>
+              <button class="act" title="Stock history"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg></button>
+              <button class="act danger" title="Delete"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h12M6 4V2.5h4V4M4 4l.7 9h6.6l.7-9M6.5 7v3.5M9.5 7v3.5"/></svg></button>
+            </div>
+          </div>
+        </article>
+
+        <article class="card" data-stock="low">
+          <div class="card-top">
+            <div class="thumb"><img src="https://picsum.photos/seed/noisebuds/96/96" alt=""></div>
+            <div class="card-mid"><div class="name">boAt Noise Buds</div><div class="meta">Audio · <b>AUD-BOA-101</b></div></div>
+            <div class="price">₹1,499</div>
+          </div>
+          <div class="card-foot">
+            <span class="stock"><span class="dot low"></span>Low stock<span class="qty">· 3 units</span></span>
+            <span class="chip-status low">Low stock</span>
+            <div class="acts">
+              <button class="act" title="Edit"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11.3 1.7a2 2 0 0 1 3 3L5 14l-3.5 1L2.5 11l8.8-9.3Z"/></svg></button>
+              <button class="act on" title="Hide"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 8S4 3.8 8 3.8 14.5 8 14.5 8 12 12.2 8 12.2 1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="2.2"/></svg></button>
+              <button class="act" title="Stock history"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg></button>
+              <button class="act danger" title="Delete"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h12M6 4V2.5h4V4M4 4l.7 9h6.6l.7-9M6.5 7v3.5M9.5 7v3.5"/></svg></button>
+            </div>
+          </div>
+        </article>
+
+        <article class="card" data-stock="in">
+          <div class="card-top">
+            <div class="thumb"><img src="https://picsum.photos/seed/go3/96/96" alt=""></div>
+            <div class="card-mid"><div class="name">JBL Go 3</div><div class="meta">Audio · <b>AUD-JBL-003</b></div></div>
+            <div class="price">₹1,799</div>
+          </div>
+          <div class="card-foot">
+            <span class="stock"><span class="dot ok"></span>In stock<span class="qty">· 24 units</span></span>
+            <span class="chip-status ok">In stock</span>
+            <div class="acts">
+              <button class="act" title="Edit"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11.3 1.7a2 2 0 0 1 3 3L5 14l-3.5 1L2.5 11l8.8-9.3Z"/></svg></button>
+              <button class="act on" title="Hide"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 8S4 3.8 8 3.8 14.5 8 14.5 8 12 12.2 8 12.2 1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="2.2"/></svg></button>
+              <button class="act" title="Stock history"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg></button>
+              <button class="act danger" title="Delete"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h12M6 4V2.5h4V4M4 4l.7 9h6.6l.7-9M6.5 7v3.5M9.5 7v3.5"/></svg></button>
+            </div>
+          </div>
+        </article>
+
+        <article class="card" data-stock="low">
+          <div class="card-top">
+            <div class="thumb"><img src="https://picsum.photos/seed/watchse/96/96" alt=""></div>
+            <div class="card-mid"><div class="name">Apple Watch SE</div><div class="meta">Wearables · <b>WEA-APL-004</b></div></div>
+            <div class="price">₹29,900</div>
+          </div>
+          <div class="card-foot">
+            <span class="stock"><span class="dot low"></span>Low stock<span class="qty">· 2 units</span></span>
+            <span class="chip-status low">Low stock</span>
+            <div class="acts">
+              <button class="act" title="Edit"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11.3 1.7a2 2 0 0 1 3 3L5 14l-3.5 1L2.5 11l8.8-9.3Z"/></svg></button>
+              <button class="act on" title="Hide"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 8S4 3.8 8 3.8 14.5 8 14.5 8 12 12.2 8 12.2 1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="2.2"/></svg></button>
+              <button class="act" title="Stock history"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg></button>
+              <button class="act danger" title="Delete"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h12M6 4V2.5h4V4M4 4l.7 9h6.6l.7-9M6.5 7v3.5M9.5 7v3.5"/></svg></button>
+            </div>
+          </div>
+        </article>
+
+        <article class="card" data-stock="out">
+          <div class="card-top">
+            <div class="thumb"><img src="https://picsum.photos/seed/mxmaster/96/96" alt=""></div>
+            <div class="card-mid"><div class="name">Logitech MX Master 3</div><div class="meta">Peripherals · <b>PRP-LGT-005</b></div></div>
+            <div class="price">₹7,495</div>
+          </div>
+          <div class="card-foot">
+            <span class="stock"><span class="dot out"></span>Out of stock<span class="qty">· 0 units</span></span>
+            <span class="chip-status out">Out of stock</span>
+            <div class="acts">
+              <button class="act" title="Edit"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11.3 1.7a2 2 0 0 1 3 3L5 14l-3.5 1L2.5 11l8.8-9.3Z"/></svg></button>
+              <button class="act on" title="Show"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 8S4 3.8 8 3.8 14.5 8 14.5 8 12 12.2 8 12.2 1.5 8 1.5 8Z"/><circle cx="8" cy="8" r="2.2"/></svg></button>
+              <button class="act" title="Stock history"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg></button>
+              <button class="act danger" title="Delete"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h12M6 4V2.5h4V4M4 4l.7 9h6.6l.7-9M6.5 7v3.5M9.5 7v3.5"/></svg></button>
+            </div>
+          </div>
+        </article>
+
+        <div class="empty" id="empty">No products match this filter.</div>
+      </div>
+
+      <!-- product detail sheet -->
+      <div class="sheet-backdrop" id="sback"></div>
+      <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-hidden="true">
+        <div class="grip"></div>
+        <div class="sheet-head">
+          <div class="thumb" id="s-img"></div>
+          <div class="titles"><h3 id="s-name"></h3><div class="meta" id="s-meta"></div></div>
+          <button class="close" id="s-close" title="Close"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m3 3 10 10M13 3 3 13"/></svg></button>
+        </div>
+        <div class="body">
+          <div class="pricebli"><span class="val" id="s-price"></span><span class="gst" id="s-gst"></span></div>
+          <p class="descbli" id="s-desc"></p>
+          <div class="infogrid">
+            <div class="info"><div class="k">Status</div><div class="v"><span class="dot" id="s-dot"></span><span id="s-status"></span></div></div>
+            <div class="info"><div class="k">On hand</div><div class="v mono" id="s-qty"></div></div>
+            <div class="info"><div class="k">Variant</div><div class="v" id="s-variant"></div></div>
+            <div class="info"><div class="k">Barcode / EAN</div><div class="v mono" id="s-barcode"></div></div>
+            <div class="info"><div class="k">Low-stock alert</div><div class="v" id="s-threshold"></div></div>
+            <div class="info"><div class="k">Created</div><div class="v" id="s-created"></div></div>
+            <div class="info full"><div class="k">Tax</div><div class="v" id="s-tax"></div></div>
+          </div>
+          <div class="actions">
+            <button class="abtn primary" onclick="closeSheet()">Edit product</button>
+            <button class="abtn" onclick="closeSheet()">Quick adjust stock</button>
+            <button class="abtn" onclick="closeSheet()">Stock history</button>
+            <button class="abtn" id="s-activate" onclick="closeSheet()">Deactivate</button>
+            <button class="abtn danger" onclick="closeSheet()">Delete product</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- bottom tab bar (matches the app shell) -->
+      <div class="tabbar">
+        <button class="tab"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.5"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="1.5"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="1.5"/><rect x="13" y="13" width="7.5" height="7.5" rx="1.5"/></svg>Overview</button>
+        <button class="tab on"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10.5V5.5a2.5 2.5 0 0 1 5 0v4M8.5 9h7a3 3 0 0 1 2.4 4.8l-.5 1A8 8 0 0 1 10.2 20H9a4.5 4.5 0 0 1-4-2.4l-1.5-3A2.5 2.5 0 0 1 5.6 9h3Z"/></svg>Chat<span class="badge">4</span></button>
+        <button class="tab"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l1.5 12h-15L6 7Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg>Orders</button>
+        <button class="tab"><svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></svg>More</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const chips = document.querySelectorAll('.chip');
+  const cards = document.querySelectorAll('.card');
+  const empty = document.getElementById('empty');
+  const search = document.getElementById('search');
+
+  function apply() {
+    const active = document.querySelector('.chip.on').dataset.filter;
+    const q = search.value.trim().toLowerCase();
+    let shown = 0;
+    cards.forEach(c => {
+      const matchStock = active === 'all' || c.dataset.stock === active;
+      const matchQuery = !q || c.textContent.toLowerCase().includes(q);
+      const vis = matchStock && matchQuery;
+      c.style.display = vis ? '' : 'none';
+      if (vis) shown++;
+    });
+    empty.classList.toggle('show', shown === 0);
+  }
+
+  chips.forEach(chip => chip.addEventListener('click', () => {
+    chips.forEach(c => c.classList.remove('on'));
+    chip.classList.add('on');
+    apply();
+  }));
+  search.addEventListener('input', apply);
+
+  /* ── tap a card → full detail sheet ── (mock data, ordered like the cards) */
+  const INFO = [
+    { desc: '6.7″ titanium flagship with A17 Pro chip, 5× telephoto and USB-C. Action button, always-on ProMotion display.', variant: '256GB · Natural Titanium', barcode: '8901234567890', tax: '18% GST', threshold: '5 units', created: '12 Jan 2026', active: true },
+    { desc: 'Active noise cancellation, adaptive transparency, and MagSafe charging case with precision finding.', variant: 'USB-C · White', barcode: '8901234567834', tax: '18% GST', threshold: '5 units', created: '03 Feb 2026', active: true },
+    { desc: 'Wireless earbuds with deep bass, ENx noise cancellation and 50H total playtime with case.', variant: 'Black', barcode: '8901030625482', tax: '18% GST', threshold: '5 units', created: '19 Mar 2026', active: true },
+    { desc: 'Mini waterproof Bluetooth speaker with punchy JBL Pro Sound and a 5H playtime.', variant: 'Black · 4.4W', barcode: '8420051550652', tax: '18% GST', threshold: '3 units', created: '22 Apr 2026', active: true },
+    { desc: 'Health, fitness and connectivity smartwatch with Retina display and fall detection.', variant: '40mm · Midnight', barcode: '8901234567803', tax: '18% GST', threshold: '5 units', created: '01 May 2026', active: true },
+    { desc: 'Precision scroll wheel, silent clicks and 8 programmable buttons for Mac and PC.', variant: 'Graphite', barcode: '8420051559792', tax: '18% GST', threshold: '5 units', created: '10 Jun 2026', active: true },
+  ];
+
+  function openSheet(card, i) {
+    const info = INFO[i];
+    const img = card.querySelector('.thumb img');
+    document.getElementById('s-img').innerHTML = img ? '<img src="' + img.getAttribute('src') + '" alt="">' : '';
+    document.getElementById('s-name').textContent = card.querySelector('.name').textContent.trim();
+    document.getElementById('s-meta').textContent = card.querySelector('.meta').textContent.trim();
+    document.getElementById('s-price').textContent = card.querySelector('.price').textContent.trim();
+    document.getElementById('s-desc').textContent = info.desc;
+    const st = card.querySelector('.chip-status');
+    const dot = document.getElementById('s-dot');
+    dot.className = 'dot ' + (st.classList.contains('ok') ? 'ok' : st.classList.contains('low') ? 'low' : 'out');
+    document.getElementById('s-status').textContent = st.textContent.trim();
+    document.getElementById('s-qty').textContent = (card.querySelector('.stock .qty').textContent.trim().replace('·', '').trim() || '0') + ' units';
+    document.getElementById('s-variant').textContent = info.variant;
+    document.getElementById('s-barcode').textContent = info.barcode;
+    document.getElementById('s-threshold').textContent = info.threshold;
+    document.getElementById('s-created').textContent = info.created;
+    document.getElementById('s-tax').textContent = info.tax + ' incl. · status ' + (info.active ? 'active' : 'inactive');
+    const act = document.getElementById('s-activate');
+    act.textContent = info.active ? 'Deactivate' : 'Activate';
+    act.style.color = info.active ? '' : 'var(--success)';
+    document.getElementById('sback').classList.add('show');
+    sheet.classList.add('show');
+    sheet.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeSheet() {
+    sheet.classList.remove('show');
+    document.getElementById('sback').classList.remove('show');
+    sheet.setAttribute('aria-hidden', 'true');
+  }
+
+  const sheet = document.getElementById('sheet');
+  cards.forEach((c, i) => c.addEventListener('click', (e) => {
+    if (e.target.closest('.act')) return;
+    openSheet(c, i);
+  }));
+  document.getElementById('s-close').addEventListener('click', closeSheet);
+  document.getElementById('sback').addEventListener('click', closeSheet);
+</script>
+
+</body>
+</html>

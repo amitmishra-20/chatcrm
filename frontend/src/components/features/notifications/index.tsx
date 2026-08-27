@@ -26,7 +26,7 @@ import type { NotificationItem } from "@/types";
 
 type NotifType = "payment" | "message" | "stock" | "order" | "quotation" | "info";
 
-function classifyNotification(n: NotificationItem): NotifType {
+export function classifyNotification(n: NotificationItem): NotifType {
   const lower = (n.title + " " + n.message).toLowerCase();
   if (lower.includes("paid") || lower.includes("payment") || lower.includes("received"))
     return "payment";
@@ -41,7 +41,7 @@ function classifyNotification(n: NotificationItem): NotifType {
   return "info";
 }
 
-const ICON_MAP: Record<NotifType, { icon: React.ElementType; bg: string; color: string }> = {
+export const ICON_MAP: Record<NotifType, { icon: React.ElementType; bg: string; color: string }> = {
   payment: { icon: SealCheck, bg: "var(--success-soft)", color: "var(--success)" },
   message: { icon: ChatCircle, bg: "var(--primary-soft)", color: "var(--primary)" },
   stock: { icon: Package, bg: "var(--warning-soft)", color: "var(--warning)" },
@@ -75,7 +75,7 @@ function groupByDay(items: NotificationItem[]): { label: string; items: Notifica
     .map(([label, items]) => ({ label, items }));
 }
 
-function formatTime(dateStr: string): string {
+export function formatTime(dateStr: string): string {
   const date = new Date(dateStr);
   const now = new Date();
   const hh = String(date.getHours()).padStart(2, "0");

@@ -62,10 +62,10 @@ function statusChipVariant(status: InvStatus): "success" | "warning" | "danger" 
 
 function statusIconBg(status: InvStatus) {
   switch (status) {
-    case "paid": return "w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-success-soft text-success";
-    case "overdue": return "w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-danger-soft text-danger";
-    case "draft": return "w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-accent-soft text-accent";
-    default: return "w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-warning-soft text-warning";
+    case "paid": return "w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-success-soft text-success";
+    case "overdue": return "w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-danger-soft text-danger";
+    case "draft": return "w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-accent-soft text-accent";
+    default: return "w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-warning-soft text-warning";
   }
 }
 
@@ -174,38 +174,38 @@ export default function InvoicesTab() {
   return (
     <div className="space-y-5">
       {/* ── KPI Grid ── */}
-      <div className="grid grid-cols-4 gap-5 max-xl:grid-cols-2 max-lg:grid-cols-1">
-        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden">
+      <div className="grid grid-cols-4 gap-5 max-xl:grid-cols-2 max-lg:grid-cols-2 [&>div]:max-sm:p-4 max-sm:gap-3">
+        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
           <div className="flex items-center justify-between">
-            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-success-soft text-success"><SealCheck weight="regular" style={{ width: 16, height: 16 }} /></span>
+            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-success-soft text-success"><SealCheck weight="regular" style={{ width: 16, height: 16 }} /></span>
           </div>
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Paid</div>
-          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums mt-[6px]">{metrics.paidCount}</div>
-          <p className="text-muted text-[12.5px] mt-[6px]">{formatCurrency(metrics.totalPaid)} collected</p>
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">Paid</div>
+          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums mt-[6px] max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{metrics.paidCount}</div>
+          </div><p className="text-muted text-[12.5px] mt-[6px] max-sm:text-[11.5px] max-sm:mt-1">{formatCurrency(metrics.totalPaid)} collected</p>
         </div>
-        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden">
+        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
           <div className="flex items-center justify-between">
-            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-warning-soft text-warning"><Clock weight="regular" style={{ width: 16, height: 16 }} /></span>
+            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-warning-soft text-warning"><Clock weight="regular" style={{ width: 16, height: 16 }} /></span>
           </div>
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Outstanding</div>
-          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums mt-[6px]">{metrics.outstandingCount}</div>
-          <p className="text-muted text-[12.5px] mt-[6px]">{formatCurrency(metrics.totalPending)} awaiting</p>
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">Outstanding</div>
+          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums mt-[6px] max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{metrics.outstandingCount}</div>
+          </div><p className="text-muted text-[12.5px] mt-[6px] max-sm:text-[11.5px] max-sm:mt-1">{formatCurrency(metrics.totalPending)} awaiting</p>
         </div>
-        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden">
+        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
           <div className="flex items-center justify-between">
-            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-danger-soft text-danger"><Warning weight="regular" style={{ width: 16, height: 16 }} /></span>
+            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-danger-soft text-danger"><Warning weight="regular" style={{ width: 16, height: 16 }} /></span>
           </div>
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Overdue</div>
-          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums mt-[6px] text-danger">{metrics.overdueCount}</div>
-          <p className="text-muted text-[12.5px] mt-[6px]">{formatCurrency(metrics.totalPending)} past due</p>
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">Overdue</div>
+          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums mt-[6px] max-sm:text-[20px] text-danger max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{metrics.overdueCount}</div>
+          </div><p className="text-muted text-[12.5px] mt-[6px] max-sm:text-[11.5px] max-sm:mt-1">{formatCurrency(metrics.totalPending)} past due</p>
         </div>
-        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden">
+        <div className="p-6 rounded-[var(--radius-card)] bg-surface border border-border shadow-sm relative overflow-hidden"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
           <div className="flex items-center justify-between">
-            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-accent-soft text-accent"><FileText weight="regular" style={{ width: 16, height: 16 }} /></span>
+            <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-accent-soft text-accent"><FileText weight="regular" style={{ width: 16, height: 16 }} /></span>
           </div>
-          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px]">Draft</div>
-          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums mt-[6px]">{metrics.draftCount}</div>
-          <p className="text-muted text-[12.5px] mt-[6px]">not yet sent</p>
+          <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">Draft</div>
+          <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums mt-[6px] max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{metrics.draftCount}</div>
+          </div><p className="text-muted text-[12.5px] mt-[6px] max-sm:text-[11.5px] max-sm:mt-1">not yet sent</p>
         </div>
       </div>
 
@@ -234,7 +234,7 @@ export default function InvoicesTab() {
       {/* ── Empty State ── */}
       {invoices.length === 0 && (
         <div className="bg-surface border border-border rounded-[var(--radius-card)] shadow-sm flex flex-col items-center gap-12 p-[56px] text-center">
-          <div className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] bg-surface-2 text-muted">
+          <div className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-surface-2 text-muted">
             <FileText weight="regular" style={{ width: 20, height: 20 }} />
           </div>
           <div>

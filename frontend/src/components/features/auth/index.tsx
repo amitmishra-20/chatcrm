@@ -83,7 +83,7 @@ export default function AuthForm({ onLoginSuccess, onRegisterSuccess, apiRequest
   };
 
   return (
-    <div className="flex h-dvh overflow-hidden">
+    <div className="flex h-dvh overflow-hidden max-[820px]:h-auto max-[820px]:min-h-dvh max-[820px]:overflow-visible">
       <AuthBrandPanel />
 
       <div className="flex-1 bg-surface flex items-center justify-center p-12 max-[820px]:py-7 max-[820px]:px-[18px]">

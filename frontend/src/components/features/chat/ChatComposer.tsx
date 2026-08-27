@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef } from "react";
+import React from "react";
 import {
   PaperPlaneTilt,
   Paperclip,
@@ -46,7 +46,7 @@ export function ChatComposer({
   scrollToBottom,
 }: ChatComposerProps) {
   return (
-    <form className="shrink-0 border-t border-border py-3.5 px-6 max-[821px]:py-2.5 max-[821px]:px-3 bg-surface flex items-end gap-2.5 max-[821px]:gap-2" onSubmit={onSend}>
+    <form className="shrink-0 border-t border-border py-3.5 px-6 max-[821px]:py-2.5 max-[821px]:px-3 max-[821px]:pb-[calc(env(safe-area-inset-bottom)+10px)] bg-surface flex items-end gap-2.5 max-[821px]:gap-2" onSubmit={onSend}>
       <div className="flex-1 flex items-center gap-1 border border-border-strong rounded-[14px] bg-surface-2 px-1.5 py-1 transition-[border-color,box-shadow] focus-within:border-primary focus-within:shadow-[0_0_0_3px_var(--primary-soft)] focus-within:bg-surface">
         <input type="file" ref={fileInputRef} className="hidden" onChange={onFileInputChange} />
         <button type="button" className="h-[40px] w-[40px] max-[821px]:h-[44px] max-[821px]:w-[44px] rounded-[10px] flex items-center justify-center text-muted shrink-0 transition-[background,color] hover:bg-surface-3 hover:text-text" onClick={onFileAttach} title="Attach file">
@@ -95,18 +95,26 @@ export function ChatComposer({
             </div>
           )}
         </div>
+      </div>
+      {chatInput.trim() ? (
+        <button type="submit" className="w-[50px] h-[50px] max-[821px]:w-[54px] max-[821px]:h-[54px] rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0 border-none cursor-pointer shadow-[0_2px_10px_rgba(194,65,12,.35)] transition-[background,transform] hover:bg-primary-hover hover:-translate-y-px" title="Send Message" aria-label="Send message">
+          <PaperPlaneTilt size={18} />
+        </button>
+      ) : (
         <button
           type="button"
-          className={cn("h-[40px] w-[40px] max-[821px]:h-[44px] max-[821px]:w-[44px] rounded-[10px] flex items-center justify-center text-muted shrink-0 transition-[background,color] hover:bg-surface-3 hover:text-text", isRecording && "text-danger bg-danger-soft animate-[pulse_1s_infinite]")}
-          aria-label={isRecording ? "Stop recording" : "Start voice message recording"}
+          className={cn(
+            "w-[50px] h-[50px] max-[821px]:w-[54px] max-[821px]:h-[54px] rounded-full flex items-center justify-center shrink-0 border-none cursor-pointer transition-[background,color,transform]",
+            isRecording
+              ? "bg-danger text-white shadow-[0_2px_10px_rgba(220,38,38,.3)] animate-[pulse_1s_infinite]"
+              : "bg-surface-2 border border-border text-muted hover:bg-surface-3 hover:text-text"
+          )}
           onClick={onToggleRecording}
+          aria-label={isRecording ? "Stop recording" : "Start voice message recording"}
         >
-          <Microphone size={18} />
+          <Microphone size={20} />
         </button>
-      </div>
-      <button type="submit" className="w-[44px] h-[44px] rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0 border-none cursor-pointer shadow-[0_2px_10px_rgba(194,65,12,.35)] transition-[background,transform] hover:bg-primary-hover hover:-translate-y-px disabled:opacity-50 disabled:pointer-events-none" title="Send">
-        <PaperPlaneTilt size={16} />
-      </button>
+      )}
     </form>
   );
 }

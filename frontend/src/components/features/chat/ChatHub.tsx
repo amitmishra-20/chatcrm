@@ -613,7 +613,7 @@ export default function ChatHub({
 
   if (!currentUser) {
     return (
-      <div className="flex-1 flex flex-col min-w-0 bg-surface max-[821px]:absolute max-[821px]:inset-0 max-[821px]:z-3 max-[821px]:hidden items-center justify-center p-8">
+      <div className="flex-1 flex flex-col min-w-0 bg-surface max-[821px]:absolute max-[821px]:inset-0 max-[821px]:z-3 max-[821px]:items-center max-[821px]:justify-center p-8">
         <CircleNotch className="h-8 w-8 animate-spin text-[var(--primary)]" />
         <p className="text-xs font-semibold text-[var(--muted)] mt-2">Loading chat...</p>
       </div>
@@ -621,7 +621,7 @@ export default function ChatHub({
   }
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-surface max-[821px]:absolute max-[821px]:inset-0 max-[821px]:z-3 max-[821px]:hidden" onDragEnter={handleDrag}>
+    <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-surface max-[821px]:absolute max-[821px]:inset-0 max-[821px]:z-3" onDragEnter={handleDrag}>
       {/* Pinned Messages Bar */}
       {pinnedMessages.length > 0 && (
         <div className="shrink-0 flex items-center gap-2.5 bg-[rgba(180,83,9,.08)] border border-[rgba(180,83,9,.22)] rounded-xl py-[9px] px-3.5 mb-[22px] text-xs text-warning">
