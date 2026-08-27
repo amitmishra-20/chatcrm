@@ -10,8 +10,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { useAuthContext } from "@/contexts/AuthContext";
-import { useOrdersInvoicesContext } from "@/contexts/OrdersInvoicesContext";
+import { useAppContext } from "@/contexts/AppContext";
 import { formatCurrency, statusTone } from "@/lib/helpers";
 
 const AVATAR_COLORS = [
@@ -35,14 +34,16 @@ const statusBadgeVariant = (tone: "success" | "warning" | "danger" | "secondary"
   tone === "success" ? "success" : tone === "warning" ? "warning" : tone === "danger" ? "danger" : ("secondary" as const);
 
 export default function OrdersTab() {
-  const { role, currentUser } = useAuthContext();
+  const ctx = useAppContext();
   const {
+    role,
+    currentUser,
     orderFilter,
     setOrderFilter,
     filteredOrders,
     updateOrderStatus,
     orderStatuses,
-  } = useOrdersInvoicesContext();
+  } = ctx;
 
   const getAllowedTransitions = (currentStatus: string): string[] => {
     const cur = (currentStatus || "").toLowerCase();
@@ -71,7 +72,7 @@ export default function OrdersTab() {
   };
 
   const metrics = React.useMemo(() => {
-    const totalCount = filteredOrders.length;
+    let totalCount = filteredOrders.length;
     let totalValue = 0;
     let inProcessCount = 0;
     let completedCount = 0;

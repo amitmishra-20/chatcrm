@@ -1,12 +1,27 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, useContext, type Dispatch, type SetStateAction } from "react";
 import type { MainTab } from "@/types";
 
-// UI slice moved to src/stores/uiStore.ts — context now carries only the
-// role-derived bits that still need provider wiring.
 export interface UIContextValue {
+  mobileMenuOpen: boolean;
+  setMobileMenuOpen: Dispatch<SetStateAction<boolean>>;
+  showMobileRecords: boolean;
+  setShowMobileRecords: Dispatch<SetStateAction<boolean>>;
+  mobileProfileDropdownOpen: boolean;
+  setMobileProfileDropdownOpen: Dispatch<SetStateAction<boolean>>;
+  profileDropdownOpen: boolean;
+  setProfileDropdownOpen: Dispatch<SetStateAction<boolean>>;
+  zoomedDp: { url: string; name: string } | null;
+  setZoomedDp: Dispatch<SetStateAction<{ url: string; name: string } | null>>;
+  commandOpen: boolean;
+  setCommandOpen: Dispatch<SetStateAction<boolean>>;
+  commandQuery: string;
+  setCommandQuery: Dispatch<SetStateAction<string>>;
   tabs: MainTab[];
+  activeTimezone: string;
+  manageUserId: string;
+  setManageUserId: Dispatch<SetStateAction<string>>;
   manageUser: (action: "suspend" | "activate") => Promise<void>;
 }
 

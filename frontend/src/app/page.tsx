@@ -2,11 +2,11 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useAuthContext } from "@/contexts/AuthContext";
+import { useAppContext } from "@/contexts/AppContext";
 import ShellSkeleton from "@/components/features/shell/ShellSkeleton";
 
 export default function Home() {
-  const { authHydrated, token } = useAuthContext();
+  const { authHydrated, token } = useAppContext();
   const router = useRouter();
 
   useEffect(() => {

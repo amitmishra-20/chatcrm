@@ -3,9 +3,11 @@ import { useState, useEffect } from "react";
 import {
   User,
   Storefront,
+  ChatCircleText,
   Bell,
   Palette,
   Camera,
+  ArrowSquareOut,
   Warning,
 } from "@phosphor-icons/react";
 import { getActiveTimezone, setActiveTimezone, getAllTimezones } from "@/utils/timezone";
@@ -14,36 +16,22 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useAuthContext } from "@/contexts/AuthContext";
-import { useProfileContext } from "@/contexts/ProfileContext";
+import { Badge } from "@/components/ui/badge";
+import { useAppContext } from "@/contexts/AppContext";
 import { apiUrl } from "@/lib/api";
-import { useUIStore } from "@/stores/uiStore";
-import { AppearanceControls } from "@/components/features/shell/AppearanceControls";
 
-type SettingsTab = "account" | "business" | "notifications" | "appearance";
+type SettingsTab = "account" | "business" | "whatsapp" | "notifications" | "appearance";
 
 const NAV_ITEMS: { id: SettingsTab; icon: typeof User; label: string; businessOnly?: boolean }[] = [
   { id: "account", icon: User, label: "Account" },
   { id: "business", icon: Storefront, label: "Business", businessOnly: true },
+  { id: "whatsapp", icon: ChatCircleText, label: "WhatsApp" },
   { id: "notifications", icon: Bell, label: "Notifications" },
   { id: "appearance", icon: Palette, label: "Appearance" },
 ];
 
 export default function ProfileTab() {
-  const {
-    profileForm,
-    setProfileForm,
-    profilePhotoFile,
-    setProfilePhotoFile,
-    companyLogoFile,
-    setCompanyLogoFile,
-    uploadingPhoto,
-    uploadingLogo,
-    uploadProfilePhoto,
-    uploadCompanyLogo,
-    saveProfile,
-  } = useProfileContext();
-  const { role } = useAuthContext();
+  const ctx = useAppContext();
   const [activeTab, setActiveTab] = useState<SettingsTab>("account");
   const [timezone, setTimezone] = useState("");
   const [allTimezones, setAllTimezones] = useState<string[]>([]);
@@ -60,83 +48,19 @@ export default function ProfileTab() {
   };
 
   const updateField = (field: keyof ProfileDraft, value: string) => {
-    setProfileForm({ ...profileForm, [field]: value });
+    ctx.setProfileForm({ ...ctx.profileForm, [field]: value });
   };
 
-  const isBusiness = role === "business";
   const initials =
-    (profileForm.first_name?.[0] || "") + (profileForm.last_name?.[0] || "");
-  const avatarSrc = profileForm.profile_photo_url
-    ? profileForm.profile_photo_url.startsWith("http")
-      ? profileForm.profile_photo_url
-      : apiUrl(profileForm.profile_photo_url)
+    (ctx.profileForm.first_name?.[0] || "") + (ctx.profileForm.last_name?.[0] || "");
+  const avatarSrc = ctx.profileForm.profile_photo_url
+    ? ctx.profileForm.profile_photo_url.startsWith("http")
+      ? ctx.profileForm.profile_photo_url
+      : apiUrl(ctx.profileForm.profile_photo_url)
     : null;
-  const logoSrc = profileForm.company_logo_url
-    ? profileForm.company_logo_url.startsWith("http")
-      ? profileForm.company_logo_url
-      : apiUrl(profileForm.company_logo_url)
-    : null;
-
-  const renderLogoRow = () => (
-    <>
-      {logoSrc ? (
-        <img
-          src={logoSrc}
-          alt="Business logo"
-          className="w-[64px] h-[64px] rounded-full object-contain border border-border bg-surface"
-        />
-      ) : (
-        <span className="w-[64px] h-[64px] rounded-full flex items-center justify-center font-extrabold text-white bg-primary">
-          {(profileForm.business_name?.[0] || "B").toUpperCase()}
-        </span>
-      )}
-      <div>
-        <Label className="cursor-pointer">
-          <Button variant="outline" size="sm" asChild>
-            <span>
-              <Camera size={16} weight="regular" className="mr-2" />
-              {uploadingLogo ? "Uploading…" : "Change logo"}
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) =>
-                  setCompanyLogoFile(e.target.files?.[0] || null)
-                }
-              />
-            </span>
-          </Button>
-        </Label>
-        {companyLogoFile && (
-          <Button
-            variant="default"
-            size="sm"
-            className="ml-2"
-            type="button"
-            disabled={uploadingLogo}
-            onClick={uploadCompanyLogo}
-          >
-            {uploadingLogo ? "…" : "Upload"}
-          </Button>
-        )}
-        <p className="text-faint text-[11.5px] mt-2">
-          PNG or JPG, at least 128×128
-        </p>
-      </div>
-    </>
-  );
-
-  const TabHeader = ({ title, sub }: { title: string; sub: string }) => (
-    <div className="mb-6">
-      <h2 className="font-[family-name:var(--font-head)] font-extrabold text-[16px] tracking-[-0.01em] text-text">
-        {title}
-      </h2>
-      <p className="text-muted text-[13px] mt-1">{sub}</p>
-    </div>
-  );
 
   const navVisible = NAV_ITEMS.filter(
-    (item) => !item.businessOnly || role === "business"
+    (item) => !item.businessOnly || ctx.role === "business"
   );
 
   return (
@@ -165,103 +89,101 @@ export default function ProfileTab() {
           {/* ─── ACCOUNT TAB ─── */}
           {activeTab === "account" && (
             <>
-              <TabHeader title="Account" sub="Your name, contact details and saved addresses." />
-              {!isBusiness && (
-                <div className="flex items-center gap-[18px] mb-6">
-                  {avatarSrc ? (
-                    <img
-                      src={avatarSrc}
-                      alt="Avatar"
-                      className="w-[64px] h-[64px] rounded-full object-cover"
-                    />
-                  ) : (
-                    <span className="w-[64px] h-[64px] rounded-full flex items-center justify-center font-extrabold text-white bg-primary">
-                      {initials.toUpperCase() || "U"}
-                    </span>
-                  )}
-                  <div>
-                    <Label className="cursor-pointer">
-                      <Button variant="outline" size="sm" asChild>
-                        <span>
-                          <Camera size={16} weight="regular" className="mr-2" />
-                          {uploadingPhoto ? "Uploading…" : "Change photo"}
-                          <input
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={(e) =>
-                              setProfilePhotoFile(e.target.files?.[0] || null)
-                            }
-                          />
-                        </span>
-                      </Button>
-                    </Label>
-                    {profilePhotoFile && (
-                      <Button
-                        variant="default"
-                        size="sm"
-                        className="ml-2"
-                        type="button"
-                        disabled={uploadingPhoto}
-                        onClick={uploadProfilePhoto}
-                      >
-                        {uploadingPhoto ? "…" : "Upload"}
-                      </Button>
-                    )}
-                    <p className="text-faint text-[11.5px] mt-2">
-                      PNG or JPG, at least 256×256
-                    </p>
-                  </div>
-                </div>
-              )}
-              <div className="grid grid-cols-2 gap-x-5 gap-y-4 max-[821px]:grid-cols-1 mt-[26px]">
+              <div className="flex items-center gap-[18px]">
+                {avatarSrc ? (
+                  <img
+                    src={avatarSrc}
+                    alt="Avatar"
+                    className="w-[64px] h-[64px] rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="w-[64px] h-[64px] rounded-full flex items-center justify-center font-extrabold text-white bg-primary">
+                    {initials.toUpperCase() || "U"}
+                  </span>
+                )}
                 <div>
+                  <Label className="cursor-pointer">
+                    <Button variant="outline" size="sm" asChild>
+                      <span>
+                        <Camera size={16} weight="regular" className="mr-2" />
+                        {ctx.uploadingPhoto ? "Uploading…" : "Change photo"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) =>
+                            ctx.setProfilePhotoFile(e.target.files?.[0] || null)
+                          }
+                        />
+                      </span>
+                    </Button>
+                  </Label>
+                  {ctx.profilePhotoFile && (
+                    <Button
+                      variant="default"
+                      size="sm"
+                      className="ml-2"
+                      type="button"
+                      disabled={ctx.uploadingPhoto}
+                      onClick={ctx.uploadProfilePhoto}
+                    >
+                      {ctx.uploadingPhoto ? "…" : "Upload"}
+                    </Button>
+                  )}
+                  <p className="text-faint text-[11.5px] mt-2">
+                    PNG or JPG, at least 256×256
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-5 max-[821px]:grid-cols-1 mt-[26px]">
+                <div className="mb-[18px] last:mb-0">
                   <Label>First name</Label>
                   <Input
-                    value={profileForm.first_name || ""}
+                    value={ctx.profileForm.first_name || ""}
                     onChange={(e) => updateField("first_name", e.target.value)}
                   />
                 </div>
-                <div>
+                <div className="mb-[18px] last:mb-0">
                   <Label>Last name</Label>
                   <Input
-                    value={profileForm.last_name || ""}
+                    value={ctx.profileForm.last_name || ""}
                     onChange={(e) => updateField("last_name", e.target.value)}
                   />
                 </div>
-                <div>
+                <div className="mb-[18px] last:mb-0">
                   <Label>Email address</Label>
                   <Input
-                    value={profileForm.email || ""}
+                    value={ctx.profileForm.email || ""}
                     readOnly
                     className="opacity-65 cursor-not-allowed"
                   />
                 </div>
-                <div>
-                  <Label>Phone number</Label>
+                <div className="mb-[18px] last:mb-0">
+                  <Label>Phone (WhatsApp)</Label>
                   <Input
                     placeholder="e.g. +919876543210"
-                    value={profileForm.mobile_number || ""}
+                    value={ctx.profileForm.mobile_number || ""}
                     onChange={(e) =>
                       updateField("mobile_number", e.target.value)
                     }
                   />
                 </div>
-                <div className="col-span-full max-sm:col-span-1">
+                <div className="mb-[18px] last:mb-0 col-span-full max-sm:col-span-1">
                   <Label>Default address</Label>
                   <Input
-                    value={profileForm.default_address || ""}
+                    value={ctx.profileForm.default_address || ""}
                     onChange={(e) =>
                       updateField("default_address", e.target.value)
                     }
                   />
                 </div>
-                <div className="col-span-full max-sm:col-span-1">
+                <div className="mb-[18px] last:mb-0 col-span-full max-sm:col-span-1">
                   <Label>Saved addresses (one per line)</Label>
                    <textarea
                     className="flex min-h-[60px] w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-[13.5px] text-text placeholder:text-faint focus:outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)] resize-none"
                     placeholder="Add one address per line to save them for future checkouts"
-                    value={profileForm.address || ""}
+                    value={ctx.profileForm.address || ""}
                     onChange={(e) => updateField("address", e.target.value)}
                   />
                 </div>
@@ -270,74 +192,122 @@ export default function ProfileTab() {
           )}
 
           {/* ─── BUSINESS TAB ─── */}
-          {activeTab === "business" && role === "business" && (
+          {activeTab === "business" && ctx.role === "business" && (
             <>
-              <TabHeader title="Business" sub="Details shown on your invoices and quotations." />
-              {renderLogoRow()}
-
-              <div className="grid grid-cols-2 gap-x-5 gap-y-4 max-[821px]:grid-cols-1 mt-[26px]">
+              <div className="flex items-center gap-[18px]">
+                {ctx.profileForm.company_logo_url ? (
+                  <img
+                    src={
+                      ctx.profileForm.company_logo_url.startsWith("http")
+                        ? ctx.profileForm.company_logo_url
+                        : apiUrl(ctx.profileForm.company_logo_url)
+                    }
+                    alt="Logo"
+                    className="w-16 h-12 object-contain border border-border rounded-lg p-1 bg-surface"
+                  />
+                ) : (
+                  <div className="w-16 h-12 rounded-lg border border-dashed border-border-strong flex items-center justify-center text-faint text-[11px]">
+                    No logo
+                  </div>
+                )}
                 <div>
+                  <Label className="cursor-pointer">
+                    <Button variant="outline" size="sm" asChild>
+                      <span>
+                        <Camera size={16} weight="regular" className="mr-2" />
+                        {ctx.uploadingLogo ? "Uploading…" : "Change logo"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) =>
+                            ctx.setCompanyLogoFile(e.target.files?.[0] || null)
+                          }
+                        />
+                      </span>
+                    </Button>
+                  </Label>
+                  {ctx.companyLogoFile && (
+                    <Button
+                      variant="default"
+                      size="sm"
+                      className="ml-2"
+                      type="button"
+                      disabled={ctx.uploadingLogo}
+                      onClick={ctx.uploadCompanyLogo}
+                    >
+                      {ctx.uploadingLogo ? "…" : "Upload"}
+                    </Button>
+                  )}
+                  <p className="text-faint text-[11.5px] mt-2">
+                    PNG or JPG, at least 128×128
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-5 max-[821px]:grid-cols-1 mt-[26px]">
+                <div className="mb-[18px] last:mb-0">
                   <Label>Business legal name</Label>
                   <Input
-                    value={profileForm.business_name || ""}
+                    value={ctx.profileForm.business_name || ""}
                     onChange={(e) =>
                       updateField("business_name", e.target.value)
                     }
                   />
                 </div>
-                <div>
+                <div className="mb-[18px] last:mb-0">
                   <Label>GSTIN</Label>
                   <Input
-                    value={profileForm.gst_number || ""}
+                    value={ctx.profileForm.gst_number || ""}
                     onChange={(e) =>
                       updateField("gst_number", e.target.value)
                     }
                   />
                 </div>
-                <div>
+                <div className="mb-[18px] last:mb-0">
                   <Label>Owner / representative name</Label>
                   <Input
-                    value={profileForm.owner_name || ""}
+                    value={ctx.profileForm.owner_name || ""}
                     onChange={(e) =>
                       updateField("owner_name", e.target.value)
                     }
                   />
                 </div>
-                <div>
+                <div className="mb-[18px] last:mb-0">
                   <Label>Business address</Label>
                   <Input
-                    value={profileForm.business_address || ""}
+                    value={ctx.profileForm.business_address || ""}
                     onChange={(e) =>
                       updateField("business_address", e.target.value)
                     }
                   />
                 </div>
-                <div>
+                <div className="mb-[18px] last:mb-0">
                   <Label>Contact options</Label>
                   <Input
-                    value={profileForm.contact_details || ""}
+                    value={ctx.profileForm.contact_details || ""}
                     onChange={(e) =>
                       updateField("contact_details", e.target.value)
                     }
                   />
                 </div>
-                <div>
+                <div className="mb-[18px] last:mb-0">
                   <Label>Bank account information</Label>
                   <Input
-                    value={profileForm.bank_details || ""}
+                    value={ctx.profileForm.bank_details || ""}
                     onChange={(e) =>
                       updateField("bank_details", e.target.value)
                     }
                   />
                 </div>
-                <div className="col-span-full max-sm:col-span-1">
+                <div className="mb-[18px] last:mb-0 col-span-full max-sm:col-span-1">
                   <Label>
                     Invoice / quotation footer terms &amp; notes
                   </Label>
                    <textarea
                     className="flex min-h-[60px] w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-[13.5px] text-text placeholder:text-faint focus:outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)] resize-none"
                     placeholder="E.g. 1. Terms of payment. 2. Warranty details. 3. Bank routing info."
-                    value={profileForm.invoice_footer || ""}
+                    value={ctx.profileForm.invoice_footer || ""}
                     onChange={(e) =>
                       updateField("invoice_footer", e.target.value)
                     }
@@ -347,14 +317,81 @@ export default function ProfileTab() {
             </>
           )}
 
+          {activeTab === "business" && ctx.role !== "business" && (
+            <div className="text-center py-12 px-6 text-muted text-[13.5px]">
+              Business settings are available for business accounts only.
+            </div>
+          )}
+
+          {/* ─── WHATSAPP TAB ─── */}
+          {activeTab === "whatsapp" && (
+            <>
+              <div className="grid grid-cols-2 gap-5 max-[821px]:grid-cols-1">
+                <div className="mb-[18px] last:mb-0">
+                  <Label>WhatsApp number</Label>
+                  <Input
+                    placeholder="e.g. +919876543210"
+                    value={ctx.profileForm.whatsapp_number || ""}
+                    onChange={(e) =>
+                      updateField("whatsapp_number", e.target.value)
+                    }
+                  />
+                </div>
+                <div className="mb-[18px] last:mb-0">
+                  <Label>Social platform info</Label>
+                  <Input
+                    placeholder="e.g. Instagram: @mybiz, Telegram: @biz_support"
+                    value={ctx.profileForm.social_platform_info || ""}
+                    onChange={(e) =>
+                      updateField("social_platform_info", e.target.value)
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="border-t border-border mt-7 pt-[22px]">
+                <div className="font-[family-name:var(--font-head)] font-extrabold text-[15px]">
+                  WhatsApp connection
+                </div>
+                <div className="flex items-center gap-3.5 border border-border rounded-[var(--radius-card)] p-4 bg-surface-2 mt-3.5">
+                  <ChatCircleText size={22} weight="regular" className="text-[#1FAA59] shrink-0" />
+                  <div className="flex-1">
+                    <b className="text-[13.5px]">
+                      {ctx.profileForm.whatsapp_number
+                        ? `Connected to ${ctx.profileForm.whatsapp_number}`
+                        : "No number configured"}
+                    </b>
+                    <p className="text-muted text-xs mt-0.5">
+                      Incoming chats appear in your Live Chat inbox
+                    </p>
+                  </div>
+                  {ctx.profileForm.whatsapp_number ? (
+                    <Badge variant="default" className="bg-emerald-500/15 text-emerald-600 hover:bg-emerald-500/15">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5" />
+                      Active
+                    </Badge>
+                  ) : (
+                    <Badge variant="secondary">Not connected</Badge>
+                  )}
+                  <Button variant="ghost" size="sm">
+                    <ArrowSquareOut size={14} weight="regular" className="mr-1.5" />
+                    Manage
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
+
           {/* ─── NOTIFICATIONS TAB ─── */}
           {activeTab === "notifications" && (
             <>
-              <TabHeader title="Notifications" sub="System preferences for your workspace." />
-              <div className="max-w-[440px]">
+              <div className="font-[family-name:var(--font-head)] font-extrabold text-[15px]">
+                System preferences
+              </div>
+              <div className="mt-5 max-w-[440px]">
                 <Label>Preferred timezone</Label>
                 <select
-                  className="flex h-10 w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-[13.5px] text-text focus:outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)] cursor-pointer"
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 appearance-auto"
                   value={timezone}
                   onChange={handleTimezoneChange}
                 >
@@ -374,10 +411,10 @@ export default function ProfileTab() {
 
           {/* ─── APPEARANCE TAB ─── */}
           {activeTab === "appearance" && (
-            <>
-              <TabHeader title="Appearance" sub="Theme and accent colour across the app." />
-              <AppearanceControls variant="page" />
-            </>
+            <div className="text-center py-12 px-6 text-muted text-[13.5px]">
+              <Palette size={32} weight="regular" className="mb-3 text-faint mx-auto" />
+              <div>Theme and appearance settings coming soon.</div>
+            </div>
           )}
 
           {/* ─── DANGER ROW ─── */}
@@ -398,7 +435,6 @@ export default function ProfileTab() {
                   variant="outline"
                   size="sm"
                   className="text-danger border-danger-soft hover:text-danger"
-                  onClick={() => useUIStore.getState().setSignOutOpen(true)}
                 >
                   Sign out
                 </Button>
@@ -407,13 +443,13 @@ export default function ProfileTab() {
           )}
 
           {/* ─── SAVE BUTTON ─── */}
-          {(activeTab === "account" || activeTab === "business") && (
-            <div className="flex justify-end border-t border-border mt-7 pt-5">
-              <Button variant="default" onClick={saveProfile}>
-                Save settings
-              </Button>
-            </div>
-          )}
+          <Button
+            variant="default"
+            className="w-full mt-7 h-[46px]"
+            onClick={ctx.saveProfile}
+          >
+            Save settings
+          </Button>
         </div>
       </div>
     </div>

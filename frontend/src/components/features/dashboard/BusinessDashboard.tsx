@@ -12,26 +12,25 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import DuePaymentRemindersMatrix from "@/components/features/dashboard/DuePaymentRemindersMatrix";
-import { useAuthContext } from "@/contexts/AuthContext";
-import { useChatContext } from "@/contexts/ChatContext";
-import { useDataContext } from "@/contexts/DataContext";
-import { useNotificationStore } from "@/stores/notificationStore";
-import { useChatStore } from "@/stores/chatStore";
-import { useProductsContext } from "@/contexts/ProductsContext";
-import { useQuotationsContext } from "@/contexts/QuotationsContext";
-import { useOrdersInvoicesContext } from "@/contexts/OrdersInvoicesContext";
+import { useAppContext } from "@/contexts/AppContext";
 import { formatCurrency, formatStatusLabel, statusTone } from "@/lib/helpers";
 
 export default function BusinessDashboard() {
-  const { dashboard: rawDashboard, dueReminders, handleOpenChatReminder } = useDataContext();
-  const { orders } = useOrdersInvoicesContext();
-  const setSelectedConversation = useChatContext().setSelectedConversation;
-  const conversations = useChatStore((s) => s.conversations);
-  const { products } = useProductsContext();
-  const notifications = useNotificationStore((s) => s.notifications);
-  const { quotations } = useQuotationsContext();
-  const { currentUser } = useAuthContext();
+  const ctx = useAppContext();
   const router = useRouter();
+
+  const {
+    dashboard: rawDashboard,
+    orders,
+    conversations,
+    products,
+    notifications,
+    quotations,
+    dueReminders,
+    currentUser,
+    setSelectedConversation,
+    handleOpenChatReminder,
+  } = ctx;
 
   const dashboard = rawDashboard ?? ({} as NonNullable<typeof rawDashboard>);
 
@@ -267,7 +266,7 @@ export default function BusinessDashboard() {
       </div>
 
       {/* Recent Customers + Due Payment Reminders */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-5">
+      <div className="grid grid-cols-[1fr] gap-5 mt-5 max-md:grid-cols-1">
         <div className="bg-surface border border-border rounded-[var(--radius-card)] shadow-sm p-0">
           <div className="h-[60px] px-6 shrink-0 flex justify-between items-center">
             <div className="font-[family-name:var(--font-head)] font-extrabold text-[15px]">Recent customers</div>

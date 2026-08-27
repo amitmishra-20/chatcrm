@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowClockwise, Trash } from "@phosphor-icons/react";
+import { RefreshCw, Trash2 } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -86,7 +86,7 @@ export function FileManagerTab({ adminRequest }: { adminRequest: AdminRequest })
           <p className="text-xs text-muted-foreground mt-1">Audit uploaded images, contract PDFs, clear duplicates, and remove orphan files</p>
         </div>
         <Button variant="outline" size="sm" className="rounded-[10px] gap-2 cursor-pointer bg-surface" onClick={loadFiles}>
-          <ArrowClockwise className="h-3.5 w-3.5" />
+          <RefreshCw className="h-3.5 w-3.5" />
           Scan Files
         </Button>
       </div>
@@ -119,7 +119,7 @@ export function FileManagerTab({ adminRequest }: { adminRequest: AdminRequest })
                   </div>
                   <div className="flex gap-1 shrink-0">
                     <Button variant="ghost" size="icon" className="h-9 w-9 text-[hsl(var(--destructive))] rounded-[10px] cursor-pointer hover:bg-[hsl(var(--destructive)/0.08)]" aria-label="Delete file" onClick={() => deleteFile(f.relative_path)}>
-                      <Trash className="h-4 w-4" />
+                      <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
                 </div>
@@ -150,7 +150,7 @@ export function FileManagerTab({ adminRequest }: { adminRequest: AdminRequest })
                       <p className="text-xs text-muted-foreground mt-0.5 truncate">{f.relative_path} • {formatSize(f.size_bytes)}</p>
                     </div>
                     <Button variant="ghost" size="icon" className="h-9 w-9 text-[hsl(var(--destructive))] rounded-[10px] cursor-pointer hover:bg-[hsl(var(--destructive)/0.08)]" aria-label="Delete file" onClick={() => deleteFile(f.relative_path)}>
-                      <Trash className="h-4 w-4" />
+                      <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
                 ))
@@ -175,7 +175,7 @@ export function FileManagerTab({ adminRequest }: { adminRequest: AdminRequest })
                           <p className="text-xs text-muted-foreground truncate">{f.relative_path} • {formatSize(f.size_bytes)}</p>
                         </div>
                         <Button variant="ghost" size="icon" className="h-9 w-9 text-[hsl(var(--destructive))] rounded-[10px] cursor-pointer hover:bg-[hsl(var(--destructive)/0.08)]" aria-label="Delete file" onClick={() => deleteFile(f.relative_path)}>
-                          <Trash className="h-3.5 w-3.5" />
+                          <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     ))}

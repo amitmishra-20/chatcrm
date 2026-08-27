@@ -3,7 +3,6 @@ import { Lexend, Figtree, JetBrains_Mono, Geist } from "next/font/google";
 import { Toaster } from "sonner";
 import "./globals.css";
 import AppProvider from "@/providers/AppProvider";
-import QueryProvider from "@/providers/QueryProvider";
 import { VISIBLE_TOASTS, TOAST_DURATION_MS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -77,11 +76,9 @@ export default function RootLayout({
         >
           Skip to content
         </a>
-        <QueryProvider>
-          <AppProvider>
-            {children}
-          </AppProvider>
-        </QueryProvider>
+        <AppProvider>
+          {children}
+        </AppProvider>
         <Toaster
           position="top-right"
           richColors

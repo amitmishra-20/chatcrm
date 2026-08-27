@@ -71,9 +71,6 @@ export async function apiRequest<T>(
     if (typeof window !== "undefined") {
       const savedRefreshToken = localStorage.getItem("chatcrm_refresh_token") || sessionStorage.getItem("chatcrm_refresh_token");
       if (savedRefreshToken) {
-        // If THIS call performed the refresh, its token is already final —
-        // subscribing below would deadlock (onRefreshed already flushed the queue).
-        let ownRefreshedToken: string | null = null;
         if (!isRefreshing) {
           isRefreshing = true;
           try {
@@ -94,12 +91,11 @@ export async function apiRequest<T>(
                 sessionStorage.setItem("chatcrm_token", data.access_token);
                 sessionStorage.setItem("chatcrm_refresh_token", data.refresh_token);
               }
-
+              
               // Broadcast token updates to page.tsx listeners
               window.dispatchEvent(new CustomEvent("token-refreshed", { detail: data.access_token }));
-
+              
               isRefreshing = false;
-              ownRefreshedToken = data.access_token;
               onRefreshed(data.access_token);
             } else {
               isRefreshing = false;
@@ -124,10 +120,10 @@ export async function apiRequest<T>(
           }
         }
 
-        // Parallel requests that arrived mid-refresh wait here; the initiator reuses its own token
-        const newToken = ownRefreshedToken ?? (await new Promise<string>((resolve, reject) => {
+        // Return a promise that resolves when the token refresh is complete and retries the request
+        const newToken = await new Promise<string>((resolve, reject) => {
           subscribeTokenRefresh({ resolve, reject });
-        }));
+        });
         response = await makeRequest(newToken);
       }
     }

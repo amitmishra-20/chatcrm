@@ -25,11 +25,8 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { useAuthContext } from "@/contexts/AuthContext";
-import { useDataContext } from "@/contexts/DataContext";
-import { useProductsContext } from "@/contexts/ProductsContext";
+import { Modal } from "@/components/ui/modal";
+import { useAppContext } from "@/contexts/AppContext";
 import { formatCurrency, statusTone, notifySuccess, notifyError } from "@/lib/helpers";
 import { apiUrl } from "@/lib/api";
 import type { Product, StockAdjustmentLog, ProductForm, ChatCardProduct } from "@/types";
@@ -70,43 +67,9 @@ function getGradient(name: string): string {
 }
 
 export default function ProductsTab() {
-  const { role, token } = useAuthContext();
-  const { authedLoad } = useDataContext();
-  const {
-    deleteProduct,
-    editingProduct,
-    filteredProducts,
-    pagedProducts,
-    productCategories,
-    productCategoryFilter,
-    productForm,
-    productImageFile,
-    productPage,
-    productPageCount,
-    productPageSize,
-    productSearchText,
-    productStatusFilter,
-    productStockFilter,
-    products,
-    requestQuotationForProduct,
-    saveProduct,
-    setProductCategoryFilter,
-    setProductForm,
-    setProductImageFile,
-    setProductPage,
-    setProductSearchText,
-    setProductStatusFilter,
-    setProductStockFilter,
-    showAddProductForm,
-    startEditProduct,
-    toggleAddProductForm,
-    updateProductStatus,
-    uploadingProductImage,
-  } = useProductsContext();
+  const ctx = useAppContext();
   const productValidation = useFormValidation(productSchema);
   const stockValidation = useFormValidation(stockAdjustSchema);
-  const { clearErrors: clearProductErrors } = productValidation;
-  const { clearErrors: clearStockErrors } = stockValidation;
 
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [uploadingCsv, setUploadingCsv] = useState(false);
@@ -130,10 +93,10 @@ export default function ProductsTab() {
   const [loadingLogs, setLoadingLogs] = useState(false);
 
   const loadKpis = useCallback(async () => {
-    if (!token || role !== "business") return;
+    if (!ctx.token || ctx.role !== "business") return;
     try {
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/products/inventory/kpis`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${ctx.token}` },
       });
       if (res.ok) {
         const data = await res.json();
@@ -142,24 +105,24 @@ export default function ProductsTab() {
     } catch (e) {
       console.error("Failed to load inventory KPIs", e);
     }
-  }, [token, role]);
+  }, [ctx.token, ctx.role]);
 
   useEffect(() => {
     loadKpis();
-  }, [loadKpis, products]);
+  }, [loadKpis, ctx.products]);
 
   const stockCounts = useMemo(() => {
     let inStock = 0;
     let lowStock = 0;
     let outOfStock = 0;
-    for (const p of products) {
+    for (const p of ctx.products) {
       const threshold = p.low_stock_threshold || 5;
       if (p.available_quantity <= 0) outOfStock++;
       else if (p.available_quantity <= threshold) lowStock++;
       else inStock++;
     }
-    return { total: products.length, inStock, lowStock, outOfStock };
-  }, [products]);
+    return { total: ctx.products.length, inStock, lowStock, outOfStock };
+  }, [ctx.products]);
 
   const handleCsvUpload = async (e: { preventDefault: () => void }) => {
     e.preventDefault();
@@ -170,7 +133,7 @@ export default function ProductsTab() {
     try {
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/products/bulk-upload`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${ctx.token}` },
         body: formData,
       });
       if (!res.ok) {
@@ -179,7 +142,7 @@ export default function ProductsTab() {
       }
       notifySuccess("Products imported successfully!");
       setCsvFile(null);
-      authedLoad();
+      ctx.authedLoad();
       loadKpis();
     } catch (err) {
       notifyError(err instanceof Error ? err.message : "CSV upload failed");
@@ -190,7 +153,7 @@ export default function ProductsTab() {
 
   const handleQuickAdjust = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!adjustingProduct || !token) return;
+    if (!adjustingProduct || !ctx.token) return;
     const ok = stockValidation.validate({ quantity: Number(adjustQty) || 0, adjustment_type: adjustType, reason: adjustReason || "" });
     if (!ok) return;
     setSubmittingAdjustment(true);
@@ -199,7 +162,7 @@ export default function ProductsTab() {
       const finalQty = isNegative ? -Math.abs(adjustQty) : Math.abs(adjustQty);
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/products/${adjustingProduct.id}/stock-adjust`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${ctx.token}` },
         body: JSON.stringify({ quantity_changed: finalQty, adjustment_type: adjustType, reason: adjustReason.trim() || undefined }),
       });
       if (!res.ok) {
@@ -210,7 +173,7 @@ export default function ProductsTab() {
       setAdjustingProduct(null);
       setAdjustQty(1);
       setAdjustReason("");
-      authedLoad();
+      ctx.authedLoad();
       loadKpis();
     } catch (err) {
       notifyError(err instanceof Error ? err.message : "Failed to adjust stock");
@@ -225,7 +188,7 @@ export default function ProductsTab() {
     setStockLogs([]);
     try {
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000"}/products/${product.id}/stock-logs`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${ctx.token}` },
       });
       if (res.ok) {
         const data = await res.json();
@@ -239,11 +202,11 @@ export default function ProductsTab() {
   };
 
   const resetFilters = () => {
-    setProductSearchText("");
-    setProductCategoryFilter("all");
-    setProductStatusFilter("all");
-    setProductStockFilter("all");
-    setProductPage(1);
+    ctx.setProductSearchText("");
+    ctx.setProductCategoryFilter("all");
+    ctx.setProductStatusFilter("all");
+    ctx.setProductStockFilter("all");
+    ctx.setProductPage(1);
   };
 
   return (
@@ -302,27 +265,27 @@ export default function ProductsTab() {
       )}
 
       {/* ── Add / Edit Modal ── */}
-      {showAddProductForm && role === "business" && createPortal(
-        <div className="fixed inset-0 z-[500] flex p-5 items-center justify-center bg-[rgba(20,22,27,0.5)]" onClick={(e) => { if (e.target === e.currentTarget) { setShowAddForm(false); toggleAddProductForm(); clearProductErrors(); } }}>
+      {ctx.showAddProductForm && ctx.role === "business" && createPortal(
+        <div className="fixed inset-0 z-[500] flex p-5 items-center justify-center bg-[rgba(20,22,27,0.5)]" onClick={(e) => { if (e.target === e.currentTarget) { setShowAddForm(false); ctx.toggleAddProductForm(); } }}>
           <div className="h-[75vh] max-h-[700px] flex flex-col w-full min-w-0 max-w-[700px] bg-surface border border-border rounded-[18px] shadow-lg overflow-hidden">
             <div className="flex items-center justify-between py-[18px] px-[22px] border-b border-border">
               <div className="flex items-center gap-3.5">
-                <b className="text-[14.5px] font-bold font-[family-name:var(--font-head)]">{editingProduct ? "Edit product" : "Add products"}</b>
-                {!editingProduct && (
+                <b className="text-[14.5px] font-bold font-[family-name:var(--font-head)]">{ctx.editingProduct ? "Edit product" : "Add products"}</b>
+                {!ctx.editingProduct && (
                   <div className="inline-flex items-center gap-0.5 bg-surface-2 border border-border rounded-full p-[3px]">
                     <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", showAddForm && "bg-surface text-text shadow-sm")} onClick={() => setShowAddForm(true)}>Add manually</button>
                     <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", !showAddForm && "bg-surface text-text shadow-sm")} onClick={() => setShowAddForm(false)}>Import CSV</button>
                   </div>
                 )}
               </div>
-              <button className="w-9 h-9 inline-flex items-center justify-center rounded-[9px] text-muted transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => { setShowAddForm(false); toggleAddProductForm(); clearProductErrors(); }}>
+              <button className="w-9 h-9 inline-flex items-center justify-center rounded-[9px] text-muted transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => { setShowAddForm(false); ctx.toggleAddProductForm(); }}>
                 <X size={16} weight="bold" />
               </button>
             </div>
 
             <div className="overflow-y-auto overscroll-contain flex-1 min-h-0">
               {showAddForm ? (
-                <form onSubmit={(e) => { e.preventDefault(); const ok = productValidation.validate({ name: productForm.name, product_id: productForm.product_id, category: productForm.category, subcategory: productForm.subcategory || "", variants: productForm.variants || "", description: productForm.description, sku_code: productForm.sku_code, barcode: productForm.barcode || "", unit_price: Number(productForm.unit_price) || 0, tax_percentage: Number(productForm.tax_percentage) || 0, available_quantity: Number(productForm.available_quantity) || 0, low_stock_threshold: productForm.low_stock_threshold ? Number(productForm.low_stock_threshold) : undefined }); if (!ok) return; saveProduct(e); }} className="flex flex-col gap-0">
+                <form onSubmit={(e) => { e.preventDefault(); const ok = productValidation.validate({ name: ctx.productForm.name, product_id: ctx.productForm.product_id, category: ctx.productForm.category, subcategory: ctx.productForm.subcategory || "", variants: ctx.productForm.variants || "", description: ctx.productForm.description, sku_code: ctx.productForm.sku_code, barcode: ctx.productForm.barcode || "", unit_price: Number(ctx.productForm.unit_price) || 0, tax_percentage: Number(ctx.productForm.tax_percentage) || 0, available_quantity: Number(ctx.productForm.available_quantity) || 0, low_stock_threshold: ctx.productForm.low_stock_threshold ? Number(ctx.productForm.low_stock_threshold) : undefined }); if (!ok) return; ctx.saveProduct(e); }} className="flex flex-col gap-0">
                   {/* ── Product Identity ── */}
                   <div className="bg-surface border border-border rounded-[var(--radius-card)] p-[22px]">
                     <div className="flex items-center gap-2.5 mb-5">
@@ -335,31 +298,31 @@ export default function ProductsTab() {
                     <div className="grid grid-cols-2 gap-x-4">
                       <div className="mb-[18px] last:mb-0">
                         <Label>Product Name *</Label>
-                        <Input required placeholder="iPhone 15 Pro Max" value={productForm.name || ""} onChange={(e) => { setProductForm({ ...productForm, name: e.target.value }); productValidation.validateField("name", e.target.value); }} />
+                        <Input required placeholder="iPhone 15 Pro Max" value={ctx.productForm.name || ""} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, name: e.target.value }); productValidation.validateField("name", e.target.value); }} />
                         <FieldError error={productValidation.errors.name} />
                       </div>
                       <div className="mb-[18px] last:mb-0">
                         <Label>Unique Code ID *</Label>
-                        <Input required placeholder="iphone15" value={productForm.product_id || ""} onChange={(e) => { setProductForm({ ...productForm, product_id: e.target.value.trim() }); productValidation.validateField("product_id", e.target.value.trim()); }} />
+                        <Input required placeholder="iphone15" value={ctx.productForm.product_id || ""} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, product_id: e.target.value.trim() }); productValidation.validateField("product_id", e.target.value.trim()); }} />
                         <FieldError error={productValidation.errors.product_id} />
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-x-4">
                       <div className="mb-[18px] last:mb-0">
                         <Label>Category *</Label>
-                        <Input required placeholder="Electronics" value={productForm.category || ""} onChange={(e) => { setProductForm({ ...productForm, category: e.target.value }); productValidation.validateField("category", e.target.value); }} />
+                        <Input required placeholder="Electronics" value={ctx.productForm.category || ""} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, category: e.target.value }); productValidation.validateField("category", e.target.value); }} />
                         <FieldError error={productValidation.errors.category} />
                       </div>
                       <div className="mb-[18px] last:mb-0">
                         <Label>Subcategory</Label>
-                        <Input placeholder="Smartphones" value={productForm.subcategory || ""} onChange={(e) => { setProductForm({ ...productForm, subcategory: e.target.value }); productValidation.validateField("subcategory", e.target.value); }} />
+                        <Input placeholder="Smartphones" value={ctx.productForm.subcategory || ""} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, subcategory: e.target.value }); productValidation.validateField("subcategory", e.target.value); }} />
                         <FieldError error={productValidation.errors.subcategory} />
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-x-4">
                       <div className="mb-[18px] last:mb-0">
                         <Label>Variant / Size / Color</Label>
-                        <Input placeholder="e.g. 256GB / Midnight Black" value={productForm.variants || ""} onChange={(e) => { setProductForm({ ...productForm, variants: e.target.value }); productValidation.validateField("variants", e.target.value); }} />
+                        <Input placeholder="e.g. 256GB / Midnight Black" value={ctx.productForm.variants || ""} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, variants: e.target.value }); productValidation.validateField("variants", e.target.value); }} />
                         <FieldError error={productValidation.errors.variants} />
                       </div>
                       <div className="mb-[18px] last:mb-0">
@@ -369,8 +332,8 @@ export default function ProductsTab() {
                           required
                           placeholder="Write a short product description"
                           rows={3}
-                          value={productForm.description || ""}
-                          onChange={(e) => { setProductForm({ ...productForm, description: e.target.value }); productValidation.validateField("description", e.target.value); }}
+                          value={ctx.productForm.description || ""}
+                          onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, description: e.target.value }); productValidation.validateField("description", e.target.value); }}
                         />
                         <FieldError error={productValidation.errors.description} />
                       </div>
@@ -378,22 +341,22 @@ export default function ProductsTab() {
                     {/* Compact image upload */}
                     <div className="mb-[18px] last:mb-0">
                       <Label>Product Image</Label>
-                      {productImageFile ? (
+                      {ctx.productImageFile ? (
                         <div className="flex items-center gap-3 p-2.5 px-3.5 border border-border rounded-[var(--radius-ctrl)] bg-surface-2">
                           <div className="h-11 w-11 rounded-[10px] overflow-hidden shrink-0 border border-border">
-                            <img src={URL.createObjectURL(productImageFile)} alt="Preview" className="h-full w-full object-cover" />
+                            <img src={URL.createObjectURL(ctx.productImageFile)} alt="Preview" className="h-full w-full object-cover" />
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="text-xs font-bold text-text overflow-hidden text-ellipsis whitespace-nowrap">{productImageFile.name}</div>
-                            <div className="text-[11px] text-muted">{(productImageFile.size / 1024).toFixed(1)} KB</div>
+                            <div className="text-xs font-bold text-text overflow-hidden text-ellipsis whitespace-nowrap">{ctx.productImageFile.name}</div>
+                            <div className="text-[11px] text-muted">{(ctx.productImageFile.size / 1024).toFixed(1)} KB</div>
                           </div>
-                          <button type="button" className="w-9 h-9 inline-flex items-center justify-center rounded-[9px] text-danger transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => setProductImageFile(null)}>
+                          <button type="button" className="w-9 h-9 inline-flex items-center justify-center rounded-[9px] text-danger transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => ctx.setProductImageFile(null)}>
                             <X size={14} weight="bold" />
                           </button>
                         </div>
                       ) : (
                         <label className="flex items-center gap-3 p-2.5 px-3.5 border border-dashed border-border-strong rounded-[var(--radius-ctrl)] bg-surface-2 cursor-pointer transition-[border-color] duration-150">
-                          <input type="file" accept="image/*" className="hidden" onChange={(e) => setProductImageFile(e.target.files?.[0] || null)} />
+                          <input type="file" accept="image/*" className="hidden" onChange={(e) => ctx.setProductImageFile(e.target.files?.[0] || null)} />
                           <div className="h-9 w-9 rounded-[9px] bg-primary-soft flex items-center justify-center text-primary shrink-0">
                             <Upload size={16} weight="bold" />
                           </div>
@@ -418,12 +381,12 @@ export default function ProductsTab() {
                     <div className="grid grid-cols-2 gap-x-4">
                       <div className="mb-[18px] last:mb-0">
                         <Label>SKU Reference *</Label>
-                        <Input required placeholder="SKU-MOB-01" value={productForm.sku_code || ""} onChange={(e) => { setProductForm({ ...productForm, sku_code: e.target.value }); productValidation.validateField("sku_code", e.target.value); }} />
+                        <Input required placeholder="SKU-MOB-01" value={ctx.productForm.sku_code || ""} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, sku_code: e.target.value }); productValidation.validateField("sku_code", e.target.value); }} />
                         <FieldError error={productValidation.errors.sku_code} />
                       </div>
                       <div className="mb-[18px] last:mb-0">
                         <Label>Barcode / EAN</Label>
-                        <Input placeholder="8901234567890" value={productForm.barcode || ""} onChange={(e) => { setProductForm({ ...productForm, barcode: e.target.value }); productValidation.validateField("barcode", e.target.value); }} />
+                        <Input placeholder="8901234567890" value={ctx.productForm.barcode || ""} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, barcode: e.target.value }); productValidation.validateField("barcode", e.target.value); }} />
                         <FieldError error={productValidation.errors.barcode} />
                       </div>
                     </div>
@@ -443,14 +406,14 @@ export default function ProductsTab() {
                         <Label>Unit Price *</Label>
                         <div className="relative">
                           <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[13px] font-bold text-faint pointer-events-none">₹</span>
-                          <Input required type="number" min={0} step="0.01" placeholder="0.00" className="pl-[30px]" value={productForm.unit_price || 0} onChange={(e) => { setProductForm({ ...productForm, unit_price: Number(e.target.value) }); productValidation.validateField("unit_price", Number(e.target.value)); }} />
+                          <Input required type="number" min={0} step="0.01" placeholder="0.00" className="pl-[30px]" value={ctx.productForm.unit_price || 0} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, unit_price: Number(e.target.value) }); productValidation.validateField("unit_price", Number(e.target.value)); }} />
                         </div>
                         <FieldError error={productValidation.errors.unit_price} />
                       </div>
                       <div className="mb-[18px] last:mb-0">
                         <Label>Tax % *</Label>
                         <div className="relative">
-                          <Input required type="number" min={0} step="0.01" placeholder="0" className="pr-[30px]" value={productForm.tax_percentage || 0} onChange={(e) => { setProductForm({ ...productForm, tax_percentage: Number(e.target.value) }); productValidation.validateField("tax_percentage", Number(e.target.value)); }} />
+                          <Input required type="number" min={0} step="0.01" placeholder="0" className="pr-[30px]" value={ctx.productForm.tax_percentage || 0} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, tax_percentage: Number(e.target.value) }); productValidation.validateField("tax_percentage", Number(e.target.value)); }} />
                           <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[13px] font-bold text-faint pointer-events-none">%</span>
                         </div>
                         <FieldError error={productValidation.errors.tax_percentage} />
@@ -459,12 +422,12 @@ export default function ProductsTab() {
                     <div className="grid grid-cols-2 gap-x-4">
                       <div className="mb-[18px] last:mb-0">
                         <Label>Available Quantity *</Label>
-                        <Input required type="number" min={0} placeholder="0" value={productForm.available_quantity || 0} onChange={(e) => { setProductForm({ ...productForm, available_quantity: Number(e.target.value) }); productValidation.validateField("available_quantity", Number(e.target.value)); }} />
+                        <Input required type="number" min={0} placeholder="0" value={ctx.productForm.available_quantity || 0} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, available_quantity: Number(e.target.value) }); productValidation.validateField("available_quantity", Number(e.target.value)); }} />
                         <FieldError error={productValidation.errors.available_quantity} />
                       </div>
                       <div className="mb-[18px] last:mb-0">
                         <Label>Low Stock Threshold</Label>
-                        <Input type="number" min={0} placeholder="5" value={productForm.low_stock_threshold || 5} onChange={(e) => { setProductForm({ ...productForm, low_stock_threshold: Number(e.target.value) }); productValidation.validateField("low_stock_threshold", Number(e.target.value)); }} />
+                        <Input type="number" min={0} placeholder="5" value={ctx.productForm.low_stock_threshold || 5} onChange={(e) => { ctx.setProductForm({ ...ctx.productForm, low_stock_threshold: Number(e.target.value) }); productValidation.validateField("low_stock_threshold", Number(e.target.value)); }} />
                         <FieldError error={productValidation.errors.low_stock_threshold} />
                       </div>
                     </div>
@@ -472,9 +435,9 @@ export default function ProductsTab() {
 
                   {/* ── Actions ── */}
                   <div className="flex gap-2.5 mt-5 pt-[18px] border-t border-border">
-                    <Button variant="outline" type="button" className="flex-1 h-11" onClick={() => { setShowAddForm(false); toggleAddProductForm(); clearProductErrors(); }}>Cancel</Button>
-                    <Button variant="default" type="submit" className="flex-1 h-11" disabled={uploadingProductImage}>
-                      {uploadingProductImage ? "Saving…" : editingProduct ? "Update Product" : "Save Product"}
+                    <Button variant="outline" type="button" className="flex-1 h-11" onClick={() => { setShowAddForm(false); ctx.toggleAddProductForm(); }}>Cancel</Button>
+                    <Button variant="default" type="submit" className="flex-1 h-11" disabled={ctx.uploadingProductImage}>
+                      {ctx.uploadingProductImage ? "Saving…" : ctx.editingProduct ? "Update Product" : "Save Product"}
                     </Button>
                   </div>
                 </form>
@@ -513,16 +476,16 @@ export default function ProductsTab() {
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
         <div className="max-w-full overflow-x-auto [scrollbar-width:none] shrink-0">
           <div className="inline-flex min-w-max items-center gap-0.5 bg-surface-2 border border-border rounded-full p-[3px]">
-          <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", productStockFilter === "all" && "bg-surface text-text shadow-sm")} onClick={() => { setProductStockFilter("all"); setProductPage(1); }}>
+          <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", ctx.productStockFilter === "all" && "bg-surface text-text shadow-sm")} onClick={() => { ctx.setProductStockFilter("all"); ctx.setProductPage(1); }}>
             All <b>{stockCounts.total}</b>
           </button>
-          <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", productStockFilter === "in-stock" && "bg-surface text-text shadow-sm")} onClick={() => { setProductStockFilter("in-stock"); setProductPage(1); }}>
+          <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", ctx.productStockFilter === "in-stock" && "bg-surface text-text shadow-sm")} onClick={() => { ctx.setProductStockFilter("in-stock"); ctx.setProductPage(1); }}>
             In stock <b>{stockCounts.inStock}</b>
           </button>
-          <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", productStockFilter === "low-stock" && "bg-surface text-text shadow-sm")} onClick={() => { setProductStockFilter("low-stock"); setProductPage(1); }}>
+          <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", ctx.productStockFilter === "low-stock" && "bg-surface text-text shadow-sm")} onClick={() => { ctx.setProductStockFilter("low-stock"); ctx.setProductPage(1); }}>
             Low stock <b>{stockCounts.lowStock}</b>
           </button>
-          <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", productStockFilter === "out-of-stock" && "bg-surface text-text shadow-sm")} onClick={() => { setProductStockFilter("out-of-stock"); setProductPage(1); }}>
+          <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", ctx.productStockFilter === "out-of-stock" && "bg-surface text-text shadow-sm")} onClick={() => { ctx.setProductStockFilter("out-of-stock"); ctx.setProductPage(1); }}>
             Out of stock <b>{stockCounts.outOfStock}</b>
           </button>
           </div>
@@ -532,8 +495,8 @@ export default function ProductsTab() {
           <Input
             className="h-10 pl-[38px] text-[13px]"
             placeholder="Search products…"
-            value={productSearchText}
-            onChange={(e) => setProductSearchText(e.target.value)}
+            value={ctx.productSearchText}
+            onChange={(e) => ctx.setProductSearchText(e.target.value)}
           />
         </div>
       </div>
@@ -554,7 +517,7 @@ export default function ProductsTab() {
               </tr>
             </thead>
             <tbody className="transition-colors [&>tr]:hover:bg-surface-2">
-              {pagedProducts.map((product) => {
+              {ctx.pagedProducts.map((product) => {
                 const threshold = product.low_stock_threshold || 5;
                 const isLowStock = product.available_quantity > 0 && product.available_quantity <= threshold;
                 const isOutOfStock = product.available_quantity <= 0;
@@ -622,14 +585,14 @@ export default function ProductsTab() {
                     </td>
                     <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border text-right">
                       <div className="flex gap-1 justify-end">
-                        {role === "business" ? (
+                        {ctx.role === "business" ? (
                           <>
-                            <button className="w-[30px] h-[30px] inline-flex items-center justify-center rounded-[9px] text-faint transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => startEditProduct(product)} title="Edit">
+                            <button className="w-[30px] h-[30px] inline-flex items-center justify-center rounded-[9px] text-faint transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => ctx.startEditProduct(product)} title="Edit">
                               <PencilSimple size={14} weight="bold" />
                             </button>
                             <button
                               className="w-[30px] h-[30px] inline-flex items-center justify-center rounded-[9px] text-faint transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text"
-                              onClick={() => updateProductStatus(product.id, product.status !== "active")}
+                              onClick={() => ctx.updateProductStatus(product.id, product.status !== "active")}
                               title={product.status === "active" ? "Deactivate" : "Activate"}
                             >
                               {product.status === "active" ? (
@@ -641,12 +604,12 @@ export default function ProductsTab() {
                             <button className="w-[30px] h-[30px] inline-flex items-center justify-center rounded-[9px] text-faint transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => loadStockLogs(product)} title="Stock History">
                               <ClockCounterClockwise size={14} weight="bold" />
                             </button>
-                            <button className="w-[30px] h-[30px] inline-flex items-center justify-center rounded-[9px] text-danger transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => deleteProduct(product.id)} title="Delete">
+                            <button className="w-[30px] h-[30px] inline-flex items-center justify-center rounded-[9px] text-danger transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => ctx.deleteProduct(product.id)} title="Delete">
                               <Trash size={14} weight="bold" />
                             </button>
                           </>
                         ) : (
-                          <Button variant="outline" size="sm" onClick={() => requestQuotationForProduct(product)}>
+                          <Button variant="outline" size="sm" onClick={() => ctx.requestQuotationForProduct(product)}>
                             Request Quote
                           </Button>
                         )}
@@ -656,14 +619,14 @@ export default function ProductsTab() {
                 );
               })}
 
-              {!pagedProducts.length && (
+              {!ctx.pagedProducts.length && (
                 <tr>
                   <td className="text-[13px] align-middle border-t border-border text-center py-10 px-4" colSpan={7}>
                     <div className="flex flex-col items-center gap-2.5">
                       <div className="h-11 w-11 rounded-full bg-surface-2 flex items-center justify-center text-faint">
                         <Package size={22} weight="bold" />
                       </div>
-                      {filteredProducts.length ? (
+                      {ctx.filteredProducts.length ? (
                         <>
                           <p className="font-bold text-[13px]">No matching products</p>
                           <p className="text-muted text-xs">Try adjusting your search or filters.</p>
@@ -673,8 +636,8 @@ export default function ProductsTab() {
                         <>
                           <p className="font-bold text-[13px]">No products yet</p>
                           <p className="text-muted text-xs">Add your first product to start quoting.</p>
-                          {role === "business" && (
-                            <Button variant="default" size="sm" onClick={toggleAddProductForm}>
+                          {ctx.role === "business" && (
+                            <Button variant="default" size="sm" onClick={ctx.toggleAddProductForm}>
                               <Plus size={14} weight="bold" /> Add product
                             </Button>
                           )}
@@ -800,19 +763,19 @@ export default function ProductsTab() {
       {/* ── Pagination ── */}
       <div className="flex items-center justify-between text-[13px] text-muted">
         <span>
-          Showing {(productPage - 1) * productPageSize + (pagedProducts.length ? 1 : 0)} to{" "}
-          {(productPage - 1) * productPageSize + pagedProducts.length} of {filteredProducts.length} products
+          Showing {(ctx.productPage - 1) * ctx.productPageSize + (ctx.pagedProducts.length ? 1 : 0)} to{" "}
+          {(ctx.productPage - 1) * ctx.productPageSize + ctx.pagedProducts.length} of {ctx.filteredProducts.length} products
         </span>
         <div className="flex items-center gap-1.5">
-          <Button variant="outline" size="sm" onClick={() => setProductPage((p) => Math.max(1, p - 1))} disabled={productPage === 1}>
+          <Button variant="outline" size="sm" onClick={() => ctx.setProductPage((p) => Math.max(1, p - 1))} disabled={ctx.productPage === 1}>
             Prev
           </Button>
-          <span className="px-2">{productPage} / {productPageCount}</span>
+          <span className="px-2">{ctx.productPage} / {ctx.productPageCount}</span>
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setProductPage((p) => Math.min(productPageCount, p + 1))}
-            disabled={productPage === productPageCount || productPageCount === 0}
+            onClick={() => ctx.setProductPage((p) => Math.min(ctx.productPageCount, p + 1))}
+            disabled={ctx.productPage === ctx.productPageCount || ctx.productPageCount === 0}
           >
             Next
           </Button>
@@ -821,12 +784,8 @@ export default function ProductsTab() {
 
       {/* ── Stock Quick-Adjust Modal ── */}
       {adjustingProduct && (
-        <Dialog open onOpenChange={(open) => { if (!open) { setAdjustingProduct(null); clearStockErrors(); } }}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Quick Adjust Stock</DialogTitle>
-            </DialogHeader>
-          <p className="-mt-2 text-xs text-muted font-semibold">
+        <Modal open onClose={() => setAdjustingProduct(null)} title="Quick Adjust Stock" className="max-w-md">
+          <p className="-mt-2 mb-3 text-xs text-muted font-semibold">
             Product: {adjustingProduct.name}
           </p>
           <form onSubmit={handleQuickAdjust} className="flex flex-col gap-4">
@@ -906,7 +865,7 @@ export default function ProductsTab() {
             </div>
 
             <div className="flex justify-end gap-2 pt-3 border-t border-border">
-              <Button type="button" variant="outline" size="sm" onClick={() => { setAdjustingProduct(null); clearStockErrors(); }}>
+              <Button type="button" variant="outline" size="sm" onClick={() => setAdjustingProduct(null)}>
                 Cancel
               </Button>
               <Button type="submit" variant="default" size="sm" disabled={submittingAdjustment}>
@@ -914,18 +873,13 @@ export default function ProductsTab() {
               </Button>
             </div>
           </form>
-          </DialogContent>
-        </Dialog>
+        </Modal>
       )}
 
       {/* ── Stock History Drawer ── */}
       {historyProduct && (
-        <Sheet open onOpenChange={(open) => { if (!open) setHistoryProduct(null); }}>
-          <SheetContent side="right" className="sm:max-w-xl gap-0">
-            <SheetHeader className="border-b border-border">
-              <SheetTitle>Stock Transaction History</SheetTitle>
-            </SheetHeader>
-          <p className="-mt-2 mb-3 px-4 text-xs text-muted font-semibold">
+        <Modal open position="right" onClose={() => setHistoryProduct(null)} title="Stock Transaction History" className="max-w-xl">
+          <p className="-mt-2 mb-3 text-xs text-muted font-semibold">
             Audit logs for: {historyProduct.name}
           </p>
           <div className="flex-1 overflow-y-auto flex flex-col gap-3 pr-1">
@@ -964,8 +918,7 @@ export default function ProductsTab() {
           <div className="pt-4 border-t border-border mt-4 flex justify-end">
             <Button variant="outline" size="sm" onClick={() => setHistoryProduct(null)}>Close Panel</Button>
           </div>
-          </SheetContent>
-        </Sheet>
+        </Modal>
       )}
     </div>
   );

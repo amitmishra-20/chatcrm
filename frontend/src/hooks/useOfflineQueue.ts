@@ -9,8 +9,6 @@ export interface UseOfflineQueueOptions {
   setMessages: Dispatch<SetStateAction<Message[]>>;
 }
 
-const MAX_OUTBOX_ATTEMPTS = 5;
-
 export function useOfflineQueue(options: UseOfflineQueueOptions) {
   const { token, messages, setMessages } = options;
   const [isOnline, setIsOnline] = useState<boolean>(
@@ -51,26 +49,9 @@ export function useOfflineQueue(options: UseOfflineQueueOptions) {
           if (errMsg.includes("Conversation not found") || errMsg.includes("404") || errMsg.includes("not found")) {
             console.warn(`Outbox message ${item.temp_id} references a deleted conversation. Cleaning up outbox item.`);
             await db.removeFromOutbox(item.temp_id).catch(() => {});
-            continue;
+          } else {
+            console.error(`Failed to sync outbox message ${item.temp_id}:`, err);
           }
-
-          // Count the failed attempt so permanently broken items eventually get dropped
-          const attempts = (item.attempts ?? 0) + 1;
-          await db.addToOutbox({ ...item, attempts }).catch(() => {});
-
-          // Auth/session is dead: stop hammering, remaining items will fail identically.
-          if (/invalid token|not authenticated|session|unauthorized|401/i.test(errMsg)) {
-            console.warn(`Outbox sync paused (${item.temp_id}: ${errMsg}). Will retry after re-auth.`);
-            break;
-          }
-
-          if (attempts >= MAX_OUTBOX_ATTEMPTS) {
-            console.warn(`Outbox message ${item.temp_id} dropped after ${attempts} failed attempts: ${errMsg}`);
-            await db.removeFromOutbox(item.temp_id).catch(() => {});
-            continue;
-          }
-
-          console.error(`Failed to sync outbox message ${item.temp_id}:`, err);
         }
       }
     } catch (err) {
