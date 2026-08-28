@@ -194,7 +194,8 @@ def _share_quotation_event(
             pass
 
 
-@router.post("/")
+@router.post("")
+@router.post("/", include_in_schema=False)
 def create_quotation(
     payload: QuotationCreate,
     business: User = Depends(require_roles(UserRole.BUSINESS.value)),
@@ -284,7 +285,8 @@ def create_quotation(
     }
 
 
-@router.get("/")
+@router.get("")
+@router.get("/", include_in_schema=False)
 def list_quotations(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     data = (
         db.query(Quotation)

@@ -42,7 +42,8 @@ def log_stock_adjustment(
     return log
 
 
-@router.post("/", response_model=ProductOut)
+@router.post("", response_model=ProductOut)
+@router.post("/", response_model=ProductOut, include_in_schema=False)
 def add_product(
     payload: ProductIn,
     user: User = Depends(require_roles(UserRole.BUSINESS.value)),
@@ -118,7 +119,8 @@ def product_image(file_name: str):
     return FileResponse(path=str(file_path))
 
 
-@router.get("/", response_model=list[ProductOut])
+@router.get("", response_model=list[ProductOut])
+@router.get("/", response_model=list[ProductOut], include_in_schema=False)
 def list_products(
     search: str | None = None,
     category: str | None = None,
