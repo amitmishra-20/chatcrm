@@ -1,6 +1,6 @@
 # 📁 ChatCRM Full Codebase Directory Structure & Responsibilities
 
-> **Auto-generated and Synchronized**: `2026-08-28 18:53:35 UTC`
+> **Auto-generated and Synchronized**: `2026-08-28 18:59:02 UTC`
 
 This document provides the full structural map of the ChatCRM repository, describing the purpose of every folder and core file.
 
