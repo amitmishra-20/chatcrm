@@ -91,7 +91,9 @@ export function LoginForm({
       <Label htmlFor="login-email">Email address</Label>
       <Input
         id="login-email"
-        type="email"
+        name="username"
+        type="text"
+        autoComplete="username"
         required
         placeholder="you@yourshop.com"
         value={username}
@@ -115,6 +117,8 @@ export function LoginForm({
       </div>
       <PasswordInput
         id="login-password"
+        name="password"
+        autoComplete="current-password"
         required
         placeholder="••••••••••"
         value={password}

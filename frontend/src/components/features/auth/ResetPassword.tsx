@@ -74,8 +74,11 @@ export function ResetPassword({
   return (
     <form onSubmit={handleSubmit} className="space-y-4 animate-enter">
       <div className="space-y-2">
-        <Label>User ID or Email</Label>
+        <Label htmlFor="reset-user-id">User ID or Email</Label>
         <Input
+          id="reset-user-id"
+          name="username"
+          autoComplete="username"
           required
           value={form.user_id_or_email}
           onChange={(e) => {
@@ -88,8 +91,11 @@ export function ResetPassword({
       </div>
 
       <div className="space-y-2">
-        <Label>OTP Verification Code</Label>
+        <Label htmlFor="reset-otp">OTP Verification Code</Label>
         <Input
+          id="reset-otp"
+          name="one-time-code"
+          autoComplete="one-time-code"
           required
           placeholder="123456"
           value={form.otp}
@@ -103,8 +109,11 @@ export function ResetPassword({
       </div>
 
       <div className="space-y-2">
-        <Label>New Password</Label>
+        <Label htmlFor="reset-new-password">New Password</Label>
         <PasswordInput
+          id="reset-new-password"
+          name="new-password"
+          autoComplete="new-password"
           required
           placeholder="••••••••"
           value={form.new_password}
@@ -119,8 +128,11 @@ export function ResetPassword({
       </div>
 
       <div className="space-y-2">
-        <Label>Confirm Password</Label>
+        <Label htmlFor="reset-confirm-password">Confirm Password</Label>
         <PasswordInput
+          id="reset-confirm-password"
+          name="confirm-password"
+          autoComplete="new-password"
           required
           placeholder="••••••••"
           value={form.confirm_password}

@@ -74,6 +74,8 @@ export function ForgotPassword({
       <Label htmlFor="forgot-input">User ID or Email</Label>
       <Input
         id="forgot-input"
+        name="username"
+        autoComplete="username"
         required
         placeholder="admin@example.com or username"
         value={input}

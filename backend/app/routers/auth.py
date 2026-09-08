@@ -233,6 +233,7 @@ def login(
             or_(
                 func.lower(User.user_id) == normalized_username.lower(),
                 func.lower(User.email) == normalized_username.lower(),
+                User.mobile_number == normalized_username,
             )
         )
         .first()

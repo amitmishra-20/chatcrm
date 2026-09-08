@@ -152,13 +152,16 @@ export function RegisterForm({
 
       <div className="grid grid-cols-2 gap-x-3 gap-y-3">
         <div className="col-span-2">
-          <Label>User ID</Label>
+          <Label htmlFor="register-user-id">User ID</Label>
           <div className="relative">
             <User
               className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-faint pointer-events-none"
               weight="regular"
             />
             <Input
+              id="register-user-id"
+              name="username"
+              autoComplete="username"
               required
               placeholder="mybrand"
               value={formData.user_id}
@@ -174,8 +177,11 @@ export function RegisterForm({
         </div>
 
         <div>
-          <Label>First Name</Label>
+          <Label htmlFor="register-first-name">First Name</Label>
           <Input
+            id="register-first-name"
+            name="first_name"
+            autoComplete="given-name"
             required
             placeholder="John"
             value={formData.first_name}
@@ -189,8 +195,11 @@ export function RegisterForm({
         </div>
 
         <div>
-          <Label>Last Name</Label>
+          <Label htmlFor="register-last-name">Last Name</Label>
           <Input
+            id="register-last-name"
+            name="last_name"
+            autoComplete="family-name"
             required
             placeholder="Doe"
             value={formData.last_name}
@@ -204,13 +213,17 @@ export function RegisterForm({
         </div>
 
         <div className="col-span-2 sm:col-span-1">
-          <Label>Mobile Number</Label>
+          <Label htmlFor="register-mobile">Mobile Number</Label>
           <div className="relative">
             <Phone
               className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-faint pointer-events-none"
               weight="regular"
             />
             <Input
+              id="register-mobile"
+              name="tel"
+              type="tel"
+              autoComplete="tel"
               required
               placeholder="9999988888"
               value={formData.mobile_number}
@@ -226,8 +239,11 @@ export function RegisterForm({
         </div>
 
         <div className="col-span-2 sm:col-span-1">
-          <Label>Password</Label>
+          <Label htmlFor="register-password">Password</Label>
           <PasswordInput
+            id="register-password"
+            name="new-password"
+            autoComplete="new-password"
             required
             placeholder="••••••••"
             value={formData.password}
@@ -242,15 +258,18 @@ export function RegisterForm({
         </div>
 
         <div className="col-span-2">
-          <Label>Email Address</Label>
+          <Label htmlFor="register-email">Email Address</Label>
           <div className="relative">
             <EnvelopeSimple
               className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-faint pointer-events-none"
               weight="regular"
             />
             <Input
-              required
+              id="register-email"
+              name="email"
               type="email"
+              autoComplete="email"
+              required
               placeholder="john@example.com"
               value={formData.email}
               onChange={(e) => {
