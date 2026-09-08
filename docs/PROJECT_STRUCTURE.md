@@ -1,6 +1,6 @@
 # 📁 ChatCRM Full Codebase Directory Structure & Responsibilities
 
-> **Auto-generated and Synchronized**: `2026-08-28 18:59:02 UTC`
+> **Auto-generated and Synchronized**: `2026-09-08 18:26:47 UTC`
 
 This document provides the full structural map of the ChatCRM repository, describing the purpose of every folder and core file.
 
@@ -98,8 +98,10 @@ ChatCRM/
 - **`useAuth`** (`frontend/src/hooks/useAuth.ts`)
 - **`useChat.test`** (`frontend/src/hooks/useChat.test.ts`)
 - **`useChat`** (`frontend/src/hooks/useChat.ts`)
+- **`useChatSearch.test`** (`frontend/src/hooks/useChatSearch.test.ts`)
 - **`useChatSearch`** (`frontend/src/hooks/useChatSearch.ts`)
 - **`useDataPoller`** (`frontend/src/hooks/useDataPoller.ts`)
+- **`useFormValidation.test`** (`frontend/src/hooks/useFormValidation.test.ts`)
 - **`useFormValidation`** (`frontend/src/hooks/useFormValidation.ts`)
 - **`useNotificationToasts.test`** (`frontend/src/hooks/useNotificationToasts.test.ts`)
 - **`useNotificationToasts`** (`frontend/src/hooks/useNotificationToasts.ts`)

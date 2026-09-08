@@ -90,7 +90,7 @@ const baseProps = {
 };
 
 describe("product card CTAs", () => {
-  it("Create Quotation calls onCreateQuotation with the card items", () => {
+  it("Create Quotation calls onCreateQuotation with the card items when user is sender", () => {
     const onCreateQuotation = vi.fn();
     const { getAllByText } = render(<MessageBubble {...baseProps} role="business" onCreateQuotation={onCreateQuotation} />);
     fireEvent.click(getAllByText("Create Quotation")[0]);
@@ -107,12 +107,151 @@ describe("product card CTAs", () => {
     expect(queryByText("Create Quotation")).toBeNull();
   });
 
-  it("Create Order calls onCreateOrder with the card items", () => {
+  it("Create Order calls onCreateOrder with the card items when user is sender", () => {
     const onCreateOrder = vi.fn();
     const { getAllByText } = render(<MessageBubble {...baseProps} onCreateOrder={onCreateOrder} />);
     fireEvent.click(getAllByText("Create Order")[0]);
     expect(onCreateOrder).toHaveBeenCalledTimes(1);
     const [items] = onCreateOrder.mock.calls[0];
+    expect(items).toHaveLength(2);
     expect(items.map((i: { id: number }) => i.id)).toEqual([101, 202]);
+  });
+
+  it("recipient business user gets Request Quote, not Create buttons when receiving products from another business", () => {
+    const onCreateQuotation = vi.fn();
+    const onCreateOrder = vi.fn();
+    const onRequestQuotation = vi.fn();
+    // Current user is recipient (id: 2), sender is id: 1. Both are business users.
+    const { getByText, queryByText } = render(
+      <MessageBubble
+        {...baseProps}
+        currentUser={{ id: 2 } as never}
+        role="business"
+        onCreateQuotation={onCreateQuotation}
+        onCreateOrder={onCreateOrder}
+        onRequestQuotation={onRequestQuotation}
+      />
+    );
+    expect(getByText("Request Quote")).toBeTruthy();
+    expect(queryByText("Create Quotation")).toBeNull();
+    expect(queryByText("Create Order")).toBeNull();
+
+    fireEvent.click(getByText("Request Quote"));
+    expect(onRequestQuotation).toHaveBeenCalledTimes(1);
+  });
+
+  it("recipient business user sees Accept and Reject on received quotation in B2B", () => {
+    const onRespondQuotation = vi.fn();
+    const quotationMsg: MessageView = {
+      id: 99,
+      conversation_id: 7,
+      sender_id: 1,
+      recipient_id: 2,
+      content: JSON.stringify({
+        type: "quotation",
+        quotation_id: 10,
+        quotation_number: "QTN-010",
+        status: "sent",
+        total_value: 500,
+        validity_date: "2026-12-31",
+      }),
+      message_type: "quotation",
+      created_at: "",
+      is_read: false,
+      parsed: {
+        type: "quotation",
+        text: "",
+        reactions: {},
+        quotation_id: 10,
+        quotation_number: "QTN-010",
+        status: "sent",
+        total_value: 500,
+        validity_date: "2026-12-31",
+        invoice_number: "",
+      },
+    } as unknown as MessageView;
+
+    const b2bQuotation = {
+      id: 10,
+      quotation_number: "QTN-010",
+      customer_id: 2,
+      business_id: 1,
+      status: "sent",
+      total_value: 500,
+      has_negotiation: false,
+    };
+
+    // Render as recipient Biz 2 (customer_id: 2, role: "business")
+    const { getByText } = render(
+      <MessageBubble
+        {...baseProps}
+        messages={[quotationMsg]}
+        currentUser={{ id: 2 } as never}
+        role="business"
+        quotations={[b2bQuotation as never]}
+        onRespondQuotation={onRespondQuotation}
+      />
+    );
+
+    expect(getByText("Accept")).toBeTruthy();
+    expect(getByText("Reject")).toBeTruthy();
+
+    fireEvent.click(getByText("Accept"));
+    expect(onRespondQuotation).toHaveBeenCalledWith(10, "accept");
+  });
+
+  it("sender business user does NOT see Accept or Reject on their own newly sent quotation", () => {
+    const quotationMsg: MessageView = {
+      id: 99,
+      conversation_id: 7,
+      sender_id: 1,
+      recipient_id: 2,
+      content: JSON.stringify({
+        type: "quotation",
+        quotation_id: 10,
+        quotation_number: "QTN-010",
+        status: "sent",
+        total_value: 500,
+        validity_date: "2026-12-31",
+      }),
+      message_type: "quotation",
+      created_at: "",
+      is_read: false,
+      parsed: {
+        type: "quotation",
+        text: "",
+        reactions: {},
+        quotation_id: 10,
+        quotation_number: "QTN-010",
+        status: "sent",
+        total_value: 500,
+        validity_date: "2026-12-31",
+        invoice_number: "",
+      },
+    } as unknown as MessageView;
+
+    const b2bQuotation = {
+      id: 10,
+      quotation_number: "QTN-010",
+      customer_id: 2,
+      business_id: 1,
+      status: "sent",
+      total_value: 500,
+      has_negotiation: false,
+    };
+
+    // Render as sender Biz 1 (business_id: 1, role: "business")
+    const { queryByText } = render(
+      <MessageBubble
+        {...baseProps}
+        messages={[quotationMsg]}
+        currentUser={{ id: 1 } as never}
+        role="business"
+        quotations={[b2bQuotation as never]}
+      />
+    );
+
+    expect(queryByText("Accept")).toBeNull();
+    expect(queryByText("Reject")).toBeNull();
   });
 });

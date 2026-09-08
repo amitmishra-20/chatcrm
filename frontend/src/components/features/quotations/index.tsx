@@ -596,36 +596,50 @@ export default function QuotationsTab() {
             </div>
 
             {/* Convert to Order */}
-            {["sent", "viewed", "counter_offer", "negotiating", "accepted"].includes(q.status) && (role === "customer" || (role === "business" && !q.has_negotiation)) && (
-              <div className="mt-4 pt-3.5 border-t border-border">
-                <div className="text-xs font-bold mb-2">Convert Quotation to Order</div>
-                <div className="flex gap-2 items-center">
-                  <Input
-                    placeholder="Enter Delivery Address"
-                    className="flex-1 h-9 text-xs"
-                    value={deliveryAddressByQuotation[q.id] || ""}
-                    onChange={(e) => setDeliveryAddressByQuotation({
-                      ...deliveryAddressByQuotation,
-                      [q.id]: e.target.value,
-                    })}
-                  />
-                  <Button
-                    size="sm"
-                    onClick={() => confirmOrderFromQuotation(q.id, deliveryAddressByQuotation[q.id])}
-                  >
-                    Confirm Order
-                  </Button>
-                </div>
-              </div>
-            )}
+            {(() => {
+              const isCustomer = q.customer_id === currentUser?.id;
+              const canConfirm = ["sent", "viewed", "counter_offer", "negotiating", "accepted"].includes(q.status) &&
+                (isCustomer || (!isCustomer && !q.has_negotiation));
+              const awaitingCustomer = ["sent", "viewed", "counter_offer", "negotiating", "accepted"].includes(q.status) &&
+                !isCustomer && q.has_negotiation;
 
-            {["sent", "viewed", "counter_offer", "negotiating", "accepted"].includes(q.status) && role === "business" && q.has_negotiation && (
-              <div className="mt-4 p-3 bg-primary-soft border border-[var(--primary-border)] rounded-[10px] text-center">
-                <p className="text-xs font-semibold text-primary">
-                  Awaiting customer order confirmation (negotiation occurred).
-                </p>
-              </div>
-            )}
+              if (canConfirm) {
+                return (
+                  <div className="mt-4 pt-3.5 border-t border-border">
+                    <div className="text-xs font-bold mb-2">Convert Quotation to Order</div>
+                    <div className="flex gap-2 items-center">
+                      <Input
+                        placeholder="Enter Delivery Address"
+                        className="flex-1 h-9 text-xs"
+                        value={deliveryAddressByQuotation[q.id] || ""}
+                        onChange={(e) => setDeliveryAddressByQuotation({
+                          ...deliveryAddressByQuotation,
+                          [q.id]: e.target.value,
+                        })}
+                      />
+                      <Button
+                        size="sm"
+                        onClick={() => confirmOrderFromQuotation(q.id, deliveryAddressByQuotation[q.id])}
+                      >
+                        Confirm Order
+                      </Button>
+                    </div>
+                  </div>
+                );
+              }
+
+              if (awaitingCustomer) {
+                return (
+                  <div className="mt-4 p-3 bg-primary-soft border border-[var(--primary-border)] rounded-[10px] text-center">
+                    <p className="text-xs font-semibold text-primary">
+                      Awaiting customer order confirmation (negotiation occurred).
+                    </p>
+                  </div>
+                );
+              }
+
+              return null;
+            })()}
           </div>
         );
       })}

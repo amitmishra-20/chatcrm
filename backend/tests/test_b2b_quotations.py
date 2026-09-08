@@ -48,8 +48,8 @@ def test_b2b_quotation_creation_and_response(db_session):
 
     # Product owned by biz1
     prod = Product(
-        product_id="BIZ1-PROD-001",
-        sku_code="BIZ1-PROD-001",
+        product_id=f"BIZ1-PROD-{uid}",
+        sku_code=f"BIZ1-PROD-{uid}",
         business_id=biz1.id,
         name="Enterprise Widget",
         category="Hardware",
@@ -71,7 +71,7 @@ def test_b2b_quotation_creation_and_response(db_session):
 
     # 1. Biz1 creates quotation in chat for Biz2
     quotation = Quotation(
-        quotation_number="QTN-B2B-TEST-001",
+        quotation_number=f"QTN-B2B-{uid}",
         customer_id=biz2.id,
         business_id=biz1.id,
         discount=50.0,
@@ -89,16 +89,69 @@ def test_b2b_quotation_creation_and_response(db_session):
     assert quotation.business_id == biz1.id
 
     # 2. Biz2 (acting as customer recipient) responds to quotation (negotiate / accept)
+    from app.models import QuotationItem, QuotationNegotiation
+    from app.schemas import OrderConfirmInput
+    from app.routers.quotations import confirm_order_from_quotation
+    from fastapi import HTTPException
+
+    qi = QuotationItem(
+        quotation_id=quotation.id,
+        product_id=prod.id,
+        quantity=1,
+        unit_price=500.0,
+        tax_percentage=18.0,
+        subtotal=500.0,
+    )
+    db_session.add(qi)
+
     quotation.status = QuotationStatus.COUNTER_OFFER.value
     quotation.negotiation_comment = "Can we do 500?"
+    neg = QuotationNegotiation(
+        quotation_id=quotation.id,
+        sender_id=biz2.id,
+        sender_role=biz2.role,
+        proposed_amount=500.0,
+        comment="Can we do 500?",
+    )
+    db_session.add(neg)
     db_session.commit()
 
     assert quotation.status == QuotationStatus.COUNTER_OFFER.value
 
+    # Biz 1 (seller) attempts to confirm order after negotiation -> should fail with 403
+    with pytest.raises(HTTPException) as exc_info:
+        confirm_order_from_quotation(
+            quotation_id=quotation.id,
+            payload=OrderConfirmInput(delivery_address="123 Business Street"),
+            user=biz1,
+            db=db_session,
+        )
+    assert exc_info.value.status_code == 403
+
+    # Biz 2 (customer recipient, even though role="business") confirms order -> should succeed
+    res = confirm_order_from_quotation(
+        quotation_id=quotation.id,
+        payload=OrderConfirmInput(delivery_address="456 Recipient Way"),
+        user=biz2,
+        db=db_session,
+    )
+    assert res["message"] == "Order confirmed"
+    assert res["quotation_status"] == QuotationStatus.CONVERTED_TO_ORDER.value
+
     # Cleanup
+    from app.models import Order, Message, StockAdjustmentLog, Notification
+    order = db_session.query(Order).filter(Order.quotation_id == quotation.id).first()
+    if order:
+        db_session.delete(order)
+    db_session.query(Message).filter(Message.conversation_id == conv.id).delete()
+    db_session.query(StockAdjustmentLog).filter(StockAdjustmentLog.product_id == prod.id).delete()
+    db_session.delete(neg)
+    db_session.query(QuotationItem).filter(QuotationItem.quotation_id == quotation.id).delete()
+    db_session.flush()
     db_session.delete(quotation)
     db_session.delete(conv)
     db_session.delete(prod)
+    db_session.query(Notification).filter(Notification.user_id.in_([biz1.id, biz2.id])).delete()
     db_session.delete(biz1)
     db_session.delete(biz2)
     db_session.commit()

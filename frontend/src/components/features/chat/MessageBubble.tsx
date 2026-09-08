@@ -373,7 +373,7 @@ export function MessageBubble({
                       ))}
                     </div>
 
-                    {role === "business" && (onCreateQuotation || onCreateOrder) ? (
+                    {isMe && role === "business" && (onCreateQuotation || onCreateOrder) ? (
                       <div className="border-t border-border px-3.5 py-3">
                         <div className="flex items-center justify-between mb-2">
                           <span className="text-[11px] text-muted font-medium">Total</span>
@@ -432,7 +432,7 @@ export function MessageBubble({
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-[family-name:var(--font-mono)] font-bold text-[14px] text-primary">{formatCurrency(msg.parsed.unit_price || 0)}</span>
-                        {role === "customer" ? (
+                        {!isMe && (
                           <button
                             className="inline-flex items-center gap-[6px] h-[32px] px-3 rounded-[9px] text-[12px] font-semibold bg-primary-soft text-primary border-none cursor-pointer transition-colors hover:bg-primary/16"
                             onClick={() => onRequestQuotation({
@@ -443,10 +443,10 @@ export function MessageBubble({
                           >
                             <ShoppingBag size={12} weight="bold" /> Request Quote
                           </button>
-                        ) : null}
+                        )}
                       </div>
 
-                      {role === "business" && (onCreateQuotation || onCreateOrder) && (
+                      {isMe && role === "business" && (onCreateQuotation || onCreateOrder) && (
                         <div className="mt-2.5 border-t border-border pt-2.5">
                           <div className="grid grid-cols-2 gap-1.5">
                             <button
@@ -544,6 +544,7 @@ export function MessageBubble({
                   const currentStatus = (qObj ? qObj.status : msg.parsed.status) || "";
                   const currentValue = qObj ? qObj.total_value : (msg.parsed.total_value || 0);
                   const hasNegotiated = qObj ? qObj.has_negotiation : (offersByQuotation[msg.parsed.quotation_id]?.length > 0);
+                  const isCustomer = qObj ? qObj.customer_id === currentUser?.id : (!isMe);
 
                   return (
                     <div className="bg-surface border border-border rounded-[16px] mt-[9px] w-[302px] max-w-full shadow-sm overflow-hidden">
@@ -682,6 +683,9 @@ export function MessageBubble({
                                     </button>
                                   );
                                 }
+                                if (list.length === 0 && !isCustomer) {
+                                  return null;
+                                }
                                 const showCounterForm = showCounterBox[msg.parsed.quotation_id];
                                 return (
                                   <button
@@ -693,7 +697,7 @@ export function MessageBubble({
                                 );
                               })()}
                               <div className="flex gap-1.5">
-                                {currentUser?.role === "customer" && (
+                                {isCustomer && (
                                   <button
                                     className="flex-1 h-8 rounded-[10px] text-[11.5px] font-bold bg-success/15 border border-success/40 text-[var(--success)] hover:bg-success/20"
                                     onClick={() => onRespondQuotation(msg.parsed.quotation_id, "accept")}
@@ -717,18 +721,19 @@ export function MessageBubble({
                                   }
                                   return null;
                                 })()}
-                                <button
-                                  className="flex-1 h-8 rounded-[10px] text-[11.5px] font-bold border border-danger/30 bg-surface text-danger hover:bg-danger-soft"
-                                  onClick={() => onRespondQuotation(msg.parsed.quotation_id, "reject")}
-                                >
-                                  Reject
-                                </button>
+                                {isCustomer && (
+                                  <button
+                                    className="flex-1 h-8 rounded-[10px] text-[11.5px] font-bold border border-danger/30 bg-surface text-danger hover:bg-danger-soft"
+                                    onClick={() => onRespondQuotation(msg.parsed.quotation_id, "reject")}
+                                  >
+                                    Reject
+                                  </button>
+                                )}
                               </div>
                             </>
                           ) : (
                             <>
-                              {currentUser?.role === "customer" ||
-                              (currentUser?.role !== "customer" && !hasNegotiated) ? (
+                              {isCustomer || (!isCustomer && !hasNegotiated) ? (
                                 <button
                                   className="block w-full h-9 rounded-[10px] bg-primary text-white text-[11.5px] font-bold hover:bg-primary-hover active:scale-[0.99]"
                                   onClick={() => onToggleAddrBox(msg.parsed.quotation_id)}

@@ -567,7 +567,7 @@ def confirm_order_from_quotation(
     # Enforce workflow rules based on negotiation
     negotiations_count = db.query(QuotationNegotiation).filter(QuotationNegotiation.quotation_id == quotation.id).count()
     has_negotiated = negotiations_count > 0
-    if has_negotiated and user.role != UserRole.CUSTOMER.value:
+    if has_negotiated and user.id != quotation.customer_id:
         raise HTTPException(
             status_code=403,
             detail="Only the customer is allowed to confirm the order since a negotiation has occurred."
