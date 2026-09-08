@@ -1,6 +1,6 @@
 # 📁 ChatCRM Full Codebase Directory Structure & Responsibilities
 
-> **Auto-generated and Synchronized**: `2026-08-23 09:36:16 UTC`
+> **Auto-generated and Synchronized**: `2026-08-28 18:59:02 UTC`
 
 This document provides the full structural map of the ChatCRM repository, describing the purpose of every folder and core file.
 
@@ -91,17 +91,27 @@ ChatCRM/
 
 ## 🪝 Frontend Custom Hooks
 
+- **`integration.test`** (`frontend/src/hooks/integration.test.ts`)
+- **`useAppData.test`** (`frontend/src/hooks/useAppData.test.ts`)
 - **`useAppData`** (`frontend/src/hooks/useAppData.ts`)
+- **`useAuth.test`** (`frontend/src/hooks/useAuth.test.ts`)
 - **`useAuth`** (`frontend/src/hooks/useAuth.ts`)
+- **`useChat.test`** (`frontend/src/hooks/useChat.test.ts`)
 - **`useChat`** (`frontend/src/hooks/useChat.ts`)
 - **`useChatSearch`** (`frontend/src/hooks/useChatSearch.ts`)
 - **`useDataPoller`** (`frontend/src/hooks/useDataPoller.ts`)
 - **`useFormValidation`** (`frontend/src/hooks/useFormValidation.ts`)
+- **`useNotificationToasts.test`** (`frontend/src/hooks/useNotificationToasts.test.ts`)
 - **`useNotificationToasts`** (`frontend/src/hooks/useNotificationToasts.ts`)
+- **`useOfflineQueue.test`** (`frontend/src/hooks/useOfflineQueue.test.ts`)
 - **`useOfflineQueue`** (`frontend/src/hooks/useOfflineQueue.ts`)
+- **`useProducts.test`** (`frontend/src/hooks/useProducts.test.ts`)
 - **`useProducts`** (`frontend/src/hooks/useProducts.ts`)
 - **`useProfile`** (`frontend/src/hooks/useProfile.ts`)
+- **`useQuotations.test`** (`frontend/src/hooks/useQuotations.test.ts`)
 - **`useQuotations`** (`frontend/src/hooks/useQuotations.ts`)
+- **`useSales.test`** (`frontend/src/hooks/useSales.test.ts`)
 - **`useSales`** (`frontend/src/hooks/useSales.ts`)
 - **`useSearch`** (`frontend/src/hooks/useSearch.ts`)
+- **`useWebSocket.test`** (`frontend/src/hooks/useWebSocket.test.ts`)
 - **`useWebSocket`** (`frontend/src/hooks/useWebSocket.ts`)

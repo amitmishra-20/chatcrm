@@ -1,6 +1,6 @@
 # 🔌 ChatCRM REST API & WebSocket Reference
 
-> **Auto-generated and Synchronized**: `2026-08-23 09:36:16 UTC`  
+> **Auto-generated and Synchronized**: `2026-08-28 18:59:02 UTC`  
 > **Total Registered Endpoints**: `121` across `11` routers  
 > This document is automatically parsed from `backend/app/routers/*.py`.
 

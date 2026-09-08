@@ -193,7 +193,8 @@ def generate_invoice(
     }
 
 
-@router.get("/")
+@router.get("")
+@router.get("/", include_in_schema=False)
 def list_invoices(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     if user.role == UserRole.ADMIN.value:
         return db.query(Invoice).order_by(Invoice.id.desc()).all()

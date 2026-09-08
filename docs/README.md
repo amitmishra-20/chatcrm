@@ -1,7 +1,7 @@
 # 🧠 ChatCRM Complete System & Architecture Knowledge Base
 
 > **Single-Folder Context Hub for AI Agents & Developers**  
-> **Last Synchronized**: `2026-08-23 09:36:16 UTC`  
+> **Last Synchronized**: `2026-08-28 18:59:02 UTC`  
 > **System Status**: Production-Ready Full Stack Application
 
 ---
@@ -17,7 +17,7 @@ Instead of scanning recursive directory trees, **any AI agent or developer can r
 - **Database**: PostgreSQL 16 (Production/Staging) & SQLite (Local testing fallback).
 - **Total Database Tables**: **18 tables** (Users, Products, Conversations, Messages, Quotations, Orders, Invoices, etc.)
 - **Total API Endpoints**: **121 REST & WebSocket routes** across **11 routers**.
-- **Frontend Footprint**: **14 routes**, **54 UI components**, **14 custom hooks**.
+- **Frontend Footprint**: **14 routes**, **56 UI components**, **24 custom hooks**.
 
 ---
 
@@ -31,7 +31,7 @@ All documentation is maintained in this single `docs/` folder:
 | 📁 [**`PROJECT_STRUCTURE.md`**](PROJECT_STRUCTURE.md) | Comprehensive folder structure, file responsibilities, design system, and route mapping. | Navigation, file placement, responsibilities |
 | 🔌 [**`API_REFERENCE.md`**](API_REFERENCE.md) | Auto-synced complete catalog of all 121 API endpoints, HTTP methods, handlers, and WebSockets. | Backend integration, API contracts |
 | 🗄️ [**`DATABASE_SCHEMA.md`**](DATABASE_SCHEMA.md) | Auto-synced complete SQLAlchemy schema of all 18 database tables, relationships, and enums. | DB queries, data models, migrations |
-| ⚛️ [**`FRONTEND_GUIDE.md`**](FRONTEND_GUIDE.md) | Next.js App Router architecture, UI design system, state providers, and all 14 custom hooks. | Frontend feature development |
+| ⚛️ [**`FRONTEND_GUIDE.md`**](FRONTEND_GUIDE.md) | Next.js App Router architecture, UI design system, state providers, and all 24 custom hooks. | Frontend feature development |
 | 🚀 [**`DEPLOYMENT_DEVOPS.md`**](DEPLOYMENT_DEVOPS.md) | VPS provisioning, Nginx reverse proxy configs, PM2, Systemd service files, and deployment automation. | DevOps, releases, environments |
 
 ---

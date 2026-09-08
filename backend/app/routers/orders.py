@@ -184,7 +184,8 @@ def status_options(_: User = Depends(get_current_user)):
     }
 
 
-@router.get("/")
+@router.get("")
+@router.get("/", include_in_schema=False)
 def list_orders(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     query = db.query(Order)
     if user.role != UserRole.ADMIN.value:

@@ -27,7 +27,8 @@ class PushUnsubscribeSchema(BaseModel):
     endpoint: str
 
 
-@router.get("/")
+@router.get("")
+@router.get("/", include_in_schema=False)
 def list_notifications(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     return (
         db.query(Notification)
