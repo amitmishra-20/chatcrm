@@ -163,6 +163,29 @@ describe("CS3 product card payload", () => {
     const card = sent.find((p) => p.type === "product");
     expect(card).toMatchObject({ product_id: "P1", name: "Widget", content: "Product Shared: Widget" });
   });
+
+  it("batches multiple products into a single combined card", async () => {
+    const utils = await renderChat();
+    await selectConversation(utils, 7);
+    await act(async () => {
+      setNavigatorOnline(true);
+      window.dispatchEvent(new Event("online"));
+    });
+    FakeWebSocket.last.simulateOpen();
+    await act(async () => {});
+
+    await act(async () => {
+      utils.result.current.handleSendProductCards([
+        { product_id: "P1", name: "Widget", unit_price: 10, sku_code: "SKU-P1" } as never,
+        { product_id: "P2", name: "Gadget", unit_price: 20, sku_code: "SKU-P2" } as never,
+      ]);
+    });
+
+    const sent = FakeWebSocket.last.sent.map((raw) => JSON.parse(raw));
+    const productCards = sent.filter((p) => p.type === "product");
+    expect(productCards.length).toBe(1);
+    expect(productCards[0].products.map((p: { name: string }) => p.name)).toEqual(["Widget", "Gadget"]);
+  });
 });
 
 describe("CS4 draft + scroll caches", () => {

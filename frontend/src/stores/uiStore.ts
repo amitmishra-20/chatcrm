@@ -9,15 +9,15 @@ type ThemeMode = "light" | "dark";
 
 export const ACCENTS = [
   { id: "", label: "Ember", swatch: "#C2410C" },
-  { id: "blue", label: "Blue", swatch: "#2563EB" },
-  { id: "violet", label: "Violet", swatch: "#7C3AED" },
-  { id: "green", label: "Green", swatch: "#15803D" },
-  { id: "rose", label: "Rose", swatch: "#BE123C" },
+  { id: "blue", label: "Electric Blue", swatch: "#0066FF" },
+  { id: "violet", label: "Violet", swatch: "#8B5CF6" },
+  { id: "green", label: "Lime", swatch: "#65A30D" },
+  { id: "rose", label: "Rose", swatch: "#E11D48" },
 ] as const;
 
 interface UIStoreState {
   mobileMenuOpen: boolean;
-  showMobileRecords: boolean;
+  showProfilePanel: boolean;
   profileDropdownOpen: boolean;
   mobileProfileDropdownOpen: boolean;
   zoomedDp: ZoomedDp;
@@ -31,7 +31,7 @@ interface UIStoreState {
   accent: string;
 
   setMobileMenuOpen: (v: SetStateAction<boolean>) => void;
-  setShowMobileRecords: (v: SetStateAction<boolean>) => void;
+  setShowProfilePanel: (v: SetStateAction<boolean>) => void;
   setProfileDropdownOpen: (v: SetStateAction<boolean>) => void;
   setMobileProfileDropdownOpen: (v: SetStateAction<boolean>) => void;
   setZoomedDp: (v: SetStateAction<ZoomedDp>) => void;
@@ -47,7 +47,7 @@ interface UIStoreState {
 
 export const useUIStore = create<UIStoreState>()((set) => ({
   mobileMenuOpen: false,
-  showMobileRecords: false,
+  showProfilePanel: false,
   profileDropdownOpen: false,
   mobileProfileDropdownOpen: false,
   zoomedDp: null,
@@ -87,7 +87,7 @@ export const useUIStore = create<UIStoreState>()((set) => ({
   })(),
 
   setMobileMenuOpen: (v) => set((s) => ({ mobileMenuOpen: apply(s.mobileMenuOpen, v) })),
-  setShowMobileRecords: (v) => set((s) => ({ showMobileRecords: apply(s.showMobileRecords, v) })),
+  setShowProfilePanel: (v) => set((s) => ({ showProfilePanel: apply(s.showProfilePanel, v) })),
   setProfileDropdownOpen: (v) => set((s) => ({ profileDropdownOpen: apply(s.profileDropdownOpen, v) })),
   setMobileProfileDropdownOpen: (v) =>
     set((s) => ({ mobileProfileDropdownOpen: apply(s.mobileProfileDropdownOpen, v) })),

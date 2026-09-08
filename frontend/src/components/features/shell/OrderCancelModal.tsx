@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { WarningCircle } from "@phosphor-icons/react";
+import { WarningCircle } from "@/components/hero-icons";
 import { useOrdersInvoicesContext } from "@/contexts/OrdersInvoicesContext";
 
 function OrderCancelModal() {

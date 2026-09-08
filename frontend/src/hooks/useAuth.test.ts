@@ -84,6 +84,41 @@ describe("AU6 handleRegisterSuccess", () => {
   });
 });
 
+describe("remembered session survives a remount (no re-login next day)", () => {
+  it("login with rememberMe=true restores the session on a fresh mount", async () => {
+    const first = await renderAuth();
+    act(() => first.result.current.handleLoginSuccess("persist", "business", true, "rp"));
+    first.unmount();
+
+    const second = await renderAuth();
+    expect(second.result.current.token).toBe("persist");
+    expect(second.result.current.role).toBe("business");
+  });
+
+  it("session-only login is not restored from a cold start (sessionStorage cleared)", async () => {
+    const first = await renderAuth();
+    act(() => first.result.current.handleLoginSuccess("ephemeral", "customer", false, "re"));
+    // a closed browser clears sessionStorage, so the next visit starts empty
+    sessionStorage.clear();
+
+    const second = await renderAuth();
+    expect(second.result.current.token).toBe("");
+    expect(second.result.current.role).toBe("customer");
+  });
+});
+
+describe("register session survives a remount", () => {
+  it("restores the session from the persistent registration", async () => {
+    const first = await renderAuth();
+    act(() => first.result.current.handleRegisterSuccess("reg-persist", "super_admin", "rr"));
+    first.unmount();
+
+    const second = await renderAuth();
+    expect(second.result.current.token).toBe("reg-persist");
+    expect(second.result.current.role).toBe("super_admin");
+  });
+});
+
 describe("AU7 signOut", () => {
   it("clears all storage + offline cache and calls logout when a token exists", async () => {
     localStorage.setItem("chatcrm_token", "tok");

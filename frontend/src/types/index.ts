@@ -289,6 +289,7 @@ export interface Order {
   invoice_number?: string | null;
   order_date?: string;
   created_at?: string;
+  customer_details?: QuotationPartyDetails;
 }
 
 export interface Invoice {
@@ -300,7 +301,7 @@ export interface Invoice {
   amount_paid: number;
   balance_due: number;
   pdf_path?: string | null;
-  customer_details?: { email?: string } | null;
+  customer_details?: QuotationPartyDetails | null;
   created_at?: string;
 }
 

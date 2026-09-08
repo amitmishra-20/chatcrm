@@ -14,7 +14,7 @@ import {
   Camera,
   PushPin,
   MagnifyingGlass,
-} from "@phosphor-icons/react";
+} from "@/components/hero-icons";
 import { ChatHeader } from "./ChatHeader";
 import { MessageBubble } from "./MessageBubble";
 import { ChatComposer } from "./ChatComposer";
@@ -33,6 +33,7 @@ import type {
   User,
   ChatCardProduct,
 } from "@/types";
+import type { ProductCardItem } from "./MessageBubble";
 
 type ParsedMessage = {
   text: string;
@@ -50,6 +51,8 @@ type ParsedMessage = {
   sku?: string;
   unit_price?: number;
   image_url?: string;
+  id?: number;
+  products?: Array<{ product_id?: string; id?: number; name?: string; sku_code?: string; unit_price?: number; image_url?: string }>;
   file_url?: string;
   file_name?: string;
   reply_to?: { sender?: string; text?: string };
@@ -76,14 +79,17 @@ type ChatHubProps = {
   onPlaceCounterOffer: (id: number, amount: number, comment: string) => Promise<void>;
   onFinalizeOffer: (quotationId: number, offerId: number) => Promise<void>;
   onConfirmOrder: (quotationId: number, address: string) => Promise<boolean | void>;
-  onRequestQuotation: (product: ChatCardProduct) => Promise<void>;
+  onRequestQuotation: (product: ChatCardProduct | ChatCardProduct[]) => Promise<void>;
+  onCreateQuotation?: (items: ProductCardItem[]) => void;
+  onCreateOrder?: (items: ProductCardItem[]) => void;
   formatCurrency: (val: number) => string;
   statusTone: (status: string) => "success" | "warning" | "danger" | "secondary";
   quotationDownloadUrl?: (qId: number) => string;
   invoiceDownloadUrl?: (invoiceNumber: string) => string;
   onRedirectToRecord?: (type: "quotation" | "order" | "invoice") => void;
   onBackToList?: () => void;
-  onToggleRecords?: () => void;
+  onToggleProfile?: () => void;
+  onToggleShop?: () => void;
   chatLoading?: boolean;
   timezone?: string;
   initialScrollPosition?: number;
@@ -115,13 +121,16 @@ export default function ChatHub({
   onFinalizeOffer,
   onConfirmOrder,
   onRequestQuotation,
+  onCreateQuotation,
+  onCreateOrder,
   formatCurrency,
   statusTone,
   quotationDownloadUrl,
   invoiceDownloadUrl,
   onRedirectToRecord,
   onBackToList,
-  onToggleRecords,
+  onToggleProfile,
+  onToggleShop,
   chatLoading = false,
   initialScrollPosition = 0,
   onScrollPositionChange,
@@ -646,7 +655,9 @@ export default function ChatHub({
         onToggleConversationsSidebar={onToggleConversationsSidebar}
         onZoomDp={onZoomDp}
         onSearchToggle={() => setSearchOpen(!searchOpen)}
-        onToggleRecords={onToggleRecords}
+        onToggleProfile={onToggleProfile}
+        onToggleShop={onToggleShop}
+        showShop={true}
         searchOpen={searchOpen}
         searchQuery={searchQuery}
         onSearchQueryChange={setSearchQuery}
@@ -687,6 +698,8 @@ export default function ChatHub({
             onRedirectToRecord={onRedirectToRecord}
             onZoomDp={onZoomDp}
             onRequestQuotation={onRequestQuotation}
+            onCreateQuotation={onCreateQuotation}
+            onCreateOrder={onCreateOrder}
             role={role}
             onReplyMessage={setReplyMessage}
             onForwardMessage={setForwardMessage}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowClockwise, Chats, Users } from "@phosphor-icons/react";
+import { ArrowClockwise, Chats, Users } from "@/components/hero-icons";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -41,7 +41,30 @@ export function OverviewTab({ adminRequest }: { adminRequest: AdminRequest }) {
   };
 
   if (loading) {
-    return <div className="text-muted-foreground text-sm">Crunching system logs...</div>;
+    return (
+      <div className="space-y-5" role="status" aria-live="polite">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Card key={i} className="rounded-[14px] border border-border shadow-sm bg-surface overflow-hidden">
+              <CardContent className="p-5 flex flex-col gap-3">
+                <div className="skeleton h-3 w-24 rounded" />
+                <div className="skeleton h-7 w-16 rounded-[10px]" />
+                <div className="skeleton h-2.5 w-32 rounded" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {[0, 1].map((i) => (
+            <Card key={i} className="rounded-[14px] border border-border shadow-sm bg-surface p-5">
+              <div className="skeleton h-3.5 w-44 rounded mb-4" />
+              <div className="skeleton h-64 w-full rounded-[12px]" />
+            </Card>
+          ))}
+        </div>
+        <span className="sr-only">Loading admin analytics</span>
+      </div>
+    );
   }
 
   return (

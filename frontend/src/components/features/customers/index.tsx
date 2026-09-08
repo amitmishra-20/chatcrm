@@ -20,7 +20,7 @@ import {
   Check,
   PencilSimple,
   TrendDown,
-} from "@phosphor-icons/react";
+} from "@/components/hero-icons";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

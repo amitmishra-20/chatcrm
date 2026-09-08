@@ -28,6 +28,7 @@ export interface ChatContextValue {
 
   handleSendMessage: (content: string) => void;
   handleSendProductCard: (product: Product) => void;
+  handleSendProductCards: (products: Product[]) => void;
   handleDeleteMessageLocal: (id: number | string) => void;
 
   draftsCache: MutableRefObject<Record<number, string>>;

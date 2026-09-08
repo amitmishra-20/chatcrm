@@ -13,7 +13,7 @@ import {
   Bell,
   Tag,
   Users,
-} from "@phosphor-icons/react";
+} from "@/components/hero-icons";
 import type { MainTab } from "@/types";
 import { cn } from "@/lib/utils";
 import { useUIContext } from "@/contexts/UIContext";

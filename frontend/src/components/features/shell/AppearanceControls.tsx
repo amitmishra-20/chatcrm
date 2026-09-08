@@ -1,6 +1,6 @@
 "use client";
 
-import { Sun, Moon } from "@phosphor-icons/react";
+import { Sun, Moon } from "@/components/hero-icons";
 import { cn } from "@/lib/utils";
 import { useUIStore, ACCENTS } from "@/stores/uiStore";
 

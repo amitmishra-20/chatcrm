@@ -7,7 +7,7 @@ import {
   Smiley,
   Microphone,
   Camera,
-} from "@phosphor-icons/react";
+} from "@/components/hero-icons";
 import { cn } from "@/lib/utils";
 
 const emojiList = ["😀", "😂", "😍", "👍", "🔥", "🎉", "❤️", "😮", "🙏", "❌"];

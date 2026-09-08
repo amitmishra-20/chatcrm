@@ -10,7 +10,7 @@ import {
   BellSimple,
   CheckFat,
   ShieldWarning,
-} from "@phosphor-icons/react";
+} from "@/components/hero-icons";
 import { Button } from "@/components/ui/button";
 import { Badge as UiBadge } from "@/components/ui/badge";
 import { formatToLocaleString } from "@/utils/timezone";

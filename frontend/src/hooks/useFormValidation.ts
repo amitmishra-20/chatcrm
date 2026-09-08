@@ -33,19 +33,17 @@ export function useFormValidation<T extends Record<string, unknown>>(
   const validateField = useCallback(
     (name: keyof T, value: unknown) => {
       const result = schema.safeParse({ [name]: value } as Partial<T>);
-      if (result.success) {
+      const issue = result.success
+        ? undefined
+        : result.error.issues.find((issue) => issue.path[0] === name);
+      if (!issue) {
         setErrors((prev) => {
           const next = { ...prev };
           delete next[name];
           return next;
         });
       } else {
-        const issue = result.error.issues.find(
-          (issue) => issue.path[0] === name
-        );
-        if (issue) {
-          setErrors((prev) => ({ ...prev, [name]: issue.message }));
-        }
+        setErrors((prev) => ({ ...prev, [name]: issue.message }));
       }
     },
     [schema]

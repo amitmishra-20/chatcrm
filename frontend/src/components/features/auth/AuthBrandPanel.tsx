@@ -1,4 +1,4 @@
-import { ChatsTeardrop } from "@phosphor-icons/react";
+import { ChatsTeardrop } from "@/components/hero-icons";
 
 export function AuthBrandPanel() {
   return (

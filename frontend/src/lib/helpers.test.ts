@@ -68,6 +68,7 @@ describe("H3 isChatHeartbeatContent", () => {
     ['{"type":"message"}', false],
     ["not json", false],
     ["{broken", false],
+    ["{broken}", false],
     [null, false],
     [undefined, false],
     ["", false],
@@ -96,8 +97,9 @@ describe("H4 formatLastMessagePreview", () => {
     expect(formatLastMessagePreview('{"product_id":3,"name":"Widget"}')).toBe("🛍️ Product: Widget");
     expect(formatLastMessagePreview('{"type":"image"}')).toBe("📷 Photo");
     expect(formatLastMessagePreview('{"type":"video"}')).toBe("🎥 Video");
-    expect(formatLastMessagePreview('{"type":"voice"}')).toBe("🎤 Voice message");
+    expect(formatLastMessagePreview('{"type":"audio"}')).toBe("🎤 Voice message");
     expect(formatLastMessagePreview('{"type":"pdf"}')).toBe("📄 Document");
+    expect(formatLastMessagePreview('{"type":"sticker"}')).toBe("😊 Sticker");
   });
   it("unwraps text payloads and falls back to Shared attachment", () => {
     expect(formatLastMessagePreview('{"type":"text","content":"hi there"}')).toBe("hi there");
@@ -129,6 +131,11 @@ describe("H5 parseError", () => {
     const detail = [{ msg: "too short" }, { message: "missing digit" }, { other: "x" }];
     expect(parseError(new Error(JSON.stringify({ detail })))).toBe(
       "too short, missing digit, {\"other\":\"x\"}"
+    );
+  });
+  it("stringifies non-string, non-array detail values", () => {
+    expect(parseError(new Error(JSON.stringify({ detail: { msg: "x" } })))).toBe(
+      "{\"msg\":\"x\"}"
     );
   });
   it("falls back to raw message when not JSON", () => {

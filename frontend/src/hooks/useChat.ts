@@ -201,8 +201,10 @@ export function useChat(deps: UseChatDeps) {
 
   // ── Reset quotation drafts on conversation switch ──
   useEffect(() => {
+    const fallbackDate = new Date();
+    fallbackDate.setDate(fallbackDate.getDate() + 7);
     setChatQuoteLinesRef.current([]);
-    setChatQuoteValidityRef.current("");
+    setChatQuoteValidityRef.current(fallbackDate.toISOString().split("T")[0]);
     setChatQuoteDiscountRef.current(0);
     setChatQuoteShippingRef.current(0);
   }, [selectedConversation]);
@@ -296,10 +298,29 @@ export function useChat(deps: UseChatDeps) {
       type: "product",
       content: `Product Shared: ${product.name}`,
       product_id: product.product_id,
+      id: product.id,
+      business_id: product.business_id ?? null,
       name: product.name,
       unit_price: product.unit_price,
       sku_code: product.sku_code,
       image_url: product.image_url,
+    };
+    handleSendMessage(JSON.stringify(payload));
+  };
+
+  const handleSendProductCards = (products: Product[]) => {
+    const payload = {
+      type: "product",
+      content: `${products.map((p) => p.name).join(", ")} shared`,
+      products: products.map((p) => ({
+        product_id: p.product_id,
+        id: p.id,
+        business_id: p.business_id ?? null,
+        name: p.name,
+        unit_price: p.unit_price,
+        sku_code: p.sku_code,
+        image_url: p.image_url,
+      })),
     };
     handleSendMessage(JSON.stringify(payload));
   };
@@ -353,6 +374,7 @@ export function useChat(deps: UseChatDeps) {
     connectUser,
     handleSendMessage,
     handleSendProductCard,
+    handleSendProductCards,
     handleDeleteMessageLocal,
     loadConversationQuotations,
   };

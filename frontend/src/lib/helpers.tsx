@@ -1,4 +1,4 @@
-import { Bell, CircleNotch, Info, WarningCircle } from "@phosphor-icons/react";
+import { Bell, CircleNotch, Info, WarningCircle } from "@/components/hero-icons";
 import { toast } from "sonner";
 import type { MainTab } from "@/types";
 

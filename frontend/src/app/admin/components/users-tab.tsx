@@ -1,12 +1,19 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { CheckCircle, Key, MagnifyingGlass, Power, Shield, SignOut, Trash, UserCheck } from "@phosphor-icons/react";
+import { CheckCircle, Key, MagnifyingGlass, Power, Shield, SignOut, Trash, UserCheck } from "@/components/hero-icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { toast } from "sonner";
 import { ADMIN_ROLES, ALL_PERMISSIONS } from "@/app/admin/lib/admin-types";
 import type { AdminRequest, AdminUser, AdminUserRecord } from "@/app/admin/lib/admin-types";
@@ -153,17 +160,21 @@ export function UsersTab({ adminRequest, currentAdmin }: { adminRequest: AdminRe
             className="pl-9 rounded-[10px] border-border focus-visible:ring-primary/20 text-xs h-9 bg-surface"
           />
         </div>
-        <select
+        <Select
           value={role}
-          onChange={(e) => setRole(e.target.value)}
-          className="rounded-[10px] border border-border bg-surface text-xs h-9 px-3 focus:outline-none focus:ring-1 focus:ring-primary/20 text-muted-foreground font-semibold"
+          onValueChange={(v: string | null) => setRole(v ?? "")}
         >
-          <option value="">All Roles</option>
-          <option value="customer">Customer</option>
-          <option value="business">Business Partner</option>
-          <option value="admin">Standard Admin</option>
-          <option value="super_admin">Super Admin</option>
-        </select>
+          <SelectTrigger className="w-[150px] rounded-[10px] border-border text-xs h-9 px-3">
+            <SelectValue placeholder="All Roles" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="">All Roles</SelectItem>
+            <SelectItem value="customer">Customer</SelectItem>
+            <SelectItem value="business">Business Partner</SelectItem>
+            <SelectItem value="admin">Standard Admin</SelectItem>
+            <SelectItem value="super_admin">Super Admin</SelectItem>
+          </SelectContent>
+        </Select>
         <Button size="sm" className="rounded-[10px] bg-primary text-white font-semibold cursor-pointer border-none h-9 px-4" onClick={loadUsers}>
           MagnifyingGlass
         </Button>
@@ -275,17 +286,21 @@ export function UsersTab({ adminRequest, currentAdmin }: { adminRequest: AdminRe
             <form onSubmit={saveAdminRole} className="space-y-4">
               <div className="space-y-1">
                 <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Select Role</label>
-                <select
+                <Select
                   value={assignedRole}
-                  onChange={(e) => setAssignedRole(e.target.value)}
-                  className="w-full rounded-[10px] border border-border bg-surface text-xs h-9 px-3 focus:outline-none focus:ring-1 focus:ring-primary/20 text-muted-foreground font-semibold"
+                  onValueChange={(v: string | null) => setAssignedRole(v ?? "")}
                 >
-                  {ADMIN_ROLES.map(r => (
-                    <option key={r.value} value={r.value}>{r.label}</option>
-                  ))}
-                  <option value="customer">Customer</option>
-                  <option value="business">Business</option>
-                </select>
+                  <SelectTrigger className="w-full rounded-[10px] border-border text-xs h-9 px-3">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ADMIN_ROLES.map(r => (
+                      <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                    ))}
+                    <SelectItem value="customer">Customer</SelectItem>
+                    <SelectItem value="business">Business</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
               {assignedRole !== "customer" && assignedRole !== "business" && (

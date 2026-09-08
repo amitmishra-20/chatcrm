@@ -38,7 +38,7 @@ export interface ProductsContextValue {
   startEditProduct: (p: Product) => void;
   deleteProduct: (id: number) => void;
   updateProductStatus: (id: number, active: boolean) => void;
-  requestQuotationForProduct: (product: Product | { product_id?: string; name?: string; id?: number | string; business_id?: number }) => Promise<void>;
+  requestQuotationForProduct: (product: Product | { product_id?: string; name?: string; id?: number | string; business_id?: number } | Array<{ product_id?: string; name?: string; id?: number | string; business_id?: number }>) => Promise<void>;
 }
 
 export const ProductsContext = createContext<ProductsContextValue | null>(null);

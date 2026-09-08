@@ -1,12 +1,19 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Plus, Trash } from "@phosphor-icons/react";
+import { Plus, Trash } from "@/components/hero-icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { toast } from "sonner";
 import { ADMIN_ROLES, ALL_PERMISSIONS } from "@/app/admin/lib/admin-types";
 import type { AdminRequest, AdminUser, AdminUserRecord } from "@/app/admin/lib/admin-types";
@@ -213,15 +220,19 @@ export function AdminsTab({ adminRequest, currentAdmin }: { adminRequest: AdminR
                 </div>
                 <div className="space-y-1">
                   <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Admin Role</label>
-                  <select
+                  <Select
                     value={newAdminRole}
-                    onChange={(e) => { setNewAdminRole(e.target.value); validateField("role", e.target.value); }}
-                    className="w-full rounded-[10px] border border-border bg-surface text-xs h-9 px-3 focus:outline-none focus:ring-1 focus:ring-primary/20 text-muted-foreground font-semibold"
+                    onValueChange={(v: string | null) => { setNewAdminRole(v ?? ""); validateField("role", v ?? ""); }}
                   >
-                    {ADMIN_ROLES.map(r => (
-                      <option key={r.value} value={r.value}>{r.label}</option>
-                    ))}
-                  </select>
+                    <SelectTrigger className="w-full rounded-[10px] border-border text-xs h-9 px-3">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ADMIN_ROLES.map(r => (
+                        <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <FieldError error={errors.role} />
                 </div>
               </div>

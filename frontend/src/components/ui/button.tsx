@@ -10,7 +10,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-on-primary shadow-[0_1px_2px_rgba(194,65,12,.3),0_8px_20px_-8px_rgba(194,65,12,.45)] hover:bg-primary-hover hover:-translate-y-px hover:shadow-[0_2px_4px_rgba(194,65,12,.32),0_14px_26px_-10px_rgba(194,65,12,.5)] active:translate-y-0 active:scale-[.99]",
+          "bg-primary text-on-primary hover:bg-primary-hover active:scale-[.99]",
         outline:
           "bg-surface border border-border-strong text-text-2 hover:border-faint hover:bg-surface-2",
         ghost:
@@ -22,13 +22,13 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 px-[18px] text-[13px] font-bold rounded-[var(--radius-ctrl)]",
-        sm: "h-[34px] px-[13px] text-[12.5px] font-bold rounded-[9px]",
-        lg: "h-12 px-6 text-sm font-bold rounded-[var(--radius-ctrl)]",
+        default: "h-10 pt-[4px] pb-0 px-[18px] text-[13px] font-bold rounded-[var(--radius-ctrl)]",
+        sm: "h-[34px] pt-[4px] pb-0 px-[13px] text-[12.5px] font-bold rounded-[9px]",
+        lg: "h-12 pt-[4px] pb-0 px-6 text-sm font-bold rounded-[var(--radius-ctrl)]",
         icon: "h-10 w-10 p-0 rounded-[var(--radius-ctrl)]",
         "icon-sm": "h-[30px] w-[30px] p-0 rounded-[9px]",
         "icon-xs": "h-[28px] w-[28px] p-0 rounded-[8px]",
-        full: "h-[46px] w-full px-[18px] text-[13.5px] font-bold rounded-[var(--radius-ctrl)]",
+        full: "h-[46px] w-full pt-[4px] pb-0 px-[18px] text-[13.5px] font-bold rounded-[var(--radius-ctrl)]",
       },
     },
     defaultVariants: {

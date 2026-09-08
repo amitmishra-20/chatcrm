@@ -43,6 +43,8 @@ export interface QuotationsContextValue {
   setOffersByQuotation: Dispatch<SetStateAction<Record<number, Offer[]>>>;
   openedOfferPanel: number | null;
   setOpenedOfferPanel: Dispatch<SetStateAction<number | null>>;
+  quoteCreateOpen: boolean;
+  setQuoteCreateOpen: Dispatch<SetStateAction<boolean>>;
   offerAmount: Record<number, number>;
   setOfferAmount: Dispatch<SetStateAction<Record<number, number>>>;
   offerComment: Record<number, string>;
@@ -52,7 +54,8 @@ export interface QuotationsContextValue {
   addLine: (setter: Dispatch<SetStateAction<QuoteLine[]>>) => void;
   removeLine: (index: number, setter: Dispatch<SetStateAction<QuoteLine[]>>) => void;
   saveQuotation: (e: React.FormEvent) => void;
-  saveChatQuotation: () => Promise<void>;
+  saveChatQuotation: (lines?: QuoteLine[], options?: { validityDate?: string; discount?: number; shipping?: number }) => Promise<void>;
+  createDirectOrder: (deliveryAddress: string) => Promise<boolean>;
   respondQuotation: (id: number, action: "accept" | "reject" | "negotiate") => Promise<void>;
   placeCounterOffer: (id: number, amount?: number, comment?: string) => Promise<void>;
   finalizeOffer: (quotationId: number, offerId: number) => Promise<void>;
