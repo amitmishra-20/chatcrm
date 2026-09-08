@@ -250,16 +250,21 @@ def create_quotation(
         if not product:
             raise HTTPException(status_code=404, detail=f"Product {item.product_id} not found for this business")
 
+        item_tax_rate = (
+            item.tax_percentage
+            if item.tax_percentage is not None
+            else (payload.tax_percentage if payload.tax_percentage is not None else product.tax_percentage)
+        )
         subtotal = product.unit_price * item.quantity
         gross_total += subtotal
-        tax_amount += subtotal * (product.tax_percentage / 100)
+        tax_amount += subtotal * (item_tax_rate / 100.0)
 
         q_item = QuotationItem(
             quotation_id=quotation.id,
             product_id=product.id,
             quantity=item.quantity,
             unit_price=product.unit_price,
-            tax_percentage=product.tax_percentage,
+            tax_percentage=item_tax_rate,
             subtotal=subtotal,
         )
         db.add(q_item)
@@ -268,12 +273,83 @@ def create_quotation(
     quotation.tax_amount = tax_amount
     quotation.total_value = gross_total + tax_amount + payload.shipping_charges - payload.discount
 
-    push_notification(
-        db,
-        customer.id,
-        "New Quotation",
-        f"Quotation {quotation.quotation_number} received from {business.business_name or business.first_name}",
+    # Ensure conversation exists with customer
+    conversation = (
+        db.query(Conversation)
+        .filter(
+            or_(
+                (Conversation.participant_1_id == business.id) & (Conversation.participant_2_id == customer.id),
+                (Conversation.participant_1_id == customer.id) & (Conversation.participant_2_id == business.id),
+            )
+        )
+        .first()
     )
+    if not conversation:
+        conversation = Conversation(
+            participant_1_id=business.id,
+            participant_2_id=customer.id,
+        )
+        db.add(conversation)
+        db.flush()
+
+    chat_payload = {
+        "type": "quotation",
+        "quotation_id": quotation.id,
+        "quotation_number": quotation.quotation_number,
+        "status": quotation.status,
+        "total_value": quotation.total_value,
+        "validity_date": quotation.validity_date,
+    }
+    message = Message(
+        conversation_id=conversation.id,
+        sender_id=business.id,
+        receiver_id=customer.id,
+        message_type="quotation",
+        content=json.dumps(chat_payload),
+        created_at=datetime.utcnow(),
+    )
+    db.add(message)
+    db.flush()
+
+    awaitable_payload = {
+        "id": message.id,
+        "conversation_id": message.conversation_id,
+        "sender_id": message.sender_id,
+        "receiver_id": message.receiver_id,
+        "message_type": message.message_type,
+        "content": message.content,
+        "status": "sent",
+        "delivered_at": None,
+        "read_at": None,
+        "created_at": message.created_at.isoformat(),
+    }
+
+    import asyncio
+    from app.routers.chat import manager, run_push_in_background
+    try:
+        loop = asyncio.get_running_loop()
+        if loop.is_running():
+            loop.create_task(manager.broadcast(conversation.id, awaitable_payload))
+        else:
+            asyncio.run(manager.broadcast(conversation.id, awaitable_payload))
+    except RuntimeError:
+        try:
+            asyncio.run(manager.broadcast(conversation.id, awaitable_payload))
+        except Exception:
+            pass
+    except Exception:
+        pass
+
+    if not manager.is_user_in_chat(conversation.id, customer.id):
+        run_push_in_background(
+            user_id=customer.id,
+            title="New Quotation",
+            message=message.content,
+            sender_id=business.id,
+            conversation_id=conversation.id,
+            message_type="quotation",
+        )
+
     db.commit()
     return {
         "quotation_id": quotation.id,
@@ -282,6 +358,8 @@ def create_quotation(
         "business_id": quotation.business_id,
         "total": quotation.total_value,
         "status": quotation.status,
+        "conversation_id": conversation.id,
+        "chat_message": awaitable_payload,
     }
 
 

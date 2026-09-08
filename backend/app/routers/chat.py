@@ -533,6 +533,13 @@ async def create_quotation_in_chat(
     db.add(quotation)
     db.flush()
 
+    tax_percentage_override = payload.get("tax_percentage")
+    if tax_percentage_override is not None:
+        try:
+            tax_percentage_override = float(tax_percentage_override)
+        except (ValueError, TypeError):
+            tax_percentage_override = None
+
     tax_amount = 0.0
     gross_total = 0.0
     for item in items:
@@ -549,9 +556,20 @@ async def create_quotation_in_chat(
         if not product:
             raise HTTPException(status_code=404, detail=f"Product {product_id} not found for this business")
 
+        item_tax_override = item.get("tax_percentage")
+        if item_tax_override is not None:
+            try:
+                item_tax_rate = float(item_tax_override)
+            except (ValueError, TypeError):
+                item_tax_rate = product.tax_percentage
+        elif tax_percentage_override is not None:
+            item_tax_rate = tax_percentage_override
+        else:
+            item_tax_rate = product.tax_percentage
+
         subtotal = product.unit_price * quantity
         gross_total += subtotal
-        tax_amount += subtotal * (product.tax_percentage / 100)
+        tax_amount += subtotal * (item_tax_rate / 100.0)
 
         db.add(
             QuotationItem(
@@ -559,7 +577,7 @@ async def create_quotation_in_chat(
                 product_id=product.id,
                 quantity=quantity,
                 unit_price=product.unit_price,
-                tax_percentage=product.tax_percentage,
+                tax_percentage=item_tax_rate,
                 subtotal=subtotal,
             )
         )
@@ -569,6 +587,7 @@ async def create_quotation_in_chat(
     quotation.total_value = gross_total + tax_amount + shipping_charges - discount
 
     chat_payload = {
+        "type": "quotation",
         "quotation_id": quotation.id,
         "quotation_number": quotation.quotation_number,
         "status": quotation.status,

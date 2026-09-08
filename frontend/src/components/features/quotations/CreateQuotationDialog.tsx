@@ -96,6 +96,8 @@ export default function CreateQuotationDialog({
     setQuoteDiscount,
     quoteShipping,
     setQuoteShipping,
+    quoteTax,
+    setQuoteTax,
     quoteValidity,
     setQuoteValidity,
     quoteCreationMode,
@@ -130,7 +132,12 @@ export default function CreateQuotationDialog({
     const p = activeProducts.find((pp) => String(pp.id) === String(l.productId));
     return sum + (p ? p.unit_price * (l.quantity || 1) : 0);
   }, 0);
-  const quoteTotal = quoteSubtotal - (quoteDiscount || 0) + (quoteShipping || 0);
+  const quoteDiscountAmount = Number(quoteDiscount) || 0;
+  const quoteShippingAmount = Number(quoteShipping) || 0;
+  const quoteTaxRate = Number(quoteTax) || 0;
+  const quoteTaxableAmount = Math.max(0, quoteSubtotal - quoteDiscountAmount);
+  const quoteTaxAmount = (quoteTaxableAmount * quoteTaxRate) / 100;
+  const quoteTotal = quoteTaxableAmount + quoteShippingAmount + quoteTaxAmount;
 
   const toItems = (lines: QuoteLine[]) =>
     lines
@@ -159,6 +166,7 @@ export default function CreateQuotationDialog({
         lines: quoteLines.map((l) => ({ productId: l.productId || null, quantity: l.quantity || 1 })),
         discount: quoteDiscount || 0,
         shipping: quoteShipping || 0,
+        tax: quoteTax || 0,
         validity: quoteValidity || "",
       });
       if (!ok) return;
@@ -184,6 +192,7 @@ export default function CreateQuotationDialog({
       validityDate: quoteValidity || undefined,
       discount: quoteDiscount || 0,
       shipping: quoteShipping || 0,
+      tax: quoteTax || 0,
     });
     close();
   };
@@ -363,6 +372,53 @@ export default function CreateQuotationDialog({
                       <FieldError error={quoteErrors.shipping} />
                     </div>
                   </div>
+
+                  {!isOrderMode && (
+                    <div className="mt-4">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <Label className="mb-0">Tax / GST (%)</Label>
+                        <div className="flex items-center gap-1">
+                          {[0, 5, 12, 18, 28].map((rate) => (
+                            <button
+                              key={rate}
+                              type="button"
+                              onClick={() => {
+                                setQuoteTax(rate);
+                                quoteValidateField("tax", rate);
+                              }}
+                              className={cn(
+                                "px-1.5 py-0.5 text-[10px] font-bold rounded border transition-colors cursor-pointer",
+                                quoteTax === rate
+                                  ? "bg-primary text-on-primary border-primary"
+                                  : "bg-surface border-border text-muted hover:border-primary/40"
+                              )}
+                            >
+                              {rate}%
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="relative">
+                        <Input
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="e.g. 18"
+                          className="pr-[30px] h-10"
+                          value={quoteTax || ""}
+                          onChange={(e) => {
+                            if (/^\d*\.?\d*$/.test(e.target.value) || e.target.value === "") {
+                              const val = Number(e.target.value) || 0;
+                              setQuoteTax(val);
+                              quoteValidateField("tax", val);
+                            }
+                          }}
+                        />
+                        <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[13px] font-bold text-faint pointer-events-none">%</span>
+                      </div>
+                      <FieldError error={quoteErrors.tax} />
+                    </div>
+                  )}
+
                   {mode === "page" || action === "quotation" ? (
                     <div className="mt-4">
                       <Label>Valid until</Label>
@@ -387,6 +443,24 @@ export default function CreateQuotationDialog({
                       <span className="text-[12.5px] text-muted">Subtotal</span>
                       <span className="text-[13px] font-[family-name:var(--font-mono)] font-bold tabular-nums text-text">{formatCurrency(quoteSubtotal)}</span>
                     </div>
+                    {quoteDiscountAmount > 0 && (
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-[12.5px] text-success">Discount</span>
+                        <span className="text-[13px] font-[family-name:var(--font-mono)] font-bold tabular-nums text-success">- {formatCurrency(quoteDiscountAmount)}</span>
+                      </div>
+                    )}
+                    {quoteShippingAmount > 0 && (
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-[12.5px] text-muted">Shipping</span>
+                        <span className="text-[13px] font-[family-name:var(--font-mono)] font-bold tabular-nums text-text">+ {formatCurrency(quoteShippingAmount)}</span>
+                      </div>
+                    )}
+                    {!isOrderMode && quoteTaxRate > 0 && (
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-[12.5px] text-muted">Tax / GST ({quoteTaxRate}%)</span>
+                        <span className="text-[13px] font-[family-name:var(--font-mono)] font-bold tabular-nums text-text">+ {formatCurrency(quoteTaxAmount)}</span>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between gap-3 pt-[14px] border-t border-border">
                       <span className="text-[13px] font-bold text-text-2">{isOrderMode ? "Total" : "Total"}</span>
                       <span className="text-[26px] font-extrabold font-[family-name:var(--font-head)] tracking-[-0.03em] tabular-nums text-text">{formatCurrency(Math.max(0, quoteTotal))}</span>

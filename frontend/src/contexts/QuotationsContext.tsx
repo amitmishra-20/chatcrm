@@ -21,6 +21,8 @@ export interface QuotationsContextValue {
   setQuoteDiscount: Dispatch<SetStateAction<number>>;
   quoteShipping: number;
   setQuoteShipping: Dispatch<SetStateAction<number>>;
+  quoteTax: number;
+  setQuoteTax: Dispatch<SetStateAction<number>>;
   quoteLines: QuoteLine[];
   setQuoteLines: Dispatch<SetStateAction<QuoteLine[]>>;
   chatQuoteValidity: string;
@@ -29,6 +31,8 @@ export interface QuotationsContextValue {
   setChatQuoteDiscount: Dispatch<SetStateAction<number>>;
   chatQuoteShipping: number;
   setChatQuoteShipping: Dispatch<SetStateAction<number>>;
+  chatQuoteTax: number;
+  setChatQuoteTax: Dispatch<SetStateAction<number>>;
   chatQuoteLines: QuoteLine[];
   setChatQuoteLines: Dispatch<SetStateAction<QuoteLine[]>>;
   quoteCreationMode: "registered" | "external";
@@ -54,7 +58,7 @@ export interface QuotationsContextValue {
   addLine: (setter: Dispatch<SetStateAction<QuoteLine[]>>) => void;
   removeLine: (index: number, setter: Dispatch<SetStateAction<QuoteLine[]>>) => void;
   saveQuotation: (e: React.FormEvent) => void;
-  saveChatQuotation: (lines?: QuoteLine[], options?: { validityDate?: string; discount?: number; shipping?: number }) => Promise<void>;
+  saveChatQuotation: (lines?: QuoteLine[], options?: { validityDate?: string; discount?: number; shipping?: number; tax?: number }) => Promise<void>;
   createDirectOrder: (deliveryAddress: string) => Promise<boolean>;
   respondQuotation: (id: number, action: "accept" | "reject" | "negotiate") => Promise<void>;
   placeCounterOffer: (id: number, amount?: number, comment?: string) => Promise<void>;

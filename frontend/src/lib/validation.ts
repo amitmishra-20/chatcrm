@@ -221,6 +221,7 @@ export const quotationSchema = z
       .min(1, "Add at least one product line"),
     discount: z.number().min(0, "Discount cannot be negative").optional(),
     shipping: z.number().min(0, "Shipping cannot be negative").optional(),
+    tax: z.number().min(0, "Tax cannot be negative").max(100, "Tax cannot exceed 100%").optional(),
     validity: z.string().optional(),
   })
   .superRefine((data, ctx) => {

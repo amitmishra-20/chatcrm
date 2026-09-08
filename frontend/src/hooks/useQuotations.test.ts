@@ -110,6 +110,18 @@ describe("Q3 quotePreview math", () => {
     expect(result.current.quotePreview).toEqual({ gross: 200, tax: 20, shipping: 30, total: 240 });
   });
 
+  it("overrides product tax rate when quoteTax is set", async () => {
+    const { result } = await renderQ();
+    act(() => {
+      result.current.setQuoteLines([{ productId: "5", quantity: 2 }]);
+      result.current.setQuoteTax(18);
+      result.current.setQuoteShipping(30);
+      result.current.setQuoteDiscount(10);
+    });
+    // gross=200, tax=36, total=200+36+30-10 = 256
+    expect(result.current.quotePreview).toEqual({ gross: 200, tax: 36, shipping: 30, total: 256 });
+  });
+
   it("ignores invalid or unknown-product lines", async () => {
     const { result } = await renderQ();
     act(() => {
@@ -252,6 +264,26 @@ describe("Q7 saveChatQuotation", () => {
     expect(postedPath).toContain("/chat/conversations/7/quotations");
     expect(notifySuccess).toHaveBeenCalledWith("Quotation shared in chat");
     expect(result.current.chatQuoteLines).toEqual([{ productId: "", quantity: 1 }]);
+  });
+
+  it("calls onQuotationCreated when chat_message is returned from quotation save", async () => {
+    const onQuotationCreated = vi.fn();
+    server.use(
+      http.post("*/chat/conversations/:id/quotations", () =>
+        HttpResponse.json({ ok: true, chat_message: { id: 88, message_type: "quotation" } })
+      )
+    );
+    const { result } = await renderQ({ onQuotationCreated });
+    await act(async () => {
+      result.current.setChatQuoteLines([{ productId: "5", quantity: 1 }]);
+    });
+    await act(async () => {
+      await result.current.saveChatQuotation();
+    });
+    expect(onQuotationCreated).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 88, message_type: "quotation" }),
+      7
+    );
   });
 
   it("no-ops without an open conversation", async () => {

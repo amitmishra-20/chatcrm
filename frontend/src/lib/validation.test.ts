@@ -251,9 +251,14 @@ describe("V13 quotationSchema conditional rules", () => {
     expect(quotationSchema.safeParse({ ...registeredBase, discount: -1 }).success).toBe(false);
     expect(quotationSchema.safeParse({ ...registeredBase, shipping: -5 }).success).toBe(false);
   });
+  it("tax cannot be negative and cannot exceed 100%", () => {
+    expect(quotationSchema.safeParse({ ...registeredBase, tax: -1 }).success).toBe(false);
+    expect(quotationSchema.safeParse({ ...registeredBase, tax: 101 }).success).toBe(false);
+    expect(quotationSchema.safeParse({ ...registeredBase, tax: 18 }).success).toBe(true);
+  });
   it("accepts a fully valid registered quotation", () => {
     expect(
-      quotationSchema.safeParse({ ...registeredBase, discount: 10, shipping: 50, validity: "2026-09-01" }).success
+      quotationSchema.safeParse({ ...registeredBase, discount: 10, shipping: 50, tax: 18, validity: "2026-09-01" }).success
     ).toBe(true);
   });
 });

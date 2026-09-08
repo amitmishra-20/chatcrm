@@ -265,7 +265,7 @@ export function MessageBubble({
 
       {messages.map((msg, idx) => {
         const isMe = msg.sender_id === currentUser?.id;
-        const isQuotation = msg.parsed.type === "quotation";
+        const isQuotation = msg.parsed.type === "quotation" || msg.message_type === "quotation" || msg.message_type === "quotation_update" || !!msg.parsed.quotation_id || !!msg.parsed.quotation_number;
         const isProduct = msg.parsed.type === "product";
         const isInvoice = msg.parsed.type === "invoice";
         const multiProduct = isProduct && msg.parsed.products && msg.parsed.products.length > 1;

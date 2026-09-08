@@ -183,6 +183,7 @@ class MessageOut(BaseModel):
 class QuotationItemIn(BaseModel):
     product_id: int = Field(..., gt=0)
     quantity: int = Field(..., ge=1)
+    tax_percentage: float | None = Field(None, ge=0.0, le=100.0)
 
 class QuotationCreate(BaseModel):
     customer_id: int | None = Field(None, gt=0)
@@ -191,6 +192,7 @@ class QuotationCreate(BaseModel):
     items: list[QuotationItemIn]
     discount: float = Field(0.0, ge=0.0)
     shipping_charges: float = Field(0.0, ge=0.0)
+    tax_percentage: float | None = Field(None, ge=0.0, le=100.0)
     validity_date: str = Field(..., max_length=20)
 
 class QuotationRespond(BaseModel):

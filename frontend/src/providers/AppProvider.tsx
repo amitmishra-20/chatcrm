@@ -427,6 +427,8 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     setQuoteDiscount,
     quoteShipping,
     setQuoteShipping,
+    quoteTax,
+    setQuoteTax,
     quoteLines,
     setQuoteLines,
     chatQuoteValidity,
@@ -435,6 +437,8 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     setChatQuoteDiscount,
     chatQuoteShipping,
     setChatQuoteShipping,
+    chatQuoteTax,
+    setChatQuoteTax,
     chatQuoteLines,
     setChatQuoteLines,
     quoteCreationMode,
@@ -483,6 +487,19 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     parseError,
     apiRequest,
     apiUrl,
+    onQuotationCreated: (chatMessage: any, convId?: number) => {
+      const targetConvId = convId ?? selectedConversationRef.current;
+      if (targetConvId && selectedConversationRef.current === targetConvId) {
+        setMessages((prev) => {
+          if (prev.some((m) => m.id === chatMessage.id)) return prev;
+          return [...prev, chatMessage];
+        });
+      }
+      queryClient.invalidateQueries({ queryKey: qk.conversations });
+      if (targetConvId) {
+        queryClient.invalidateQueries({ queryKey: qk.messages(targetConvId) });
+      }
+    },
   });
 
   // Poller leftovers as queries: open offer-panel negotiations and message
@@ -764,6 +781,8 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     setQuoteDiscount,
     quoteShipping,
     setQuoteShipping,
+    quoteTax,
+    setQuoteTax,
     quoteLines,
     setQuoteLines,
     chatQuoteValidity,
@@ -772,6 +791,8 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     setChatQuoteDiscount,
     chatQuoteShipping,
     setChatQuoteShipping,
+    chatQuoteTax,
+    setChatQuoteTax,
     chatQuoteLines,
     setChatQuoteLines,
     quoteCreationMode,

@@ -317,3 +317,81 @@ def test_public_download_and_email_sharing(client: TestClient, session: Session)
     # Since SMTP settings are not set in test, it should fail with 500
     assert res.status_code in [200, 500]
 
+
+def test_quotation_creation_generates_chat_message_and_calculates_tax(client: TestClient, session: Session):
+    import json
+    from app.models import Message
+
+    biz = User(
+        user_id="biz_tax_test",
+        first_name="Biz",
+        last_name="Owner",
+        email="biz_tax@test.local",
+        mobile_number="1234567899",
+        password_hash=hash_password("password"),
+        role=UserRole.BUSINESS.value,
+        is_active=True,
+    )
+    cust = User(
+        user_id="cust_tax_test",
+        first_name="Cust",
+        last_name="Buyer",
+        email="cust_tax@test.local",
+        mobile_number="1234567898",
+        password_hash=hash_password("password"),
+        role=UserRole.CUSTOMER.value,
+        is_active=True,
+    )
+    session.add_all([biz, cust])
+    session.commit()
+
+    prod = Product(
+        product_id="PROD-TAX-1",
+        business_id=biz.id,
+        name="Taxable Item",
+        category="General",
+        unit_price=200.0,
+        available_quantity=10,
+        status="active",
+        description="Tax item desc",
+        sku_code="SKU-TAX-1",
+        tax_percentage=5.0,  # base default 5%
+    )
+    session.add(prod)
+    session.commit()
+
+    from app.deps import get_current_user
+    app.dependency_overrides[get_current_user] = lambda: biz
+
+    # 1. Create quotation with tax_percentage override = 18%
+    res = client.post(
+        "/quotations",
+        json={
+            "customer_id": cust.id,
+            "items": [{"product_id": prod.id, "quantity": 2}],  # subtotal = 400
+            "discount": 50.0,
+            "shipping_charges": 20.0,
+            "tax_percentage": 18.0,  # 18% of 400 = 72
+            "validity_date": "2026-12-31",
+        },
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert "quotation_id" in data
+    assert "conversation_id" in data
+    assert "chat_message" in data
+
+    # 400 gross + 72 tax + 20 shipping - 50 discount = 442
+    assert data["total"] == 442.0
+
+    # 2. Check that the chat message was created in the database
+    conv_id = data["conversation_id"]
+    msg = session.query(Message).filter(Message.conversation_id == conv_id).order_by(Message.id.desc()).first()
+    assert msg is not None
+    assert msg.message_type == "quotation"
+    parsed_content = json.loads(msg.content)
+    assert parsed_content["type"] == "quotation"
+    assert parsed_content["quotation_id"] == data["quotation_id"]
+    assert parsed_content["total_value"] == 442.0
+
+

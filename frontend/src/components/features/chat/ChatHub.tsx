@@ -235,10 +235,17 @@ export default function ChatHub({
       try {
         if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
           const jsonParsed = JSON.parse(trimmed);
+          const isQuotationContent =
+            msg.message_type === "quotation" ||
+            msg.message_type === "quotation_update" ||
+            jsonParsed.type === "quotation" ||
+            jsonParsed.type === "quotation_update" ||
+            !!jsonParsed.quotation_id ||
+            !!jsonParsed.quotation_number;
           parsed = {
             ...parsed,
             ...jsonParsed,
-            type: (msg.message_type === "quotation" || msg.message_type === "quotation_update") ? "quotation" : (jsonParsed.type || parsed.type),
+            type: isQuotationContent ? "quotation" : (jsonParsed.type || parsed.type),
             text: jsonParsed.text || (jsonParsed.type === "text" ? jsonParsed.content : "") || "",
           };
         }

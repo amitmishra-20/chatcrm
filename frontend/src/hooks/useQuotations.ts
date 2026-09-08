@@ -35,6 +35,7 @@ export interface UseQuotationsOptions {
   parseError: (err: unknown) => string;
   apiRequest: typeof apiRequest;
   apiUrl: typeof apiUrl;
+  onQuotationCreated?: (chatMessage: any, conversationId?: number) => void;
 }
 
 export function useQuotations(options: UseQuotationsOptions) {
@@ -53,6 +54,7 @@ export function useQuotations(options: UseQuotationsOptions) {
     parseError,
     apiRequest,
     apiUrl,
+    onQuotationCreated,
   } = options;
 
   const getSevenDaysLaterDate = () => {
@@ -70,6 +72,7 @@ export function useQuotations(options: UseQuotationsOptions) {
   const [quoteValidity, setQuoteValidity] = useState(getSevenDaysLaterDate());
   const [quoteDiscount, setQuoteDiscount] = useState(0);
   const [quoteShipping, setQuoteShipping] = useState(0);
+  const [quoteTax, setQuoteTax] = useState(0);
   const [quoteLines, setQuoteLines] = useState<QuoteLine[]>([
     { productId: "", quantity: 1 },
   ]);
@@ -77,6 +80,7 @@ export function useQuotations(options: UseQuotationsOptions) {
   const [chatQuoteValidity, setChatQuoteValidity] = useState(getSevenDaysLaterDate());
   const [chatQuoteDiscount, setChatQuoteDiscount] = useState(0);
   const [chatQuoteShipping, setChatQuoteShipping] = useState(0);
+  const [chatQuoteTax, setChatQuoteTax] = useState(0);
   const [chatQuoteLines, setChatQuoteLines] = useState<QuoteLine[]>([
     { productId: "", quantity: 1 },
   ]);
@@ -152,7 +156,8 @@ export function useQuotations(options: UseQuotationsOptions) {
       if (!product) continue;
       const subtotal = product.unit_price * item.quantity;
       gross += subtotal;
-      tax += subtotal * (product.tax_percentage / 100);
+      const rate = quoteTax > 0 ? quoteTax : product.tax_percentage;
+      tax += subtotal * (rate / 100);
     }
     return {
       gross,
@@ -160,7 +165,7 @@ export function useQuotations(options: UseQuotationsOptions) {
       shipping: quoteShipping,
       total: gross + tax + quoteShipping - quoteDiscount,
     };
-  }, [quoteLines, activeProducts, quoteDiscount, quoteShipping]);
+  }, [quoteLines, activeProducts, quoteDiscount, quoteShipping, quoteTax]);
 
   const saveQuotation = async (e: FormEvent) => {
     e.preventDefault();
@@ -188,6 +193,7 @@ export function useQuotations(options: UseQuotationsOptions) {
       items: { product_id: number; quantity: number }[];
       discount: number;
       shipping_charges: number;
+      tax_percentage?: number;
       validity_date?: string;
       customer_id?: number;
       external_customer_name?: string;
@@ -196,6 +202,7 @@ export function useQuotations(options: UseQuotationsOptions) {
       items,
       discount: quoteDiscount,
       shipping_charges: quoteShipping,
+      tax_percentage: quoteTax,
       validity_date: quoteValidity,
     };
 
@@ -207,7 +214,7 @@ export function useQuotations(options: UseQuotationsOptions) {
     }
 
     try {
-      const res = await apiRequest<QuotationCreateResult>(
+      const res = await apiRequest<QuotationCreateResult & { conversation_id?: number; chat_message?: any }>(
         "/quotations",
         "POST",
         payload,
@@ -215,10 +222,15 @@ export function useQuotations(options: UseQuotationsOptions) {
       );
       notifySuccess("Quotation generated successfully");
 
+      if (res.chat_message && onQuotationCreated) {
+        onQuotationCreated(res.chat_message, res.conversation_id);
+      }
+
       // Reset inputs
       setQuoteLines([{ productId: "", quantity: 1 }]);
       setQuoteDiscount(0);
       setQuoteShipping(0);
+      setQuoteTax(0);
       setSelectedQuoteCustomer(null);
       setQuoteCustomerQuery("");
       setQuoteExtName("");
@@ -242,7 +254,7 @@ export function useQuotations(options: UseQuotationsOptions) {
 
   const saveChatQuotation = async (
     linesOverrides?: QuoteLine[],
-    options?: { validityDate?: string; discount?: number; shipping?: number },
+    options?: { validityDate?: string; discount?: number; shipping?: number; tax?: number },
   ) => {
     if (!selectedConversation) return;
     const items = toItems(linesOverrides ?? chatQuoteLines);
@@ -250,21 +262,26 @@ export function useQuotations(options: UseQuotationsOptions) {
       notifyWarning("Add at least one product item");
       return;
     }
-    await apiRequest(
+    const res = await apiRequest<{ chat_message?: any; quotation_id?: number }>(
       `/chat/conversations/${selectedConversation}/quotations`,
       "POST",
       {
         items,
         discount: options?.discount ?? chatQuoteDiscount,
         shipping_charges: options?.shipping ?? chatQuoteShipping,
+        tax_percentage: options?.tax ?? chatQuoteTax,
         validity_date: options?.validityDate || chatQuoteValidity || getSevenDaysLaterDate(),
       },
       token,
     );
     notifySuccess("Quotation shared in chat");
+    if (res?.chat_message && onQuotationCreated) {
+      onQuotationCreated(res.chat_message, selectedConversation);
+    }
     setChatQuoteLines([{ productId: "", quantity: 1 }]);
     setChatQuoteDiscount(0);
     setChatQuoteShipping(0);
+    setChatQuoteTax(0);
     await authedLoad();
   };
 
@@ -456,6 +473,8 @@ export function useQuotations(options: UseQuotationsOptions) {
     setQuoteDiscount,
     quoteShipping,
     setQuoteShipping,
+    quoteTax,
+    setQuoteTax,
     quoteLines,
     setQuoteLines,
     chatQuoteValidity,
@@ -464,6 +483,8 @@ export function useQuotations(options: UseQuotationsOptions) {
     setChatQuoteDiscount,
     chatQuoteShipping,
     setChatQuoteShipping,
+    chatQuoteTax,
+    setChatQuoteTax,
     chatQuoteLines,
     setChatQuoteLines,
     quoteCreationMode,
