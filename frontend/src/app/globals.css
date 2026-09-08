@@ -106,28 +106,28 @@
 
 /* ── Appearance: accent colours (html[data-accent]) ── */
 html[data-accent="blue"] {
-  --primary: #2563EB;
-  --primary-hover: #1D4ED8;
-  --primary-soft: rgba(37, 99, 235, 0.09);
-  --primary-border: rgba(37, 99, 235, 0.26);
+  --primary: #0066FF;
+  --primary-hover: #0050E0;
+  --primary-soft: rgba(0, 102, 255, 0.09);
+  --primary-border: rgba(0, 102, 255, 0.26);
 }
 html[data-accent="violet"] {
-  --primary: #7C3AED;
-  --primary-hover: #6D28D9;
-  --primary-soft: rgba(124, 58, 237, 0.09);
-  --primary-border: rgba(124, 58, 237, 0.26);
+  --primary: #8B5CF6;
+  --primary-hover: #7C3AED;
+  --primary-soft: rgba(139, 92, 246, 0.09);
+  --primary-border: rgba(139, 92, 246, 0.26);
 }
 html[data-accent="green"] {
-  --primary: #15803D;
-  --primary-hover: #166534;
-  --primary-soft: rgba(21, 128, 61, 0.09);
-  --primary-border: rgba(21, 128, 61, 0.26);
+  --primary: #65A30D;
+  --primary-hover: #4D7C0F;
+  --primary-soft: rgba(101, 163, 13, 0.09);
+  --primary-border: rgba(101, 163, 13, 0.26);
 }
 html[data-accent="rose"] {
-  --primary: #BE123C;
-  --primary-hover: #9F1239;
-  --primary-soft: rgba(190, 18, 60, 0.09);
-  --primary-border: rgba(190, 18, 60, 0.26);
+  --primary: #E11D48;
+  --primary-hover: #BE123C;
+  --primary-soft: rgba(225, 29, 72, 0.09);
+  --primary-border: rgba(225, 29, 72, 0.26);
 }
 
 [data-theme="dark"] .paper .sheet {
@@ -159,7 +159,7 @@ html[data-accent="rose"] {
     color: var(--text);
     -webkit-font-smoothing: antialiased;
   }
-  button { font: inherit; border: 0; background: none; cursor: pointer; color: inherit }
+  button { font: inherit; line-height: 1; border: 0; background: none; cursor: pointer; color: inherit }
   input, textarea, select { font: inherit }
   a { color: var(--primary); text-decoration: none }
   a:hover { text-decoration: underline }
@@ -250,15 +250,26 @@ html[data-accent="rose"] {
   50% { opacity: 0.55; }
 }
 
-@keyframes skeletonShimmer {
-  0% { background-position: -400px 0; }
-  100% { background-position: 400px 0; }
-}
 .skeleton {
-  background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 40%, var(--surface-2) 80%);
-  background-size: 400px 100%;
-  background-repeat: no-repeat;
-  animation: skeletonShimmer 1.6s infinite ease-in-out;
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  will-change: transform;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  animation: skeletonShimmer 1.6s ease-in-out infinite;
+}
+[data-theme="dark"] .skeleton::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
+}
+@keyframes skeletonShimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
 }
 
 @keyframes loadingProgress {

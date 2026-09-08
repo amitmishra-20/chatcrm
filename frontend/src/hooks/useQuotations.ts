@@ -93,6 +93,7 @@ export function useQuotations(options: UseQuotationsOptions) {
   const [openedOfferPanel, setOpenedOfferPanel] = useState<number | null>(null);
   const [offerAmount, setOfferAmount] = useState<Record<number, number>>({});
   const [offerComment, setOfferComment] = useState<Record<number, string>>({});
+  const [quoteCreateOpen, setQuoteCreateOpen] = useState(false);
 
   useEffect(() => {
     const savedQuoteDraft = localStorage.getItem("chatcrm_quote_draft");
@@ -239,9 +240,12 @@ export function useQuotations(options: UseQuotationsOptions) {
     }
   };
 
-  const saveChatQuotation = async () => {
+  const saveChatQuotation = async (
+    linesOverrides?: QuoteLine[],
+    options?: { validityDate?: string; discount?: number; shipping?: number },
+  ) => {
     if (!selectedConversation) return;
-    const items = toItems(chatQuoteLines);
+    const items = toItems(linesOverrides ?? chatQuoteLines);
     if (!items.length) {
       notifyWarning("Add at least one product item");
       return;
@@ -251,9 +255,9 @@ export function useQuotations(options: UseQuotationsOptions) {
       "POST",
       {
         items,
-        discount: chatQuoteDiscount,
-        shipping_charges: chatQuoteShipping,
-        validity_date: chatQuoteValidity,
+        discount: options?.discount ?? chatQuoteDiscount,
+        shipping_charges: options?.shipping ?? chatQuoteShipping,
+        validity_date: options?.validityDate || chatQuoteValidity || getSevenDaysLaterDate(),
       },
       token,
     );
@@ -262,6 +266,73 @@ export function useQuotations(options: UseQuotationsOptions) {
     setChatQuoteDiscount(0);
     setChatQuoteShipping(0);
     await authedLoad();
+  };
+
+  const createDirectOrder = async (deliveryAddress: string): Promise<boolean> => {
+    if (quoteCreationMode === "registered" && !selectedQuoteCustomer) {
+      notifyWarning("Select a customer first");
+      return false;
+    }
+    if (quoteCreationMode === "external") {
+      if (!quoteExtName.trim()) {
+        notifyWarning("Enter external customer name");
+        return false;
+      }
+      if (!quoteExtMobile.trim()) {
+        notifyWarning("Enter external customer WhatsApp number");
+        return false;
+      }
+    }
+    const items = toItems(quoteLines);
+    if (!items.length) {
+      notifyWarning("Add at least one valid product line");
+      return false;
+    }
+    if (!deliveryAddress.trim()) {
+      notifyWarning("Enter a delivery address");
+      return false;
+    }
+
+    const payload: {
+      items: { product_id: number; quantity: number }[];
+      discount: number;
+      shipping_charges: number;
+      delivery_address: string;
+      customer_id?: number;
+      external_customer_name?: string;
+      external_customer_mobile?: string;
+    } = {
+      items,
+      discount: quoteDiscount,
+      shipping_charges: quoteShipping,
+      delivery_address: deliveryAddress.trim(),
+    };
+
+    if (quoteCreationMode === "registered") {
+      payload.customer_id = selectedQuoteCustomer?.id;
+    } else {
+      payload.external_customer_name = quoteExtName;
+      payload.external_customer_mobile = quoteExtMobile;
+    }
+
+    try {
+      await apiRequest("/orders/create", "POST", payload, token);
+      notifySuccess("Order created successfully");
+
+      // Reset inputs
+      setQuoteLines([{ productId: "", quantity: 1 }]);
+      setQuoteDiscount(0);
+      setQuoteShipping(0);
+      setSelectedQuoteCustomer(null);
+      setQuoteCustomerQuery("");
+      setQuoteExtName("");
+      setQuoteExtMobile("");
+      await authedLoad();
+      return true;
+    } catch (err) {
+      notifyError(parseError(err));
+      return false;
+    }
   };
 
   const respondQuotation = async (
@@ -407,6 +478,8 @@ export function useQuotations(options: UseQuotationsOptions) {
     setOffersByQuotation,
     openedOfferPanel,
     setOpenedOfferPanel,
+    quoteCreateOpen,
+    setQuoteCreateOpen,
     offerAmount,
     setOfferAmount,
     offerComment,
@@ -417,6 +490,7 @@ export function useQuotations(options: UseQuotationsOptions) {
     removeLine,
     saveQuotation,
     saveChatQuotation,
+    createDirectOrder,
     respondQuotation,
     placeCounterOffer,
     finalizeOffer,

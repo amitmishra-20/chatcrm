@@ -53,6 +53,11 @@ export const qk = {
 
 export const POLL_MS = 4000;
 
+// Renamed intent: live data flows through the WebSocket + mutation-driven
+// invalidations. This slow cadence is only a reconciliation net for
+// cross-user (peer-account) changes, not the primary transport anymore.
+export const SLOW_POLL_MS = 30_000;
+
 // Cache-backed setState: accepts values and updater fns exactly like the old
 // useState setters, so every optimistic mutation in consumer hooks keeps
 // working unchanged. Updaters always see a non-undefined prev, seeded with
@@ -85,19 +90,20 @@ export function useAppData(options: UseAppDataOptions) {
   const queryClient = useQueryClient();
   const [selectedBusinessCatalogId, setSelectedBusinessCatalogId] = useState<number | null>(null);
   const authErrorNotified = useRef(false);
+  const lastConversationsJson = useRef<string>("");
 
   // ---- Server state as queries (replaces authedLoad batch + 4s poller) ----
+  // Live changes arrive via WebSocket + mutation invalidations; the slow poll
+  // below is only a reconciliation net for peer-account activity.
 
   const meQuery = useQuery({
     queryKey: qk.me,
     enabled: !!token,
-    refetchInterval: POLL_MS,
     queryFn: () => apiRequest<User>("/auth/me", "GET", undefined, token),
   });
   const profileQuery = useQuery({
     queryKey: qk.profile,
     enabled: !!token,
-    refetchInterval: POLL_MS,
     queryFn: () => apiRequest<ProfileDraft>("/profile/me", "GET", undefined, token),
   });
 
@@ -106,31 +112,31 @@ export function useAppData(options: UseAppDataOptions) {
   const quotationsQuery = useQuery({
     queryKey: qk.quotations,
     enabled: !!me,
-    refetchInterval: POLL_MS,
+    refetchInterval: SLOW_POLL_MS,
     queryFn: () => apiRequest<Quotation[]>("/quotations/", "GET", undefined, token!),
   });
   const ordersQuery = useQuery({
     queryKey: qk.orders,
     enabled: !!me,
-    refetchInterval: POLL_MS,
+    refetchInterval: SLOW_POLL_MS,
     queryFn: () => apiRequest<Order[]>("/orders/", "GET", undefined, token!),
   });
   const invoicesQuery = useQuery({
     queryKey: qk.invoices,
     enabled: !!me,
-    refetchInterval: POLL_MS,
+    refetchInterval: SLOW_POLL_MS,
     queryFn: () => apiRequest<Invoice[]>("/invoices/", "GET", undefined, token!),
   });
   const notificationsQuery = useQuery({
     queryKey: qk.notifications,
     enabled: !!me,
-    refetchInterval: POLL_MS,
+    refetchInterval: SLOW_POLL_MS,
     queryFn: () => apiRequest<NotificationItem[]>("/notifications/", "GET", undefined, token!),
   });
   const conversationsQuery = useQuery({
     queryKey: qk.conversations,
     enabled: !!me,
-    refetchInterval: POLL_MS,
+    refetchInterval: SLOW_POLL_MS,
     queryFn: () => apiRequest<Conversation[]>("/chat/conversations", "GET", undefined, token!),
   });
 
@@ -144,7 +150,7 @@ export function useAppData(options: UseAppDataOptions) {
   const productsQuery = useQuery({
     queryKey: productsKey ?? ["products", "idle"],
     enabled: !!token && !!productsKey,
-    refetchInterval: POLL_MS,
+    refetchInterval: SLOW_POLL_MS,
     queryFn: () =>
       productsBranch === "business"
         ? apiRequest<Product[]>("/products/", "GET", undefined, token)
@@ -156,7 +162,7 @@ export function useAppData(options: UseAppDataOptions) {
   const dashboardQuery = useQuery<AdminOverview | CustomerDashboardData | BusinessDashboardData>({
     queryKey: qk.dashboard(dashRole),
     enabled: !!me,
-    refetchInterval: POLL_MS,
+    refetchInterval: SLOW_POLL_MS,
     queryFn: async () => {
       if (dashRole === "admin") {
         return apiRequest<AdminOverview>("/admin/overview", "GET", undefined, token!);
@@ -171,13 +177,12 @@ export function useAppData(options: UseAppDataOptions) {
   const statusQuery = useQuery({
     queryKey: qk.statusOptions,
     enabled: !!me,
-    refetchInterval: POLL_MS,
     queryFn: () => apiRequest<{ statuses: string[] }>("/orders/status-options", "GET", undefined, token!),
   });
   const dueQuery = useQuery({
     queryKey: qk.dueReminders,
     enabled: !!me,
-    refetchInterval: POLL_MS,
+    refetchInterval: SLOW_POLL_MS,
     retry: false,
     queryFn: () => apiRequest<DueReminderItem[]>("/dashboard/due-reminders", "GET", undefined, token!),
   });
@@ -187,7 +192,7 @@ export function useAppData(options: UseAppDataOptions) {
   const peerQuery = useQuery({
     queryKey: qk.products("peer", peerId ?? 0),
     enabled: peerActive,
-    refetchInterval: POLL_MS,
+    refetchInterval: SLOW_POLL_MS,
     queryFn: () => apiRequest<Product[]>(`/products/?business_id=${peerId}`, "GET", undefined, token),
   });
 
@@ -310,7 +315,15 @@ export function useAppData(options: UseAppDataOptions) {
   }, [profileQuery.data, setProfileForm]);
 
   useEffect(() => {
-    if (conversationsQuery.data) setConversations(conversationsQuery.data);
+    if (!conversationsQuery.data) return;
+    // Skip the store write when the server payload matches what the socket
+    // has already reconciled into the store — avoids a full chat-list
+    // re-render on every reconciliation poll.
+    const json = JSON.stringify(conversationsQuery.data);
+    if (json !== lastConversationsJson.current) {
+      lastConversationsJson.current = json;
+      setConversations(conversationsQuery.data);
+    }
   }, [conversationsQuery.data, setConversations]);
 
   useEffect(() => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Envelope, Warning } from "@phosphor-icons/react";
+import { ArrowLeft, Envelope, Warning } from "@/components/hero-icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";

@@ -124,6 +124,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     connectUser,
     handleSendMessage,
     handleSendProductCard,
+    handleSendProductCards,
     handleDeleteMessageLocal,
   } = useChat({
     token,
@@ -458,12 +459,15 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     removeLine,
     saveQuotation,
     saveChatQuotation,
+    createDirectOrder,
     respondQuotation,
     placeCounterOffer,
     finalizeOffer,
     confirmOrderFromQuotation,
     updateInvoicePaymentStatus,
     loadOffers,
+    quoteCreateOpen,
+    setQuoteCreateOpen,
   } = useQuotations({
     token,
     currentUser,
@@ -559,13 +563,15 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     };
   }, []);
 
-  const requestQuotationForProduct = async (product: Product | ChatCardProduct) => {
+  const requestQuotationForProduct = async (product: Product | ChatCardProduct | ChatCardProduct[]) => {
+    const list = Array.isArray(product) ? product : [product];
+    const first = list[0];
     let businessId = selectedBusinessCatalogId;
     if (!businessId && selectedConversation) {
       businessId = selectedConversationMeta?.peer_id || null;
     }
-    if (!businessId && product.business_id) {
-      businessId = product.business_id;
+    if (!businessId && first?.business_id) {
+      businessId = first.business_id;
     }
     if (!businessId) {
       notifyWarning("Select a business partner first");
@@ -583,7 +589,10 @@ export default function AppProvider({ children }: { children: React.ReactNode })
       );
       conversationId = created.conversation_id;
     }
-    const text = `Quotation request for ${product.name} (${product.product_id || product.id}) | Qty: 1 | Please share best offer.`;
+    const names = list.map((p) => p.name).filter(Boolean).join(", ");
+    const text = list.length > 1
+      ? `Quotation request for ${list.length} products: ${names} | Qty: 1 each | Please share best offer.`
+      : `Quotation request for ${list[0]?.name} (${list[0]?.product_id || list[0]?.id}) | Qty: 1 | Please share best offer.`;
     await apiRequest(
       `/chat/messages/${conversationId}`,
       "POST",
@@ -636,7 +645,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
   };
 
   if (!authHydrated) {
-    return <ShellSkeleton />;
+    return <ShellSkeleton tab={pathToTab[pathname] ?? (pathname === "/admin" ? "admin" : "chat")} />;
   }
 
   if (!token) {
@@ -691,6 +700,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     connectUser,
     handleSendMessage,
     handleSendProductCard,
+    handleSendProductCards,
     handleDeleteMessageLocal,
     draftsCache,
     scrollPositionCache,
@@ -786,6 +796,7 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     removeLine,
     saveQuotation,
     saveChatQuotation,
+    createDirectOrder,
     respondQuotation,
     placeCounterOffer,
     finalizeOffer,
@@ -793,6 +804,8 @@ export default function AppProvider({ children }: { children: React.ReactNode })
     loadOffers,
     quotationDownloadUrl,
     shareQuotationViaEmail,
+    quoteCreateOpen,
+    setQuoteCreateOpen,
   };
 
   const ordersInvoicesValue: OrdersInvoicesContextValue = {

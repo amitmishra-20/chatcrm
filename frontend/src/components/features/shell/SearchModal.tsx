@@ -7,7 +7,7 @@ import {
   MagnifyingGlass,
   Package,
   ShoppingCart,
-} from "@phosphor-icons/react";
+} from "@/components/hero-icons";
 import { cn } from "@/lib/utils";
 import { useSearchContext } from "@/contexts/SearchContext";
 import { formatCurrency, statusTone } from "@/lib/helpers";

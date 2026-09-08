@@ -7,13 +7,20 @@ import {
   Palette,
   Camera,
   Warning,
-} from "@phosphor-icons/react";
+} from "@/components/hero-icons";
 import { getActiveTimezone, setActiveTimezone, getAllTimezones } from "@/utils/timezone";
 import type { ProfileDraft } from "@/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useAuthContext } from "@/contexts/AuthContext";
 import { useProfileContext } from "@/contexts/ProfileContext";
 import { apiUrl } from "@/lib/api";
@@ -53,8 +60,7 @@ export default function ProfileTab() {
     setAllTimezones(getAllTimezones());
   }, []);
 
-  const handleTimezoneChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const tz = e.target.value;
+  const handleTimezoneChange = (tz: string) => {
     setTimezone(tz);
     setActiveTimezone(tz);
   };
@@ -353,17 +359,16 @@ export default function ProfileTab() {
               <TabHeader title="Notifications" sub="System preferences for your workspace." />
               <div className="max-w-[440px]">
                 <Label>Preferred timezone</Label>
-                <select
-                  className="flex h-10 w-full rounded-[10px] border border-border bg-surface px-3 py-2 text-[13.5px] text-text focus:outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)] cursor-pointer"
-                  value={timezone}
-                  onChange={handleTimezoneChange}
-                >
-                  {allTimezones.map((tz) => (
-                    <option key={tz} value={tz}>
-                      {tz}
-                    </option>
-                  ))}
-                </select>
+                <Select value={timezone} onValueChange={(v: string | null) => handleTimezoneChange(v ?? "")}>
+                  <SelectTrigger className="w-full h-10 text-[13.5px] mt-2">
+                    <SelectValue placeholder="Select timezone…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {allTimezones.map((tz) => (
+                      <SelectItem key={tz} value={tz}>{tz}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <p className="text-muted text-xs mt-2">
                   Dates and times in the application will be adjusted to your
                   preference.

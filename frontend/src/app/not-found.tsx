@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChatsTeardrop } from "@phosphor-icons/react/dist/ssr";
+import { ChatsTeardrop } from "@/components/hero-icons";
 
 export default function NotFound() {
   return (

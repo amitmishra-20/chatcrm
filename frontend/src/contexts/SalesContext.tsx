@@ -39,7 +39,7 @@ export interface SalesContextValue {
   startEditProduct: (p: Product) => void;
   deleteProduct: (id: number) => void;
   updateProductStatus: (id: number, active: boolean) => void;
-  requestQuotationForProduct: (product: Product | { product_id?: string; name?: string; id?: number | string; business_id?: number }) => Promise<void>;
+  requestQuotationForProduct: (product: Product | { product_id?: string; name?: string; id?: number | string; business_id?: number } | Array<{ product_id?: string; name?: string; id?: number | string; business_id?: number }>) => Promise<void>;
 
   quotations: Quotation[];
   setQuotations: Dispatch<SetStateAction<Quotation[]>>;
@@ -89,7 +89,8 @@ export interface SalesContextValue {
   addLine: (setter: Dispatch<SetStateAction<QuoteLine[]>>) => void;
   removeLine: (index: number, setter: Dispatch<SetStateAction<QuoteLine[]>>) => void;
   saveQuotation: (e: React.FormEvent) => void;
-  saveChatQuotation: () => Promise<void>;
+  saveChatQuotation: (lines?: QuoteLine[], options?: { validityDate?: string; discount?: number; shipping?: number }) => Promise<void>;
+  createDirectOrder: (deliveryAddress: string) => Promise<boolean>;
   respondQuotation: (id: number, action: "accept" | "reject" | "negotiate") => Promise<void>;
   placeCounterOffer: (id: number, amount?: number, comment?: string) => Promise<void>;
   finalizeOffer: (quotationId: number, offerId: number) => Promise<void>;

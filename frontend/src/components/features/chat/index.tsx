@@ -1,5 +1,4 @@
 "use client";
-
 import React from "react";
 import { useRouter } from "next/navigation";
 import { apiRequest, apiUrl } from "@/lib/api";
@@ -7,11 +6,10 @@ import { cn } from "@/lib/utils";
 import { formatToLocaleTimeString } from "@/utils/timezone";
 import { formatCurrency, statusTone, formatLastMessagePreview } from "@/lib/helpers";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import ChatHub from "./ChatHub";
-import ChatDrawer from "./ChatDrawer";
+import ChatContactPanel from "./ChatContactPanel";
+import { ChatProductPicker } from "./ChatProductPicker";
+import CreateQuotationDialog from "../quotations/CreateQuotationDialog";
 import { useAuthContext } from "@/contexts/AuthContext";
 import { useChatContext } from "@/contexts/ChatContext";
 import { useProductsContext } from "@/contexts/ProductsContext";
@@ -26,29 +24,15 @@ import {
 import { useNotificationStore } from "@/stores/notificationStore";
 import * as db from "@/utils/db";
 import {
-  UserPlus,
   ChatsTeardrop,
   MagnifyingGlass,
-  UsersThree,
-  HandWaving,
-  WifiSlash,
-  X,
-  CircleNotch,
-} from "@phosphor-icons/react";
+  UserPlus,
+} from "@/components/hero-icons";
 import type {
-  ChatCardProduct,
-  ChatSearchUser,
-  Conversation,
   Invoice,
   MainTab,
-  Message,
-  Offer,
   Order,
-  Product,
-  QuoteLine,
-  Quotation,
-  Role,
-  User,
+  Quotation
 } from "@/types";
 
 const filterTabs = ["all", "unread", "business", "customer"] as const;
@@ -76,8 +60,8 @@ export default function ChatFeature() {
     searchChatUsers,
     connectUser,
     handleSendMessage,
+    handleSendProductCards,
     handleDeleteMessageLocal,
-    handleSendProductCard,
     draftsCache,
     scrollPositionCache,
     setDraft,
@@ -98,32 +82,28 @@ export default function ChatFeature() {
   const {
     quotations,
     offersByQuotation,
-    saveChatQuotation,
     respondQuotation,
     placeCounterOffer,
     finalizeOffer,
     confirmOrderFromQuotation,
     quotationDownloadUrl,
-    chatQuoteValidity,
-    setChatQuoteValidity,
-    chatQuoteDiscount,
-    setChatQuoteDiscount,
-    chatQuoteShipping,
-    setChatQuoteShipping,
-    chatQuoteLines,
-    setChatQuoteLines,
+    setQuoteCreateOpen,
+    setQuoteLines,
+    setQuoteDiscount,
+    setQuoteShipping,
   } = useQuotationsContext();
   const {
-    handleCreateDirectOrder,
     invoiceDownloadUrl,
     handleRedirectToRecord,
     orders,
     invoices,
   } = useOrdersInvoicesContext();
   const { products, peerProducts, requestQuotationForProduct } = useProductsContext();
+  const [shopOpen, setShopOpen] = React.useState(false);
+  const [chatCardAction, setChatCardAction] = React.useState<"quotation" | "order">("quotation");
   const activeTimezone = useUIStore((s) => s.activeTimezone);
-  const showMobileRecords = useUIStore((s) => s.showMobileRecords);
-  const setShowMobileRecords = useUIStore((s) => s.setShowMobileRecords);
+  const showProfilePanel = useUIStore((s) => s.showProfilePanel);
+  const setShowProfilePanel = useUIStore((s) => s.setShowProfilePanel);
   const mobileProfileDropdownOpen = useUIStore((s) => s.mobileProfileDropdownOpen);
   const setMobileProfileDropdownOpen = useUIStore((s) => s.setMobileProfileDropdownOpen);
   const setMobileMenuOpen = useUIStore((s) => s.setMobileMenuOpen);
@@ -157,18 +137,70 @@ export default function ChatFeature() {
 
   const onCloseConversation = React.useCallback(() => {
     setSelectedConversation(null);
-    setShowMobileRecords(false);
-  }, [setSelectedConversation, setShowMobileRecords]);
+    setShowProfilePanel(false);
+  }, [setSelectedConversation, setShowProfilePanel]);
 
-  const onCloseRecordsDrawer = React.useCallback(() => {
-    setShowMobileRecords(false);
-  }, [setShowMobileRecords]);
+  const onCloseProfilePanel = React.useCallback(() => {
+    setShowProfilePanel(false);
+  }, [setShowProfilePanel]);
 
   const onRedirectToRecord = React.useCallback(
     (type: "quotation" | "order" | "invoice") => {
       handleRedirectToRecord(type);
     },
     [handleRedirectToRecord],
+  );
+
+  // Old product cards (pre-`id` payloads) only carry the SKU string
+  // (product_id); resolve the numeric id from the catalog so quotation/order
+  // items stay valid integers.
+  const resolveProductId = React.useCallback(
+    (it: { id?: number; product_id?: string; sku?: string }) => {
+      if (typeof it.id === "number" && it.id > 0) return it.id;
+      const match = products.find(
+        (p) => p.product_id === it.product_id || p.sku_code === it.product_id || String(p.id) === it.product_id,
+      );
+      return match?.id ?? 0;
+    },
+    [products],
+  );
+
+  const onCreateQuotationFromCard = React.useCallback(
+    (
+      items: Array<{ id?: number; product_id?: string; name?: string; unit_price?: number; quantity?: number }>,
+    ) => {
+      if (!selectedConversation) return;
+      setQuoteLines(
+        items.map((it) => ({
+          productId: String(resolveProductId(it)),
+          quantity: it.quantity ?? 1,
+        })),
+      );
+      setQuoteDiscount(0);
+      setQuoteShipping(0);
+      setChatCardAction("quotation");
+      setQuoteCreateOpen(true);
+    },
+    [selectedConversation, setQuoteLines, setQuoteDiscount, setQuoteShipping, setQuoteCreateOpen, resolveProductId],
+  );
+
+  const onCreateOrderFromCard = React.useCallback(
+    (
+      items: Array<{ id?: number; product_id?: string; name?: string; unit_price?: number; quantity?: number }>,
+    ) => {
+      if (!selectedConversation) return;
+      setQuoteLines(
+        items.map((it) => ({
+          productId: String(resolveProductId(it)),
+          quantity: it.quantity ?? 1,
+        })),
+      );
+      setQuoteDiscount(0);
+      setQuoteShipping(0);
+      setChatCardAction("order");
+      setQuoteCreateOpen(true);
+    },
+    [selectedConversation, setQuoteLines, setQuoteDiscount, setQuoteShipping, setQuoteCreateOpen, resolveProductId],
   );
 
   const onViewQuotation = React.useCallback(
@@ -208,11 +240,17 @@ export default function ChatFeature() {
 
   const unreadCount = conversations.reduce((sum, c) => sum + (c.unread_count || 0), 0);
 
+  const currentConversation = conversations.find((c) => c.conversation_id === selectedConversation);
+  const panelPeerName = currentConversation?.peer_business_name || currentConversation?.peer_name || "User";
+  const panelPeerOnline = currentConversation
+    ? onlineUsers.includes(currentConversation.peer_id)
+    : false;
+
   return (
     <>
       {/* ===== Conversation Panel ===== */}
       <div className={cn(
-        "w-[336px] shrink-0 border-r border-border flex flex-col bg-surface min-h-0 max-[821px]:absolute max-[821px]:inset-0 max-[821px]:w-full max-[821px]:z-2",
+        "w-[400px] shrink-0 border-r border-border flex flex-col bg-surface min-h-0 min-[822px]:w-[340px] max-[821px]:absolute max-[821px]:inset-0 max-[821px]:w-full max-[821px]:z-2",
         selectedConversation && !conversationsSidebarOpen && "hidden min-[822px]:flex"
       )}>
         <div className="h-[70px] px-[18px] flex items-center gap-[10px] border-b border-border shrink-0">
@@ -221,7 +259,7 @@ export default function ChatFeature() {
             <p className="text-[11.5px] text-muted leading-tight mt-[2px]">{unreadCount > 0 ? `${unreadCount} unread conversation${unreadCount > 1 ? "s" : ""}` : `${conversations.length} conversation${conversations.length !== 1 ? "s" : ""}`}</p>
           </div>
           <button
-            className="w-[34px] h-[34px] inline-flex items-center justify-center rounded-[10px] text-muted transition-[background,color] border border-border cursor-pointer hover:bg-primary-soft hover:text-primary"
+            className="w-[42px] h-[42px] inline-flex items-center justify-center rounded-[10px] text-muted transition-[background,color] border border-border cursor-pointer hover:bg-primary-soft hover:text-primary"
             title="Search & add users"
             onClick={focusListSearch}
           >
@@ -275,14 +313,14 @@ export default function ChatFeature() {
           ))}
         </div>
 
-        <div className="flex-1 overflow-y-auto px-[10px] pb-[12px] max-[821px]:pb-[calc(80px+env(safe-area-inset-bottom))]">
+        <div className="flex-1 overflow-y-auto pt-2.5 pb-[16px] max-[821px]:pb-[calc(80px+env(safe-area-inset-bottom))]">
           {/* MagnifyingGlass results */}
           {chatResults.map((user) => {
             const isAlreadyContacted = conversations.some((c) => c.peer_id === user.id);
             return (
               <button
                 key={`search-${user.id}`}
-                className="w-full flex gap-3 py-3 px-2.5 rounded-[14px] cursor-pointer transition-colors hover:bg-surface-2 text-left"
+                className="w-full flex gap-3.5 py-[15px] px-[18px] cursor-pointer transition-colors hover:bg-surface-2 text-left"
                 onClick={() => {
                   connectUser(user);
                   setChatResults([]);
@@ -292,7 +330,7 @@ export default function ChatFeature() {
                 }}
               >
                 <div className="relative shrink-0">
-                  <div className="w-[38px] h-[38px] rounded-full flex items-center justify-center font-extrabold text-[12.5px] text-white shrink-0" style={{ background: "var(--primary)", color: "#fff" }}>
+                  <div className="w-[42px] h-[42px] rounded-full flex items-center justify-center font-extrabold text-[13px] text-white shrink-0" style={{ background: "var(--primary)", color: "#fff" }}>
                     {user.profile_photo_url ? (
                       <img
                         src={user.profile_photo_url.startsWith("http") ? user.profile_photo_url : apiUrl(user.profile_photo_url)}
@@ -308,12 +346,12 @@ export default function ChatFeature() {
                   <div className="flex items-center">
                     <span className="text-[13.5px] font-bold whitespace-nowrap overflow-hidden text-ellipsis">{user.full_name}</span>
                   </div>
-                  <div className="text-xs text-muted whitespace-nowrap overflow-hidden text-ellipsis mt-[3px] flex items-center gap-[5px] min-w-0">
+                  <div className="text-xs text-muted whitespace-nowrap overflow-hidden text-ellipsis mt-[4px] flex items-center gap-[5px] min-w-0">
                     <span>{user.user_id}</span>
                   </div>
                 </div>
                 {!isAlreadyContacted && (
-                  <div className="flex flex-col items-end gap-1.5 shrink-0 h-[38px] justify-between">
+                  <div className="flex flex-col items-end gap-1.5 shrink-0 h-[42px] justify-between">
                     <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-success-soft text-success text-[10px] font-bold">New</span>
                   </div>
                 )}
@@ -334,19 +372,19 @@ export default function ChatFeature() {
                 tabIndex={0}
                 aria-pressed={isSelected}
                 className={cn(
-                  "w-full flex gap-3 py-3 px-2.5 rounded-[14px] cursor-pointer transition-colors hover:bg-surface-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                  isSelected && "bg-primary-soft"
+                  "w-full flex gap-3.5 py-[15px] px-[18px] cursor-pointer transition-colors hover:bg-surface-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                  isSelected && "bg-primary-soft ring-1 ring-primary-border"
                 )}
                 onClick={() => {
                   setSelectedConversation(c.conversation_id);
-                  setShowMobileRecords(false);
+                  setShowProfilePanel(false);
                   setConversationsSidebarOpen(false);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
                     setSelectedConversation(c.conversation_id);
-                    setShowMobileRecords(false);
+                    setShowProfilePanel(false);
                     setConversationsSidebarOpen(false);
                   }
                 }}
@@ -355,9 +393,9 @@ export default function ChatFeature() {
                   <button
                     type="button"
                     aria-label={c.peer_profile_photo_url ? `View ${peerName}'s profile picture` : undefined}
-                    tabIndex={c.peer_profile_photo_url ? 0 : -1}
+                    tabIndex={-1}
                     className={cn(
-                      "w-[38px] h-[38px] rounded-full flex items-center justify-center font-extrabold text-[12.5px] text-white shrink-0 border-none outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+                      "w-[42px] h-[42px] rounded-full flex items-center justify-center font-extrabold text-[13px] text-white shrink-0 border-none outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
                       c.peer_profile_photo_url ? "cursor-pointer" : "cursor-default"
                     )}
                     style={{
@@ -391,9 +429,9 @@ export default function ChatFeature() {
 
                 <div className="flex-1 min-w-0 flex flex-col">
                   <div className="flex items-center">
-                    <span className="text-[13.5px] font-bold whitespace-nowrap overflow-hidden text-ellipsis">{peerName}</span>
+                    <span className={cn("text-[13.5px] font-bold whitespace-nowrap overflow-hidden text-ellipsis", isSelected && "text-primary")}>{peerName}</span>
                   </div>
-                  <div className="text-xs text-muted whitespace-nowrap overflow-hidden text-ellipsis mt-[3px] flex items-center gap-[5px] min-w-0">
+                  <div className="text-xs text-muted whitespace-nowrap overflow-hidden text-ellipsis mt-[4px] flex items-center gap-[5px] min-w-0">
                     {c.last_message_sender_id === currentUser?.id && (
                       <span className="text-muted font-semibold">You: </span>
                     )}
@@ -401,12 +439,12 @@ export default function ChatFeature() {
                   </div>
                 </div>
 
-                <div className="flex flex-col items-end gap-1.5 shrink-0 h-[38px] justify-between">
+                <div className="flex flex-col items-end gap-1.5 shrink-0 h-[42px] justify-between">
                   {c.last_message_time && (
-                    <span className="text-[10.5px] text-faint whitespace-nowrap">{formatToLocaleTimeString(c.last_message_time, { hour: "2-digit", minute: "2-digit" })}</span>
+                    <span className={cn("text-[11.5px] text-muted whitespace-nowrap", isSelected && "text-primary")}>{formatToLocaleTimeString(c.last_message_time, { hour: "2-digit", minute: "2-digit" })}</span>
                   )}
                   {(c.unread_count || 0) > 0 && (
-                    <span className="inline-flex items-center justify-center min-w-[20px] h-[20px] px-[6px] rounded-full bg-primary text-white text-[10px] font-extrabold">{c.unread_count}</span>
+                    <span className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-[6px] rounded-full bg-primary text-white text-[11px] font-extrabold">{c.unread_count}</span>
                   )}
                 </div>
               </div>
@@ -415,15 +453,26 @@ export default function ChatFeature() {
 
           {/* List loading */}
           {chatLoading && !chatResults.length && !filteredConversations.length && (
-            <div className="py-8 flex items-center justify-center gap-2 text-faint text-xs font-semibold" role="status">
-              <CircleNotch size={16} className="animate-spin" />
-              Loading conversations…
+            <div className="flex flex-col" role="status" aria-live="polite">
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <div key={i} className="w-full flex gap-3.5 py-[15px] px-[18px]">
+                  <div className="skeleton w-[42px] h-[42px] rounded-full shrink-0" />
+                  <div className="flex-1 min-w-0 py-1 flex flex-col gap-2">
+                    <div className="skeleton h-3.5 w-2/5 rounded" />
+                    <div className="skeleton h-2.5 w-3/5 rounded" />
+                  </div>
+                  <div className="flex flex-col items-end gap-1.5 mt-1 shrink-0">
+                    <div className="skeleton h-2.5 w-11 rounded" />
+                  </div>
+                </div>
+              ))}
+              <span className="sr-only">Loading conversations</span>
             </div>
           )}
 
           {/* Empty state */}
           {!chatLoading && !chatResults.length && filteredConversations.length === 0 && (
-            <div className="py-[34px] px-4 text-center text-faint text-xs font-semibold leading-[1.6]">
+            <div className="py-[34px] px-4 text-center text-muted text-xs font-semibold leading-[1.6]">
               {conversations.length === 0 ? (
                 <div className="flex flex-col items-center">
                   <div className="w-14 h-14 rounded-[16px] bg-surface-2 flex items-center justify-center mb-3">
@@ -444,11 +493,16 @@ export default function ChatFeature() {
 
       {/* ===== Thread Area ===== */}
       {selectedConversation ? (
-        <div className={cn(
-          "flex-1 flex flex-col min-[822px]:flex-row min-h-0 overflow-hidden max-[821px]:absolute max-[821px]:inset-0 max-[821px]:z-3 max-[821px]:bg-surface",
-            showMobileRecords && "min-[822px]:flex"
-        )}>
-          <div className="flex-1 min-w-0 flex flex-col min-h-0">
+<div className={cn(
+            "relative flex-1 flex min-h-0 overflow-hidden max-[821px]:absolute max-[821px]:inset-0 max-[821px]:z-3 max-[821px]:bg-surface"
+          )}>
+          <div
+            className={cn(
+              "flex-1 min-w-0 flex flex-col min-h-0 transition-[filter] duration-300",
+              showProfilePanel && "blur-[4px]"
+            )}
+            onClick={showProfilePanel ? onCloseProfilePanel : undefined}
+          >
             <ChatHub
               token={token}
               currentUser={currentUser}
@@ -468,6 +522,8 @@ export default function ChatFeature() {
               onFinalizeOffer={finalizeOffer}
               onConfirmOrder={confirmOrderFromQuotation}
               onRequestQuotation={requestQuotationForProduct}
+              onCreateQuotation={onCreateQuotationFromCard}
+              onCreateOrder={onCreateOrderFromCard}
               formatCurrency={formatCurrency}
               statusTone={statusTone}
               quotationDownloadUrl={quotationDownloadUrl}
@@ -475,7 +531,8 @@ export default function ChatFeature() {
               onRedirectToRecord={onRedirectToRecord}
               timezone={activeTimezone}
               onBackToList={onCloseConversation}
-              onToggleRecords={() => setShowMobileRecords(!showMobileRecords)}
+              onToggleProfile={() => setShowProfilePanel(!showProfilePanel)}
+              onToggleShop={() => setShopOpen(true)}
               onToggleConversationsSidebar={() => setConversationsSidebarOpen(!conversationsSidebarOpen)}
               onZoomDp={(url, name) => setZoomedDp({ url, name })}
               chatLoading={chatLoading}
@@ -488,52 +545,36 @@ export default function ChatFeature() {
             />
           </div>
 
-          {/* Records Drawer */}
+          {/* Contact Profile Panel — popover from right */}
           <div className={cn(
-            "absolute inset-0 z-50 flex flex-col w-full bg-surface transition-transform duration-200 min-[822px]:relative min-[822px]:z-auto min-[822px]:w-[300px] min-[822px]:shrink-0 min-[822px]:border-l min-[822px]:border-border",
-            showMobileRecords ? "translate-x-0" : "translate-x-full min-[822px]:hidden"
+            "absolute inset-y-0 right-0 z-50 flex flex-col w-[400px] max-w-full bg-surface border-l border-border transition-transform duration-200 shadow-[var(--shadow-lg)]",
+            showProfilePanel ? "translate-x-0" : "translate-x-full"
           )}>
-            <div className="flex items-center justify-between gap-[10px] px-[18px] pt-[20px] pb-[14px] border-b border-border">
-              <div>
-                <h3 className="font-[family-name:var(--font-head)] text-[15.5px]">Records & actions</h3>
-                <small className="text-muted text-[11.5px]">For this conversation</small>
-              </div>
-              <button className="w-9 h-9 inline-flex items-center justify-center rounded-[9px] text-muted transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text ml-auto" aria-label="Close records drawer" onClick={onCloseRecordsDrawer}>
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto">
-              <ChatDrawer
-                peerUser={{ id: selectedConversationMeta?.peer_id }}
-                role={role}
-                quotations={quotations}
-                orders={orders}
-                invoices={invoices}
-                products={products}
-                peerProducts={peerProducts}
-                chatQuoteValidity={chatQuoteValidity}
-                setChatQuoteValidity={setChatQuoteValidity}
-                chatQuoteDiscount={chatQuoteDiscount}
-                setChatQuoteDiscount={setChatQuoteDiscount}
-                chatQuoteShipping={chatQuoteShipping}
-                setChatQuoteShipping={setChatQuoteShipping}
-                chatQuoteLines={chatQuoteLines}
-                setChatQuoteLines={setChatQuoteLines}
-                onSendProductCard={handleSendProductCard}
-                onSendChatQuotation={saveChatQuotation}
-                onRequestQuotation={requestQuotationForProduct}
-                onSendDirectOrder={handleCreateDirectOrder}
-                onViewQuotation={onViewQuotation}
-                onViewOrder={onViewOrder}
-                onViewInvoice={onViewInvoice}
-                formatCurrency={formatCurrency}
-                statusTone={statusTone}
-              />
-            </div>
+            <ChatContactPanel
+              peerUser={{ id: selectedConversationMeta?.peer_id }}
+              peerName={panelPeerName}
+              peerPhoto={currentConversation?.peer_profile_photo_url}
+              peerRole={currentConversation?.peer_role}
+              peerBusinessName={currentConversation?.peer_business_name}
+              peerEmail={currentConversation?.peer_email}
+              peerMobile={currentConversation?.peer_mobile_number}
+              peerUserId={currentConversation?.peer_user_id}
+              isPeerOnline={panelPeerOnline}
+              messages={messages}
+              onClose={onCloseProfilePanel}
+              onZoomDp={(url, name) => setZoomedDp({ url, name })}
+              quotations={quotations}
+              orders={orders}
+              invoices={invoices}
+              onViewQuotation={onViewQuotation}
+              onViewOrder={onViewOrder}
+              onViewInvoice={onViewInvoice}
+              formatCurrency={formatCurrency}
+            />
           </div>
 
-          {showMobileRecords && (
-            <div className="fixed inset-0 bg-[hsl(var(--overlay)/0.42)] backdrop-blur-xs z-40 min-[822px]:hidden" onClick={onCloseRecordsDrawer} />
+          {showProfilePanel && (
+            <div className="fixed inset-0 bg-[hsl(var(--overlay)/0.42)] backdrop-blur-xs z-40 min-[822px]:hidden" onClick={onCloseProfilePanel} />
           )}
         </div>
       ) : (
@@ -560,6 +601,23 @@ export default function ChatFeature() {
           </div>
         </div>
       )}
+
+      {shopOpen && (
+        <ChatProductPicker
+          open
+          onClose={() => setShopOpen(false)}
+          products={role === "business" ? products : []}
+          peerProducts={peerProducts}
+          showToggle={role === "business" && currentConversation?.peer_role === "business"}
+          defaultView="mine"
+          peerName={panelPeerName}
+          formatCurrency={formatCurrency}
+          onSend={handleSendProductCards}
+          onRequestQuote={requestQuotationForProduct}
+        />
+      )}
+
+      <CreateQuotationDialog mode="chat" initialAction={chatCardAction} />
     </>
   );
 }

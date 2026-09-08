@@ -48,7 +48,7 @@ afterEach(() => {
   __resetChatStoreForTest();
   useUIStore.setState({
     mobileMenuOpen: false,
-    showMobileRecords: false,
+    showProfilePanel: false,
     profileDropdownOpen: false,
     mobileProfileDropdownOpen: false,
     zoomedDp: null,
@@ -72,4 +72,18 @@ vi.mock("sonner", () => ({
     loading: vi.fn(),
     dismiss: vi.fn(),
   },
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    back: vi.fn(),
+    forward: vi.fn(),
+    refresh: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+  useParams: () => ({}) as Record<string, string>,
 }));

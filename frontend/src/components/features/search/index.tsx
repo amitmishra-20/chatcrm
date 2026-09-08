@@ -1,5 +1,5 @@
 "use client";
-import { FileText, MagnifyingGlass, Package, ShoppingCart } from "@phosphor-icons/react";
+import { FileText, MagnifyingGlass, Package, ShoppingCart } from "@/components/hero-icons";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

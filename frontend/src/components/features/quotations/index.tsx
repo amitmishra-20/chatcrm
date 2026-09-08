@@ -6,53 +6,23 @@ import {
   PaperPlaneTilt,
   CheckCircle,
   TrendUp,
-  Plus,
   DotsThreeVertical,
-  Trash,
-  X,
-} from "@phosphor-icons/react";
+  MagnifyingGlass,
+} from "@/components/hero-icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useAuthContext } from "@/contexts/AuthContext";
-import { useProductsContext } from "@/contexts/ProductsContext";
 import { useQuotationsContext } from "@/contexts/QuotationsContext";
 import { formatCurrency, statusTone } from "@/lib/helpers";
-import type { ChatSearchUser, Offer, Product, Quotation, QuoteLine, User } from "@/types";
-import { quotationSchema } from "@/lib/validation";
-import { useFormValidation } from "@/hooks/useFormValidation";
-import { FieldError } from "@/components/ui/field-error";
-
-function hashStr(s: string): number {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
-  return Math.abs(h);
-}
-
-const AVATAR_COLORS = [
-  "#E2A23B", "#7BA7FF", "#B488D9", "#D9806E", "#8AC6A8",
-  "#9CC46A", "#D9A066", "#E7B84B", "#7FBFD9", "#C9B17F",
-];
-
-function getAvatarBg(name: string): string {
-  return AVATAR_COLORS[hashStr(name) % AVATAR_COLORS.length];
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-  return name.slice(0, 2).toUpperCase();
-}
+import CreateQuotationDialog, { getAvatarBg, getInitials } from "./CreateQuotationDialog";
 
 export default function QuotationsTab() {
   const { currentUser, role } = useAuthContext();
-  const { activeProducts } = useProductsContext();
   const {
-    addLine,
     confirmOrderFromQuotation,
     deliveryAddressByQuotation,
     filteredQuotations,
@@ -65,43 +35,18 @@ export default function QuotationsTab() {
     placeCounterOffer,
     quotationDownloadUrl,
     quotationFilter,
-    quoteCreationMode,
-    quoteCustomerQuery,
-    quoteCustomerResults,
-    quoteDiscount,
-    quoteExtMobile,
-    quoteExtName,
-    quoteLines,
-    quoteShipping,
-    quoteValidity,
-    removeLine,
-    saveQuotation,
-    searchQuotationCustomers,
-    selectedQuoteCustomer,
     setDeliveryAddressByQuotation,
     setOfferAmount,
     setOfferComment,
     setOpenedOfferPanel,
     setQuotationFilter,
-    setQuoteCreationMode,
-    setQuoteCustomerQuery,
-    setQuoteCustomerResults,
-    setQuoteDiscount,
-    setQuoteExtMobile,
-    setQuoteExtName,
-    setQuoteLines,
-    setQuoteShipping,
-    setQuoteValidity,
-    setSelectedQuoteCustomer,
     shareQuotationViaEmail,
-    updateLine,
   } = useQuotationsContext();
-  const { errors: quoteErrors, validate: quoteValidate, validateField: quoteValidateField, clearErrors: clearQuoteErrors } = useFormValidation(quotationSchema);
 
-  const [quoteModalOpen, setQuoteModalOpen] = React.useState(false);
   const [emailInputOpen, setEmailInputOpen] = React.useState<Record<number, boolean>>({});
   const [shareEmail, setShareEmail] = React.useState<Record<number, string>>({});
   const [emailSending, setEmailSending] = React.useState<Record<number, boolean>>({});
+  const [quotationSearch, setQuotationSearch] = React.useState("");
 
   const copyShareableLink = (qId: number) => {
     if (quotationDownloadUrl) {
@@ -131,7 +76,7 @@ export default function QuotationsTab() {
 
   /* ── Metrics ── */
   const metrics = React.useMemo(() => {
-    let totalCount = filteredQuotations.length;
+    const totalCount = filteredQuotations.length;
     let totalValue = 0;
     let acceptedCount = 0;
     let acceptedValue = 0;
@@ -204,10 +149,11 @@ export default function QuotationsTab() {
   };
 
   const displayQuotations = React.useMemo(() => {
-    if (quotationFilter === "all") return filteredQuotations;
-    const statuses = segToStatuses(quotationFilter);
-    return filteredQuotations.filter((q) => statuses.includes(q.status));
-  }, [filteredQuotations, quotationFilter]);
+    const base = quotationFilter === "all" ? filteredQuotations : filteredQuotations.filter((q) => segToStatuses(quotationFilter).includes(q.status));
+    const q = quotationSearch.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter((quote) => (quote.customer_details?.name || `Customer #${quote.customer_id}`).toLowerCase().includes(q));
+  }, [filteredQuotations, quotationFilter, quotationSearch]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -272,25 +218,51 @@ export default function QuotationsTab() {
       </div>
 
       {/* ── Segmented Control ── */}
-      <div className="max-w-full overflow-x-auto [scrollbar-width:none] shrink-0">
-        <div className="inline-flex min-w-max items-center gap-0.5 bg-surface-2 border border-border rounded-full p-[3px]">
-        {(["all", "draft", "sent", "accepted", "expired"] as const).map((key) => (
-          <button
-            key={key}
-            className={cn(
-              "py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text",
-              quotationFilter === key && "bg-surface text-text shadow-sm"
-            )}
-            onClick={() => setQuotationFilter(key)}
-          >
-            {key.charAt(0).toUpperCase() + key.slice(1)} <b>{key === "all" ? filteredQuotations.length : segCounts[key as keyof typeof segCounts]}</b>
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="max-w-full overflow-x-auto [scrollbar-width:none]">
+          <div className="inline-flex min-w-max items-center gap-0.5 bg-surface-2 border border-border rounded-full p-[3px]">
+          {(["all", "draft", "sent", "accepted", "expired"] as const).map((key) => (
+            <button
+              key={key}
+              className={cn(
+                "py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text",
+                quotationFilter === key && "bg-surface text-text shadow-sm"
+              )}
+              onClick={() => setQuotationFilter(key)}
+            >
+              {key.charAt(0).toUpperCase() + key.slice(1)} <b>{key === "all" ? filteredQuotations.length : segCounts[key as keyof typeof segCounts]}</b>
+            </button>
+          ))}
+          </div>
+        </div>
+        <div className="relative w-full max-w-[260px] shrink-0">
+          <MagnifyingGlass size={14} weight="regular" className="absolute left-3 top-1/2 -translate-y-1/2 text-faint pointer-events-none" />
+          <input
+            className="h-[34px] w-full rounded-[9px] border border-border bg-surface-2 pl-8 pr-3 text-[12px] outline-none placeholder:text-faint focus:border-primary/40"
+            placeholder="Search by customer name"
+            value={quotationSearch}
+            onChange={(e) => setQuotationSearch(e.target.value)}
+          />
         </div>
       </div>
 
+      {/* ── Empty State ── */}
+      {displayQuotations.length === 0 ? (
+        <Card className="flex flex-col items-center gap-2 border border-dashed rounded-[14px] px-5 py-14 text-center">
+          <div className="flex h-[44px] w-[44px] items-center justify-center rounded-full bg-surface-2 text-muted">
+            <FileText size={20} weight="regular" />
+          </div>
+          <p className="text-[14px] font-semibold text-text">
+            {filteredQuotations.length === 0 ? "No quotations yet" : "No quotations match your search"}
+          </p>
+          <p className="text-[12px] text-muted">
+            {filteredQuotations.length === 0 ? "Quotes created from conversations will appear here." : "Try a different search or filter."}
+          </p>
+        </Card>
+      ) : (
+      <>
       {/* ── Table Card ── */}
-      <div className="hidden md:block bg-surface border border-border rounded-[var(--radius-card)] shadow-sm mt-5">
+      <div className="hidden md:block bg-surface border border-border rounded-[var(--radius-card)] shadow-sm">
         <div className="overflow-x-auto [-webkit-overflow-scrolling:touch]">
           <table className="w-full border-collapse">
             <thead>
@@ -384,29 +356,13 @@ export default function QuotationsTab() {
                   </tr>
                 );
               })}
-
-              {displayQuotations.length === 0 && (
-                <tr>
-                  <td className="py-10 px-4 text-[13px] align-middle border-t border-border text-center" colSpan={6}>
-                    <div className="flex flex-col items-center gap-2.5">
-                      <div className="w-[44px] h-[44px] rounded-full bg-surface-2 flex items-center justify-center text-faint">
-                        <FileText size={22} weight="bold" />
-                      </div>
-                      <p className="font-bold text-[13px]">No quotations yet</p>
-                      <p className="text-muted text-xs">
-                        Quotes created from conversations will appear here.
-                      </p>
-                    </div>
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
         </div>
       </div>
 
       {/* ── Mobile Card List ── */}
-      <div className="md:hidden flex flex-col gap-3 mt-5">
+      <div className="md:hidden flex flex-col gap-3">
         {displayQuotations.map((q) => {
           const customerName = q.customer_details?.name || `Customer #${q.customer_id}`;
           const itemCount = q.items?.length || 0;
@@ -476,20 +432,9 @@ export default function QuotationsTab() {
             </div>
           );
         })}
-        {displayQuotations.length === 0 && (
-          <div className="bg-surface border border-border rounded-[var(--radius-card)] shadow-sm px-5 py-10 text-center">
-            <div className="flex flex-col items-center gap-2.5">
-              <div className="w-[44px] h-[44px] rounded-full bg-surface-2 flex items-center justify-center text-faint">
-                <FileText size={22} weight="bold" />
-              </div>
-              <p className="font-bold text-[13px]">No quotations yet</p>
-              <p className="text-muted text-xs">
-                Quotes created from conversations will appear here.
-              </p>
-            </div>
-          </div>
-        )}
       </div>
+      </>
+      )}
 
       {/* ── Expanded Detail Panel (card below table for expanded quotation view) ── */}
       {displayQuotations.map((q) => {
@@ -632,11 +577,12 @@ export default function QuotationsTab() {
               {q.status !== "accepted" && q.status !== "converted_to_order" && (
                 <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-border">
                   <Input
-                    type="number"
+                    type="text"
+                    inputMode="decimal"
                     placeholder="Counter value"
                     className="w-[160px] h-9 text-xs"
                     value={offerAmount[q.id] || ""}
-                    onChange={(e) => setOfferAmount({ ...offerAmount, [q.id]: Number(e.target.value) })}
+                    onChange={(e) => { if (/^\d*\.?\d*$/.test(e.target.value) || e.target.value === "") setOfferAmount({ ...offerAmount, [q.id]: Number(e.target.value) }); }}
                   />
                   <Input
                     placeholder="Comment"
@@ -685,138 +631,7 @@ export default function QuotationsTab() {
       })}
 
       {/* ── Create Quotation Modal ── */}
-      {role === "business" && quoteModalOpen && (
-        <Dialog open onOpenChange={(open) => { if (!open) { setQuoteModalOpen(false); clearQuoteErrors(); } }}>
-          <DialogContent className="sm:max-w-[430px] max-h-[85vh] flex flex-col p-0 gap-0 overflow-hidden">
-            <DialogHeader className="px-5 py-4 border-b border-border">
-              <DialogTitle className="font-bold">Create Quotation</DialogTitle>
-            </DialogHeader>
-
-            <div className="p-5 overflow-y-auto flex-1">
-              <form onSubmit={(e) => { e.preventDefault(); const ok = quoteValidate({ creationMode: quoteCreationMode || "registered", selectedCustomer: selectedQuoteCustomer, extName: quoteExtName || "", extMobile: quoteExtMobile || "", lines: quoteLines.map(l => ({ productId: l.productId || null, quantity: l.quantity || 1 })), discount: quoteDiscount || 0, shipping: quoteShipping || 0, validity: quoteValidity || "" }); if (!ok) return; saveQuotation(e); setQuoteModalOpen(false); }} className="flex flex-col gap-3">
-
-                {/* Customer mode toggle */}
-                <div className="flex gap-1">
-                  <Button type="button" variant={quoteCreationMode === "registered" ? "default" : "outline"} size="sm" className="h-6 px-2 text-[11px] rounded-md" onClick={() => setQuoteCreationMode?.("registered")}>Registered</Button>
-                  <Button type="button" variant={quoteCreationMode === "external" ? "default" : "outline"} size="sm" className="h-6 px-2 text-[11px] rounded-md" onClick={() => setQuoteCreationMode?.("external")}>WhatsApp</Button>
-                </div>
-
-                {quoteCreationMode === "registered" ? (
-                  <>
-                    <div>
-                      <Label>Customer</Label>
-                      <div className="flex gap-1.5">
-                        <Input placeholder="Username or email" value={quoteCustomerQuery} onChange={(e) => setQuoteCustomerQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); searchQuotationCustomers(); } }} />
-                        <Button type="button" onClick={searchQuotationCustomers}>Search</Button>
-                      </div>
-                      <FieldError error={quoteErrors.selectedCustomer} />
-                    </div>
-
-                    {selectedQuoteCustomer && (
-                      <div className="flex items-center gap-2 py-[7px] px-[10px] border border-border rounded-lg bg-surface-2">
-                        <div className="w-[26px] h-[26px] rounded-[6px] bg-primary-soft flex items-center justify-center text-primary font-extrabold text-[10px] font-[family-name:var(--font-head)]">{getInitials(selectedQuoteCustomer.full_name)}</div>
-                        <div className="flex-1 min-w-0">
-                          <div className="text-xs font-bold">{selectedQuoteCustomer.full_name}</div>
-                          <div className="text-[11px] text-muted">{selectedQuoteCustomer.email}</div>
-                        </div>
-                        <Button type="button" variant="ghost" size="icon-xs" className="text-muted" onClick={() => setSelectedQuoteCustomer(null)}><X size={12} weight="bold" /></Button>
-                      </div>
-                    )}
-
-                    {quoteCustomerResults.length > 0 && (
-                      <div className="border border-border rounded-lg max-h-[90px] overflow-y-auto">
-                        {quoteCustomerResults.map((u) => (
-                          <button key={u.id} type="button" onClick={() => { setSelectedQuoteCustomer(u); setQuoteCustomerResults([]); }} className={cn("flex items-center gap-2 w-full text-left py-1.5 px-[10px] text-xs cursor-pointer bg-transparent border-none text-text border-b border-border hover:bg-surface-2 transition-colors")}>
-                            <div className="w-[22px] h-[22px] rounded-[5px] flex items-center justify-center text-white font-extrabold text-[8px] shrink-0" style={{ background: AVATAR_COLORS[hashStr(u.full_name) % AVATAR_COLORS.length] }}>{getInitials(u.full_name)}</div>
-                            <span className="font-semibold">{u.full_name}</span>
-                            <span className="text-muted ml-auto">{u.email}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <Label>Customer Name *</Label>
-                      <Input placeholder="John Doe" value={quoteExtName || ""} onChange={(e) => { setQuoteExtName?.(e.target.value); quoteValidateField("extName", e.target.value); }} />
-                      <FieldError error={quoteErrors.extName} />
-                    </div>
-                    <div>
-                      <Label>WhatsApp Number *</Label>
-                      <Input placeholder="+919876543210" value={quoteExtMobile || ""} onChange={(e) => { setQuoteExtMobile?.(e.target.value); quoteValidateField("extMobile", e.target.value); }} />
-                      <FieldError error={quoteErrors.extMobile} />
-                    </div>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <Label>Discount (INR)</Label>
-                    <Input type="number" value={quoteDiscount} onChange={(e) => { setQuoteDiscount(Number(e.target.value)); quoteValidateField("discount", Number(e.target.value)); }} />
-                    <FieldError error={quoteErrors.discount} />
-                  </div>
-                  <div>
-                    <Label>Shipping (INR)</Label>
-                    <Input type="number" value={quoteShipping} onChange={(e) => { setQuoteShipping(Number(e.target.value)); quoteValidateField("shipping", Number(e.target.value)); }} />
-                    <FieldError error={quoteErrors.shipping} />
-                  </div>
-                </div>
-
-                <div>
-                  <Label>Valid Until</Label>
-                  <Input type="date" value={quoteValidity} onChange={(e) => { setQuoteValidity(e.target.value); quoteValidateField("validity", e.target.value); }} />
-                  <FieldError error={quoteErrors.validity} />
-                </div>
-
-                <div className="border-t border-border pt-2.5">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[11px] font-extrabold uppercase tracking-[0.06em] text-muted">Items</span>
-                    <Button type="button" variant="outline" size="sm" className="h-6 px-2 text-[11px] rounded-md" onClick={() => addLine(setQuoteLines)}><Plus size={12} weight="bold" /> Add</Button>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    {quoteLines.map((line, idx) => (
-                      <div key={idx} className="flex gap-1.5 items-center">
-                        <select
-                          className="flex-1 h-8 rounded-md border border-border bg-surface px-3 py-1.5 text-[11px] outline-none focus:ring-2 focus:ring-ring"
-                          value={line.productId}
-                          onChange={(e) => updateLine(idx, { productId: e.target.value }, setQuoteLines)}
-                        >
-                          <option value="">Select product</option>
-                          {activeProducts.map((p) => (
-                            <option key={p.id} value={p.id}>{p.name} — {formatCurrency(p.unit_price)}</option>
-                          ))}
-                        </select>
-                        <div className="flex items-center border border-border rounded-[6px] h-8 overflow-hidden shrink-0">
-                          <button type="button" onClick={() => updateLine(idx, { quantity: Math.max(1, (line.quantity || 1) - 1) }, setQuoteLines)} className="w-6 h-full flex items-center justify-center border-0 border-r border-border bg-transparent text-muted cursor-pointer text-xs font-bold">−</button>
-                          <input type="number" className="w-8 h-full text-center text-[11px] border-none outline-none font-bold bg-transparent" value={line.quantity || 1} onChange={(e) => updateLine(idx, { quantity: Math.max(1, Number(e.target.value) || 1) }, setQuoteLines)} />
-                          <button type="button" onClick={() => updateLine(idx, { quantity: (line.quantity || 1) + 1 }, setQuoteLines)} className="w-6 h-full flex items-center justify-center border-0 border-l border-border bg-transparent text-muted cursor-pointer text-xs font-bold">+</button>
-                        </div>
-                        <Button type="button" variant="ghost" size="icon-xs" className="text-danger shrink-0" onClick={() => removeLine(idx, setQuoteLines)}><Trash size={12} weight="bold" /></Button>
-                      </div>
-                    ))}
-                  </div>
-                  <FieldError error={quoteErrors.lines} />
-                </div>
-                <div className="flex justify-between items-center border-t border-border pt-2.5">
-                  <div>
-                    <div className="text-[10px] font-extrabold uppercase tracking-[0.06em] text-muted">Total</div>
-                    <div className="text-lg font-extrabold font-[family-name:var(--font-head)]">
-                      {formatCurrency(
-                        quoteLines.reduce((sum, l) => {
-                          const p = activeProducts.find((pp) => String(pp.id) === String(l.productId));
-                          return sum + (p ? p.unit_price * (l.quantity || 1) : 0);
-                        }, 0) - quoteDiscount + quoteShipping
-                      )}
-                    </div>
-                  </div>
-                  <Button type="submit" size="sm"><PaperPlaneTilt size={13} weight="bold" /> Generate</Button>
-                </div>
-              </form>
-            </div>
-          </DialogContent>
-        </Dialog>
-      )}
+      <CreateQuotationDialog mode="page" />
     </div>
   );
 }

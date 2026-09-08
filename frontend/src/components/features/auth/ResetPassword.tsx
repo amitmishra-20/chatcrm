@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Warning } from "@phosphor-icons/react";
+import { Warning } from "@/components/hero-icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";

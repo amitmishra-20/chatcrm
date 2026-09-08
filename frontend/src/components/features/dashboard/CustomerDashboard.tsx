@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CaretRight, Chats, Download, FileText, MagnifyingGlass, ShoppingCart } from "@phosphor-icons/react";
+import { CaretRight, Chats, Download, FileText, MagnifyingGlass, ShoppingCart } from "@/components/hero-icons";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

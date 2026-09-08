@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   getSystemTimezone,
   getActiveTimezone,
@@ -108,5 +108,17 @@ describe("T4 formatting helpers", () => {
       hour12: false,
     });
     expect(formatToLocaleTimeString("2026-01-15T10:30:00Z", { hour: "2-digit", minute: "2-digit", hour12: false })).toBe(expectedTime);
+  });
+
+  it("falls back to no timezone when the stored zone is invalid", () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    localStorage.setItem("chatcrm_timezone_pref", "Nope/Zone");
+    try {
+      expect(formatToLocaleDateString("2026-01-15T10:30:00Z")).not.toBe("");
+      expect(formatToLocaleTimeString("2026-01-15T10:30:00Z")).not.toBe("");
+      expect(errSpy).toHaveBeenCalled();
+    } finally {
+      errSpy.mockRestore();
+    }
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowClockwise, Chats, Paperclip, Trash } from "@phosphor-icons/react";
+import { ArrowClockwise, Chats, Paperclip, Trash } from "@/components/hero-icons";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

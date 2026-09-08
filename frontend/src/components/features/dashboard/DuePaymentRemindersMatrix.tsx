@@ -6,7 +6,7 @@ import {
   CheckCircle,
   CaretLeft,
   CaretRight,
-} from "@phosphor-icons/react";
+} from "@/components/hero-icons";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

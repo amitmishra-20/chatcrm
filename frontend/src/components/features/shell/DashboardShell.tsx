@@ -21,8 +21,8 @@ import {
   Sun,
   Moon,
   Checks
-} from "@phosphor-icons/react";
-import type { IconProps } from "@phosphor-icons/react";
+} from "@/components/hero-icons";
+import type { IconProps } from "@/components/hero-icons";
 import { apiUrl } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { shellTitleFromPath, shellSubtitle } from "@/lib/helpers";
@@ -114,7 +114,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const conversations = useChatStore((s) => s.conversations);
   const selectedConversation = useChatStore((s) => s.selectedConversation);
   const unreadMessagesCount = conversations.reduce((n, c) => n + (c.unread_count || 0), 0);
-  const { quotations } = useQuotationsContext();
+  const { quotations, setQuoteCreateOpen } = useQuotationsContext();
   const { orders } = useOrdersInvoicesContext();
   const { toggleAddProductForm } = useProductsContext();
 
@@ -276,8 +276,66 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         </div>
       ))}
 
-      <div className="font-[family-name:var(--font-head)] text-[9px] font-extrabold uppercase tracking-[0.2em] text-faint/80 px-2.5 pt-4 pb-1 mt-auto">
-        Operations Console
+      <div className="mt-auto pt-3 border-t border-border">
+        <button
+          type="button"
+          aria-label="Open account menu"
+          aria-expanded={profileOpen}
+          onClick={() => setProfileDropdownOpen(!profileOpen)}
+          className={cn(
+            "flex items-center gap-2.5 w-full px-2.5 py-2 rounded-[var(--radius-ctrl)] transition-colors cursor-pointer hover:bg-surface-2",
+            collapsed && "justify-center px-0"
+          )}
+        >
+          {currentUser?.profile_photo_url ? (
+            <img
+              src={currentUser.profile_photo_url}
+              alt=""
+              className="w-9 h-9 rounded-[10px] object-cover ring-1 ring-border shrink-0"
+            />
+          ) : (
+            <div className="w-9 h-9 rounded-[10px] bg-primary-soft text-primary flex items-center justify-center shrink-0">
+              <UserCircle weight="fill" size={20} />
+            </div>
+          )}
+          <span className={cn("flex-1 min-w-0 text-left", collapsed && "hidden")}>
+            <span className="block text-[12.5px] font-bold text-text truncate">
+              {currentUser
+                ? [currentUser.first_name, currentUser.last_name].filter(Boolean).join(" ").trim()
+                : "Account"}
+            </span>
+            <span className="block text-[10.5px] font-semibold text-muted truncate capitalize">
+              {role}
+            </span>
+          </span>
+          <CaretDown
+            weight="regular"
+            size={13}
+            className={cn(
+              "text-faint shrink-0 transition-transform",
+              profileOpen && "rotate-180",
+              collapsed && "hidden"
+            )}
+          />
+        </button>
+
+        {profileOpen && (
+          <div className="pt-1.5">
+            <AppearanceControls />
+            <Button
+              variant="destructive"
+              size="sm"
+              className="w-full justify-center shadow-none mt-1.5"
+              onClick={() => {
+                setProfileDropdownOpen(false);
+                setSignOutOpen(true);
+              }}
+            >
+              <SignOut weight="bold" size={16} />
+              Sign out
+            </Button>
+          </div>
+        )}
       </div>
     </aside>
   );
@@ -367,18 +425,13 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                 </Button>
               )}
               {activeTab === "quotations" && (
-                <Button variant="default" size="sm" className="shadow-none h-9">
+                <Button variant="default" size="sm" className="shadow-none h-9" onClick={() => setQuoteCreateOpen(true)}>
                   <Plus weight="regular" size={16} />New quotation
                 </Button>
               )}
               {activeTab === "orders" && (
-                <Button variant="default" size="sm" className="shadow-none h-9">
+                <Button variant="default" size="sm" className="shadow-none h-9" onClick={() => setQuoteCreateOpen(true)}>
                   <Plus weight="regular" size={16} />New order
-                </Button>
-              )}
-              {activeTab === "invoices" && (
-                <Button variant="default" size="sm" className="shadow-none h-9">
-                  <Plus weight="regular" size={16} />Create invoice
                 </Button>
               )}
               {activeTab === "notifications" && (

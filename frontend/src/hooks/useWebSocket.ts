@@ -296,8 +296,10 @@ export function useWebSocket(options: UseWebSocketOptions) {
               })
               .catch(() => {});
           }
-
-          authedLoadRef.current().catch(() => {});
+          // ponytail: no authedLoad on incoming chat messages anymore — that
+          // invalidated every query (≈13 requests) per message. The store is
+          // already updated here; quotation_updates (line above) are the only
+          // case that still needs a server reconcile, and they're rare.
         }
 
         if (!isSystemMsg && msg.sender_id !== currentUser?.id) {

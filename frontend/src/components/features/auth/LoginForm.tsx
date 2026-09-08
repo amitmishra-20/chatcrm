@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Sparkle, Warning } from "@phosphor-icons/react";
+import { ArrowRight, Sparkle, Warning } from "@/components/hero-icons";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
@@ -124,6 +125,14 @@ export function LoginForm({
         onBlur={() => validateField("password", password)}
       />
       <FieldError error={errors.password} />
+
+      <label className="flex items-center gap-2 mt-[18px] cursor-pointer select-none">
+        <Checkbox
+          checked={rememberMe}
+          onCheckedChange={(checked) => setRememberMe(checked === true)}
+        />
+        <span className="text-[12.5px] font-semibold text-text-2">Remember me</span>
+      </label>
 
       <Button
         type="submit"

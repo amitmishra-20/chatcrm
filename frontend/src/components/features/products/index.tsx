@@ -8,7 +8,6 @@ import {
   Receipt,
   Warning,
   MinusCircle,
-  TrendUp,
   MagnifyingGlass,
   PencilSimple,
   Trash,
@@ -18,8 +17,11 @@ import {
   EyeSlash,
   ClockCounterClockwise,
   Minus,
+  ImageSquare,
   X,
-} from "@phosphor-icons/react";
+  FileCsv,
+  CheckCircle,
+} from "@/components/hero-icons";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -27,6 +29,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useAuthContext } from "@/contexts/AuthContext";
 import { useDataContext } from "@/contexts/DataContext";
 import { useProductsContext } from "@/contexts/ProductsContext";
@@ -67,6 +76,31 @@ function getInitials(name: string): string {
 function getGradient(name: string): string {
   const g = GRADIENTS[hashName(name) % GRADIENTS.length];
   return `linear-gradient(135deg, ${g[0]}, ${g[1]})`;
+}
+
+function FormSection({
+  step,
+  title,
+  hint,
+  children,
+}: {
+  step: string;
+  title: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className={cn(step !== "01" && "border-t border-border/70 mt-[26px] pt-[22px]")}>
+      <div className="flex items-baseline justify-between gap-3 mb-[14px]">
+        <h3 className="flex items-center gap-2.5 text-[13.5px] font-bold font-[family-name:var(--font-head)] text-text">
+          <span className="font-[family-name:var(--font-mono)] text-[10px] font-bold tracking-[0.08em] text-faint">{step}</span>
+          {title}
+        </h3>
+        {hint && <span className="text-[11px] text-faint">{hint}</span>}
+      </div>
+      {children}
+    </section>
+  );
 }
 
 export default function ProductsTab() {
@@ -110,7 +144,7 @@ export default function ProductsTab() {
 
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [uploadingCsv, setUploadingCsv] = useState(false);
-  const [showAddForm, setShowAddForm] = useState(false);
+  const [showAddForm, setShowAddForm] = useState(true);
 
   const [kpis, setKpis] = useState<{
     total_products: number;
@@ -246,6 +280,12 @@ export default function ProductsTab() {
     setProductPage(1);
   };
 
+  const unitPrice = Number(productForm.unit_price) || 0;
+  const taxPct = Number(productForm.tax_percentage) || 0;
+  const onHand = Number(productForm.available_quantity) || 0;
+  const priceInclTax = unitPrice * (1 + taxPct / 100);
+  const estStockValue = onHand * priceInclTax;
+
   return (
     <div className="flex flex-col gap-5">
       {/* ── KPI Grid ── */}
@@ -303,200 +343,256 @@ export default function ProductsTab() {
 
       {/* ── Add / Edit Modal ── */}
       {showAddProductForm && role === "business" && createPortal(
-        <div className="fixed inset-0 z-[500] flex p-5 items-center justify-center bg-[rgba(20,22,27,0.5)]" onClick={(e) => { if (e.target === e.currentTarget) { setShowAddForm(false); toggleAddProductForm(); clearProductErrors(); } }}>
-          <div className="h-[75vh] max-h-[700px] flex flex-col w-full min-w-0 max-w-[700px] bg-surface border border-border rounded-[18px] shadow-lg overflow-hidden">
-            <div className="flex items-center justify-between py-[18px] px-[22px] border-b border-border">
-              <div className="flex items-center gap-3.5">
-                <b className="text-[14.5px] font-bold font-[family-name:var(--font-head)]">{editingProduct ? "Edit product" : "Add products"}</b>
-                {!editingProduct && (
-                  <div className="inline-flex items-center gap-0.5 bg-surface-2 border border-border rounded-full p-[3px]">
-                    <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", showAddForm && "bg-surface text-text shadow-sm")} onClick={() => setShowAddForm(true)}>Add manually</button>
-                    <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", !showAddForm && "bg-surface text-text shadow-sm")} onClick={() => setShowAddForm(false)}>Import CSV</button>
-                  </div>
-                )}
+        <div className="fixed inset-0 z-[500] flex p-5 items-center justify-center bg-[rgba(20,22,27,0.5)]" onClick={(e) => { if (e.target === e.currentTarget) { setShowAddForm(true); toggleAddProductForm(); clearProductErrors(); } }}>
+          <div className="h-[82vh] max-h-[760px] flex flex-col w-full min-w-0 max-w-[920px] bg-surface border border-border rounded-[18px] shadow-lg overflow-hidden">
+            <div className="flex items-center justify-between gap-4 py-[18px] px-[24px] border-b border-border">
+              <div className="min-w-0">
+                <div className="flex items-center gap-3">
+                  <b className="text-[15px] font-bold font-[family-name:var(--font-head)] tracking-[-0.01em]">{editingProduct ? "Edit product" : "Add a new product"}</b>
+                  {!editingProduct && (
+                    <div className="flex items-center gap-[6px] bg-surface-2 border border-border rounded-[11px] p-[3px] flex-1">
+                      <button className={cn("flex-1 h-[32px] px-4 rounded-[8px] text-[12px] font-bold border-none bg-transparent cursor-pointer transition-colors", showAddForm ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text")} onClick={() => setShowAddForm(true)}>Add manually</button>
+                      <button className={cn("flex-1 h-[32px] px-4 rounded-[8px] text-[12px] font-bold border-none bg-transparent cursor-pointer transition-colors", !showAddForm ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text")} onClick={() => setShowAddForm(false)}>Import CSV</button>
+                    </div>
+                  )}
+                </div>
+                <p className="text-xs text-muted mt-[5px]">{editingProduct ? "Update the details below, then save your changes." : "Enter the essentials below — you can add a photo and more detail any time."}</p>
               </div>
-              <button className="w-9 h-9 inline-flex items-center justify-center rounded-[9px] text-muted transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => { setShowAddForm(false); toggleAddProductForm(); clearProductErrors(); }}>
+              <button className="w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-[9px] text-muted transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => { setShowAddForm(true); toggleAddProductForm(); clearProductErrors(); }}>
                 <X size={16} weight="bold" />
               </button>
             </div>
 
             <div className="overflow-y-auto overscroll-contain flex-1 min-h-0">
               {showAddForm ? (
-                <form onSubmit={(e) => { e.preventDefault(); const ok = productValidation.validate({ name: productForm.name, product_id: productForm.product_id, category: productForm.category, subcategory: productForm.subcategory || "", variants: productForm.variants || "", description: productForm.description, sku_code: productForm.sku_code, barcode: productForm.barcode || "", unit_price: Number(productForm.unit_price) || 0, tax_percentage: Number(productForm.tax_percentage) || 0, available_quantity: Number(productForm.available_quantity) || 0, low_stock_threshold: productForm.low_stock_threshold ? Number(productForm.low_stock_threshold) : undefined }); if (!ok) return; saveProduct(e); }} className="flex flex-col gap-0">
-                  {/* ── Product Identity ── */}
-                  <div className="bg-surface border border-border rounded-[var(--radius-card)] p-[22px]">
-                    <div className="flex items-center gap-2.5 mb-5">
-                      <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-primary-soft text-primary"><Package size={16} weight="fill" /></span>
-                      <div>
-                        <div className="text-sm font-extrabold text-text font-[family-name:var(--font-head)]">Product Identity</div>
-                        <div className="text-xs text-muted mt-0.5">Basic details about the product</div>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-x-4">
-                      <div className="mb-[18px] last:mb-0">
-                        <Label>Product Name *</Label>
-                        <Input required placeholder="iPhone 15 Pro Max" value={productForm.name || ""} onChange={(e) => { setProductForm({ ...productForm, name: e.target.value }); productValidation.validateField("name", e.target.value); }} />
-                        <FieldError error={productValidation.errors.name} />
-                      </div>
-                      <div className="mb-[18px] last:mb-0">
-                        <Label>Unique Code ID *</Label>
-                        <Input required placeholder="iphone15" value={productForm.product_id || ""} onChange={(e) => { setProductForm({ ...productForm, product_id: e.target.value.trim() }); productValidation.validateField("product_id", e.target.value.trim()); }} />
-                        <FieldError error={productValidation.errors.product_id} />
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-x-4">
-                      <div className="mb-[18px] last:mb-0">
-                        <Label>Category *</Label>
-                        <Input required placeholder="Electronics" value={productForm.category || ""} onChange={(e) => { setProductForm({ ...productForm, category: e.target.value }); productValidation.validateField("category", e.target.value); }} />
-                        <FieldError error={productValidation.errors.category} />
-                      </div>
-                      <div className="mb-[18px] last:mb-0">
-                        <Label>Subcategory</Label>
-                        <Input placeholder="Smartphones" value={productForm.subcategory || ""} onChange={(e) => { setProductForm({ ...productForm, subcategory: e.target.value }); productValidation.validateField("subcategory", e.target.value); }} />
-                        <FieldError error={productValidation.errors.subcategory} />
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-x-4">
-                      <div className="mb-[18px] last:mb-0">
-                        <Label>Variant / Size / Color</Label>
-                        <Input placeholder="e.g. 256GB / Midnight Black" value={productForm.variants || ""} onChange={(e) => { setProductForm({ ...productForm, variants: e.target.value }); productValidation.validateField("variants", e.target.value); }} />
-                        <FieldError error={productValidation.errors.variants} />
-                      </div>
-                      <div className="mb-[18px] last:mb-0">
-                        <Label>Description *</Label>
-                        <Textarea
-                          className="min-h-[90px]"
-                          required
-                          placeholder="Write a short product description"
-                          rows={3}
-                          value={productForm.description || ""}
-                          onChange={(e) => { setProductForm({ ...productForm, description: e.target.value }); productValidation.validateField("description", e.target.value); }}
-                        />
-                        <FieldError error={productValidation.errors.description} />
-                      </div>
-                    </div>
-                    {/* Compact image upload */}
-                    <div className="mb-[18px] last:mb-0">
-                      <Label>Product Image</Label>
-                      {productImageFile ? (
-                        <div className="flex items-center gap-3 p-2.5 px-3.5 border border-border rounded-[var(--radius-ctrl)] bg-surface-2">
-                          <div className="h-11 w-11 rounded-[10px] overflow-hidden shrink-0 border border-border">
-                            <img src={URL.createObjectURL(productImageFile)} alt="Preview" className="h-full w-full object-cover" />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="text-xs font-bold text-text overflow-hidden text-ellipsis whitespace-nowrap">{productImageFile.name}</div>
-                            <div className="text-[11px] text-muted">{(productImageFile.size / 1024).toFixed(1)} KB</div>
-                          </div>
-                          <button type="button" className="w-9 h-9 inline-flex items-center justify-center rounded-[9px] text-danger transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => setProductImageFile(null)}>
-                            <X size={14} weight="bold" />
-                          </button>
+                <form onSubmit={(e) => { e.preventDefault(); const ok = productValidation.validate({ name: productForm.name, product_id: productForm.product_id, category: productForm.category, subcategory: productForm.subcategory || "", variants: productForm.variants || "", description: productForm.description, sku_code: productForm.sku_code, barcode: productForm.barcode || "", unit_price: Number(productForm.unit_price) || 0, tax_percentage: Number(productForm.tax_percentage) || 0, available_quantity: Number(productForm.available_quantity) || 0, low_stock_threshold: productForm.low_stock_threshold ? Number(productForm.low_stock_threshold) : undefined }); if (!ok) return; saveProduct(e); }} className="flex flex-col">
+                  <div className="p-[24px]">
+                    <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_300px] gap-x-[28px] gap-y-[28px]">
+                      <aside className="flex flex-col gap-[18px] md:order-2">
+                        <div>
+                          <Label className="mb-[9px]">Product image</Label>
+                          {productImageFile ? (
+                            <div className="relative aspect-[4/3] rounded-[14px] overflow-hidden border border-border group">
+                              <img src={URL.createObjectURL(productImageFile)} alt="Preview" className="h-full w-full object-cover" />
+                              <button type="button" className="absolute top-2.5 right-2.5 w-8 h-8 inline-flex items-center justify-center rounded-full bg-[rgba(20,22,27,0.7)] text-white border-none cursor-pointer transition-transform hover:scale-105" onClick={() => setProductImageFile(null)} title="Remove image">
+                                <X size={14} weight="bold" />
+                              </button>
+                              <div className="absolute bottom-0 inset-x-0 flex items-center justify-between gap-2 px-3.5 py-2.5 bg-gradient-to-t from-[rgba(20,22,27,0.78)] to-transparent">
+                                <span className="text-[11px] font-bold text-white overflow-hidden text-ellipsis whitespace-nowrap min-w-0">{productImageFile.name}</span>
+                                <span className="text-[10.5px] text-white/80 shrink-0">{(productImageFile.size / 1024).toFixed(1)} KB</span>
+                              </div>
+                            </div>
+                          ) : (
+                            <label className="flex flex-col items-center justify-center gap-2 aspect-[4/3] rounded-[14px] border-2 border-dashed border-border-strong bg-surface-2/60 cursor-pointer transition-colors duration-150 hover:border-primary hover:bg-primary-soft/50 text-center px-5">
+                              <input type="file" accept="image/*" className="hidden" onChange={(e) => setProductImageFile(e.target.files?.[0] || null)} />
+                              <span className="w-10 h-10 rounded-[12px] bg-surface border border-border flex items-center justify-center text-primary shadow-sm">
+                                <ImageSquare size={18} weight="bold" />
+                              </span>
+                              <span className="text-xs font-bold text-text-2">Click to upload</span>
+                              <span className="text-[11px] text-muted leading-tight">PNG, JPG or WebP · Max 5 MB</span>
+                            </label>
+                          )}
                         </div>
-                      ) : (
-                        <label className="flex items-center gap-3 p-2.5 px-3.5 border border-dashed border-border-strong rounded-[var(--radius-ctrl)] bg-surface-2 cursor-pointer transition-[border-color] duration-150">
-                          <input type="file" accept="image/*" className="hidden" onChange={(e) => setProductImageFile(e.target.files?.[0] || null)} />
-                          <div className="h-9 w-9 rounded-[9px] bg-primary-soft flex items-center justify-center text-primary shrink-0">
-                            <Upload size={16} weight="bold" />
-                          </div>
-                          <div>
-                            <div className="text-xs font-bold text-text">Click to upload</div>
-                            <div className="text-[11px] text-muted">PNG, JPG, or WebP · Max 5 MB</div>
-                          </div>
-                        </label>
-                      )}
-                    </div>
-                  </div>
 
-                  {/* ── Identifiers ── */}
-                  <div className="bg-surface border border-border rounded-[var(--radius-card)] p-[22px] mt-4">
-                    <div className="flex items-center gap-2.5 mb-5">
-                      <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-warning-soft text-warning"><Receipt size={16} weight="fill" /></span>
-                      <div>
-                        <div className="text-sm font-extrabold text-text font-[family-name:var(--font-head)]">Identifiers</div>
-                        <div className="text-xs text-muted mt-0.5">SKU, barcode, and tracking codes</div>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-x-4">
-                      <div className="mb-[18px] last:mb-0">
-                        <Label>SKU Reference *</Label>
-                        <Input required placeholder="SKU-MOB-01" value={productForm.sku_code || ""} onChange={(e) => { setProductForm({ ...productForm, sku_code: e.target.value }); productValidation.validateField("sku_code", e.target.value); }} />
-                        <FieldError error={productValidation.errors.sku_code} />
-                      </div>
-                      <div className="mb-[18px] last:mb-0">
-                        <Label>Barcode / EAN</Label>
-                        <Input placeholder="8901234567890" value={productForm.barcode || ""} onChange={(e) => { setProductForm({ ...productForm, barcode: e.target.value }); productValidation.validateField("barcode", e.target.value); }} />
-                        <FieldError error={productValidation.errors.barcode} />
-                      </div>
-                    </div>
-                  </div>
+                        <div className="rounded-[14px] border border-border bg-surface-2/60 p-[16px]">
+                          <div className="text-xs font-bold text-text-2 mb-[12px]">Listing summary</div>
+                          <dl className="flex flex-col gap-[9px]">
+                            <div className="flex items-baseline justify-between gap-3">
+                              <dt className="text-[11.5px] text-muted">Price incl. tax</dt>
+                              <dd className="text-[12.5px] font-[family-name:var(--font-mono)] font-bold tabular-nums text-text">{formatCurrency(priceInclTax)}</dd>
+                            </div>
+                            <div className="flex items-baseline justify-between gap-3">
+                              <dt className="text-[11.5px] text-muted">On-hand stock</dt>
+                              <dd className="text-[12.5px] font-[family-name:var(--font-mono)] font-bold tabular-nums text-text">{onHand} units</dd>
+                            </div>
+                            <div className="flex items-baseline justify-between gap-3">
+                              <dt className="text-[11.5px] text-muted">Est. stock value</dt>
+                              <dd className="text-[12.5px] font-[family-name:var(--font-mono)] font-bold tabular-nums text-text">{formatCurrency(estStockValue)}</dd>
+                            </div>
+                          </dl>
+                          {taxPct > 0 && (
+                            <p className="text-[10.5px] text-faint mt-[10px] leading-snug">Includes {formatCurrency(priceInclTax - unitPrice)} tax per unit. Updated as you type.</p>
+                          )}
+                        </div>
+                      </aside>
 
-                  {/* ── Pricing & Inventory ── */}
-                  <div className="bg-surface border border-border rounded-[var(--radius-card)] p-[22px] mt-4">
-                    <div className="flex items-center gap-2.5 mb-5">
-                      <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-success-soft text-success"><TrendUp size={16} weight="fill" /></span>
-                      <div>
-                        <div className="text-sm font-extrabold text-text font-[family-name:var(--font-head)]">Pricing &amp; Inventory</div>
-                        <div className="text-xs text-muted mt-0.5">Set price, tax, and stock levels</div>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-x-4">
-                      <div className="mb-[18px] last:mb-0">
-                        <Label>Unit Price *</Label>
-                        <div className="relative">
-                          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[13px] font-bold text-faint pointer-events-none">₹</span>
-                          <Input required type="number" min={0} step="0.01" placeholder="0.00" className="pl-[30px]" value={productForm.unit_price || 0} onChange={(e) => { setProductForm({ ...productForm, unit_price: Number(e.target.value) }); productValidation.validateField("unit_price", Number(e.target.value)); }} />
-                        </div>
-                        <FieldError error={productValidation.errors.unit_price} />
-                      </div>
-                      <div className="mb-[18px] last:mb-0">
-                        <Label>Tax % *</Label>
-                        <div className="relative">
-                          <Input required type="number" min={0} step="0.01" placeholder="0" className="pr-[30px]" value={productForm.tax_percentage || 0} onChange={(e) => { setProductForm({ ...productForm, tax_percentage: Number(e.target.value) }); productValidation.validateField("tax_percentage", Number(e.target.value)); }} />
-                          <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[13px] font-bold text-faint pointer-events-none">%</span>
-                        </div>
-                        <FieldError error={productValidation.errors.tax_percentage} />
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-x-4">
-                      <div className="mb-[18px] last:mb-0">
-                        <Label>Available Quantity *</Label>
-                        <Input required type="number" min={0} placeholder="0" value={productForm.available_quantity || 0} onChange={(e) => { setProductForm({ ...productForm, available_quantity: Number(e.target.value) }); productValidation.validateField("available_quantity", Number(e.target.value)); }} />
-                        <FieldError error={productValidation.errors.available_quantity} />
-                      </div>
-                      <div className="mb-[18px] last:mb-0">
-                        <Label>Low Stock Threshold</Label>
-                        <Input type="number" min={0} placeholder="5" value={productForm.low_stock_threshold || 5} onChange={(e) => { setProductForm({ ...productForm, low_stock_threshold: Number(e.target.value) }); productValidation.validateField("low_stock_threshold", Number(e.target.value)); }} />
-                        <FieldError error={productValidation.errors.low_stock_threshold} />
+                      <div className="min-w-0 md:order-1">
+                        <FormSection step="01" title="Product details" hint="Required*">
+                          <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+                            <div>
+                              <Label>Product Name *</Label>
+                              <Input required placeholder="iPhone 15 Pro Max" value={productForm.name || ""} onChange={(e) => { setProductForm({ ...productForm, name: e.target.value }); productValidation.validateField("name", e.target.value); }} />
+                              <FieldError error={productValidation.errors.name} />
+                            </div>
+                            <div>
+                              <Label>Unique Code ID *</Label>
+                              <Input required placeholder="iphone15" value={productForm.product_id || ""} onChange={(e) => { setProductForm({ ...productForm, product_id: e.target.value.trim() }); productValidation.validateField("product_id", e.target.value.trim()); }} />
+                              <FieldError error={productValidation.errors.product_id} />
+                            </div>
+                            <div>
+                              <Label>Category *</Label>
+                              <Input required placeholder="Electronics" value={productForm.category || ""} onChange={(e) => { setProductForm({ ...productForm, category: e.target.value }); productValidation.validateField("category", e.target.value); }} />
+                              <FieldError error={productValidation.errors.category} />
+                            </div>
+                            <div>
+                              <Label>Subcategory</Label>
+                              <Input placeholder="Smartphones" value={productForm.subcategory || ""} onChange={(e) => { setProductForm({ ...productForm, subcategory: e.target.value }); productValidation.validateField("subcategory", e.target.value); }} />
+                              <FieldError error={productValidation.errors.subcategory} />
+                            </div>
+                            <div className="col-span-2">
+                              <Label>Variant / Size / Color</Label>
+                              <Input placeholder="e.g. 256GB / Midnight Black" value={productForm.variants || ""} onChange={(e) => { setProductForm({ ...productForm, variants: e.target.value }); productValidation.validateField("variants", e.target.value); }} />
+                              <FieldError error={productValidation.errors.variants} />
+                            </div>
+                            <div className="col-span-2">
+                              <Label>Description *</Label>
+                              <Textarea
+                                className="min-h-[92px]"
+                                required
+                                placeholder="Write a short product description"
+                                rows={3}
+                                value={productForm.description || ""}
+                                onChange={(e) => { setProductForm({ ...productForm, description: e.target.value }); productValidation.validateField("description", e.target.value); }}
+                              />
+                              <FieldError error={productValidation.errors.description} />
+                            </div>
+                          </div>
+                        </FormSection>
+
+                        <FormSection step="02" title="Pricing & stock">
+                          <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+                            <div>
+                              <Label>Unit Price *</Label>
+                              <div className="relative">
+                                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[13px] font-bold text-faint pointer-events-none">₹</span>
+                                <Input required type="text" inputMode="decimal" placeholder="0.00" className="pl-[30px]" value={productForm.unit_price || ""} onChange={(e) => { if (/^\d*\.?\d*$/.test(e.target.value) || e.target.value === "") { setProductForm({ ...productForm, unit_price: Number(e.target.value) || 0 }); productValidation.validateField("unit_price", Number(e.target.value) || 0); } }} />
+                              </div>
+                              <FieldError error={productValidation.errors.unit_price} />
+                            </div>
+                            <div>
+                              <Label>Tax % *</Label>
+                              <div className="relative">
+                                <Input required type="text" inputMode="decimal" placeholder="0" className="pr-[30px]" value={productForm.tax_percentage || ""} onChange={(e) => { if (/^\d*\.?\d*$/.test(e.target.value) || e.target.value === "") { setProductForm({ ...productForm, tax_percentage: Number(e.target.value) || 0 }); productValidation.validateField("tax_percentage", Number(e.target.value) || 0); } }} />
+                                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[13px] font-bold text-faint pointer-events-none">%</span>
+                              </div>
+                              <FieldError error={productValidation.errors.tax_percentage} />
+                            </div>
+                            <div>
+                              <Label>Available Quantity *</Label>
+                              <Input required type="text" inputMode="numeric" placeholder="0" value={productForm.available_quantity || ""} onChange={(e) => { if (/^\d*$/.test(e.target.value) || e.target.value === "") { setProductForm({ ...productForm, available_quantity: Number(e.target.value) || 0 }); productValidation.validateField("available_quantity", Number(e.target.value) || 0); } }} />
+                              <FieldError error={productValidation.errors.available_quantity} />
+                            </div>
+                            <div>
+                              <Label>Low Stock Threshold</Label>
+                              <Input type="text" inputMode="numeric" placeholder="5" value={productForm.low_stock_threshold || ""} onChange={(e) => { if (/^\d*$/.test(e.target.value) || e.target.value === "") { setProductForm({ ...productForm, low_stock_threshold: e.target.value === "" ? undefined : Number(e.target.value) }); productValidation.validateField("low_stock_threshold", e.target.value === "" ? undefined : Number(e.target.value)); } }} />
+                              <FieldError error={productValidation.errors.low_stock_threshold} />
+                            </div>
+                          </div>
+                        </FormSection>
+
+                        <FormSection step="03" title="Identifiers" hint="Optional">
+                          <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+                            <div>
+                              <Label>SKU Reference *</Label>
+                              <Input required placeholder="SKU-MOB-01" value={productForm.sku_code || ""} onChange={(e) => { setProductForm({ ...productForm, sku_code: e.target.value }); productValidation.validateField("sku_code", e.target.value); }} />
+                              <FieldError error={productValidation.errors.sku_code} />
+                            </div>
+                            <div>
+                              <Label>Barcode / EAN</Label>
+                              <Input placeholder="8901234567890" value={productForm.barcode || ""} onChange={(e) => { setProductForm({ ...productForm, barcode: e.target.value }); productValidation.validateField("barcode", e.target.value); }} />
+                              <FieldError error={productValidation.errors.barcode} />
+                            </div>
+                          </div>
+                        </FormSection>
                       </div>
                     </div>
                   </div>
 
-                  {/* ── Actions ── */}
-                  <div className="flex gap-2.5 mt-5 pt-[18px] border-t border-border">
-                    <Button variant="outline" type="button" className="flex-1 h-11" onClick={() => { setShowAddForm(false); toggleAddProductForm(); clearProductErrors(); }}>Cancel</Button>
-                    <Button variant="default" type="submit" className="flex-1 h-11" disabled={uploadingProductImage}>
+                  <div className="flex items-center justify-end gap-2.5 px-[24px] pt-[18px] pb-[22px] border-t border-border">
+                    <Button variant="outline" type="button" className="h-11 px-6" onClick={() => { setShowAddForm(true); toggleAddProductForm(); clearProductErrors(); }}>Cancel</Button>
+                    <Button variant="default" type="submit" className="h-11 px-6" disabled={uploadingProductImage}>
                       {uploadingProductImage ? "Saving…" : editingProduct ? "Update Product" : "Save Product"}
                     </Button>
                   </div>
                 </form>
               ) : (
-                <div>
-                  <p className="text-muted text-[13px] mb-3.5">
-                    Upload a CSV with columns: name, category, unit_price, available_quantity, etc.
-                  </p>
-                  <label className="flex flex-col items-center justify-center p-7 px-5 border-2 border-dashed border-border rounded-xl cursor-pointer transition-[border-color] duration-150 bg-surface-2 hover:border-primary hover:bg-primary-soft">
-                    <Upload size={26} weight="bold" className="text-faint mb-2" />
-                    <span className="font-bold text-[13px] text-text">
-                      {csvFile ? csvFile.name : "Click to select CSV file"}
+                <div className="p-[24px] space-y-[18px]">
+                  <div className="flex items-start gap-3 rounded-[14px] border border-primary-border bg-primary-soft/60 p-[16px]">
+                    <span className="w-9 h-9 shrink-0 rounded-[10px] bg-primary text-white flex items-center justify-center">
+                      <FileCsv size={17} weight="bold" />
                     </span>
-                    <span className="text-muted text-xs mt-1">
-                      {csvFile ? `${(csvFile.size / 1024).toFixed(1)} KB ready to upload` : "Supports .csv files only"}
-                    </span>
-                    <input type="file" accept=".csv" className="hidden" onChange={(e) => setCsvFile(e.target.files?.[0] || null)} />
-                  </label>
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-bold text-text">Bulk import products</div>
+                      <p className="text-[12px] text-muted leading-snug mt-[3px]">
+                        Upload a <b className="text-text-2">.csv</b> file and we&apos;ll create products for you in one go.
+                      </p>
+                    </div>
+                    <Badge variant="success" className="ml-auto shrink-0">Recommended for 10+</Badge>
+                  </div>
+
+                  <div>
+                    <Label className="mb-[9px]">Required columns</Label>
+                    <div className="flex flex-wrap gap-[6px]">
+                      {["name", "unit_price", "available_quantity"].map((col) => (
+                        <span key={col} className="inline-flex items-center gap-1.5 h-[26px] px-[10px] rounded-[8px] bg-surface-2 border border-border font-[family-name:var(--font-mono)] text-[11px] font-bold text-text">
+                          <CheckCircle size={12} weight="fill" className="text-success" />
+                          {col}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <Label className="mb-[9px]">Optional columns</Label>
+                    <div className="flex flex-wrap gap-[6px]">
+                      {["category", "subcategory", "sku_code", "barcode", "tax_percentage", "low_stock_threshold", "description", "status", "variants"].map((col) => (
+                        <span key={col} className="inline-flex items-center h-[26px] px-[10px] rounded-[8px] bg-surface-2 border border-border font-[family-name:var(--font-mono)] text-[11px] font-semibold text-muted">
+                          {col}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="relative">
+                    <label className="group flex flex-col items-center justify-center gap-2.5 py-[30px] px-5 border-2 border-dashed border-border-strong rounded-[14px] cursor-pointer transition-colors duration-150 bg-surface-2/50 hover:border-primary hover:bg-primary-soft/40">
+                      <span className="w-11 h-11 rounded-[12px] bg-surface border border-border flex items-center justify-center text-primary shadow-sm transition-transform group-hover:scale-105">
+                        <Upload size={19} weight="bold" />
+                      </span>
+                      {csvFile ? (
+                        <>
+                          <span className="text-[13px] font-bold text-text flex items-center gap-1.5">
+                            <FileCsv size={15} weight="bold" className="text-primary" />
+                            {csvFile.name}
+                          </span>
+                          <span className="flex items-center gap-2 text-muted text-[11.5px]">
+                            <span>{(csvFile.size / 1024).toFixed(1)} KB</span>
+                            <span className="w-[3px] h-[3px] rounded-full bg-border-strong" />
+                            <span>ready to upload</span>
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="text-[13px] font-bold text-text">Click to select a CSV file</span>
+                          <span className="text-[11.5px] text-muted">Drag & drop or browse · .csv only</span>
+                        </>
+                      )}
+                      <input type="file" accept=".csv" className="hidden" onChange={(e) => setCsvFile(e.target.files?.[0] || null)} />
+                    </label>
+                  </div>
+
                   {csvFile && (
-                    <div className="flex gap-2.5 mt-3.5">
+                    <div className="flex gap-2.5">
                       <Button variant="default" className="flex-1 h-11" onClick={handleCsvUpload} disabled={uploadingCsv}>
-                        {uploadingCsv ? "Uploading…" : "Upload CSV"}
+                        {uploadingCsv ? (
+                          <>
+                            <span className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+                            Uploading…
+                          </>
+                        ) : (
+                          <>
+                            <Upload size={14} weight="bold" /> Upload {csvFile.name}
+                          </>
+                        )}
                       </Button>
                       <Button variant="outline" className="h-11" onClick={() => setCsvFile(null)}>Remove</Button>
                     </div>
@@ -742,20 +838,20 @@ export default function ProductsTab() {
                 <div className="flex gap-1 shrink-0">
                   {role === "business" ? (
                     <>
-                      <button className="w-[32px] h-[32px] inline-flex items-center justify-center rounded-[9px] text-faint transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => startEditProduct(product)} title="Edit">
+                      <button className="w-[30px] h-[30px] inline-flex items-center justify-center rounded-[9px] text-faint transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => startEditProduct(product)} title="Edit">
                         <PencilSimple size={14} weight="bold" />
                       </button>
-                      <button className="w-[32px] h-[32px] inline-flex items-center justify-center rounded-[9px] text-faint transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => updateProductStatus(product.id, product.status !== "active")} title={product.status === "active" ? "Deactivate" : "Activate"}>
+                      <button className="w-[30px] h-[30px] inline-flex items-center justify-center rounded-[9px] text-faint transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => updateProductStatus(product.id, product.status !== "active")} title={product.status === "active" ? "Deactivate" : "Activate"}>
                         {product.status === "active" ? (
                           <Eye size={14} weight="bold" className="text-success" />
                         ) : (
                           <EyeSlash size={14} weight="bold" />
                         )}
                       </button>
-                      <button className="w-[32px] h-[32px] inline-flex items-center justify-center rounded-[9px] text-faint transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => loadStockLogs(product)} title="Stock History">
+                      <button className="w-[30px] h-[30px] inline-flex items-center justify-center rounded-[9px] text-faint transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => loadStockLogs(product)} title="Stock History">
                         <ClockCounterClockwise size={14} weight="bold" />
                       </button>
-                      <button className="w-[32px] h-[32px] inline-flex items-center justify-center rounded-[9px] text-danger transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => deleteProduct(product.id)} title="Delete">
+                      <button className="w-[30px] h-[30px] inline-flex items-center justify-center rounded-[9px] text-danger transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => deleteProduct(product.id)} title="Delete">
                         <Trash size={14} weight="bold" />
                       </button>
                     </>
@@ -833,17 +929,21 @@ export default function ProductsTab() {
             <div className="flex gap-2.5">
               <div className="flex-1">
                 <Label>Type</Label>
-                <select
-                  className="h-10 px-[18px] text-[13px] font-bold rounded-[var(--radius-ctrl)] inline-flex items-center justify-center gap-2 whitespace-nowrap border border-border-strong bg-surface text-text-2 transition-[background,box-shadow,transform,border-color] outline-none"
+                <Select
                   value={adjustType}
-                  onChange={(e) => { setAdjustType(e.target.value); stockValidation.validateField("adjustment_type", e.target.value); }}
+                  onValueChange={(v: string | null) => { const val = v ?? "restock"; setAdjustType(val); stockValidation.validateField("adjustment_type", val); }}
                 >
-                  <option value="restock">Restock / Add Stock</option>
-                  <option value="damaged">Damaged / Loss (−)</option>
-                  <option value="sold">Manual Sale (−)</option>
-                  <option value="returned">Customer Return (+)</option>
-                  <option value="audit_correction">Audit (+/−)</option>
-                </select>
+                  <SelectTrigger className="w-full h-10 text-[13px] font-bold">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="restock">Restock / Add Stock</SelectItem>
+                    <SelectItem value="damaged">Damaged / Loss (−)</SelectItem>
+                    <SelectItem value="sold">Manual Sale (−)</SelectItem>
+                    <SelectItem value="returned">Customer Return (+)</SelectItem>
+                    <SelectItem value="audit_correction">Audit (+/−)</SelectItem>
+                  </SelectContent>
+                </Select>
                 <FieldError error={stockValidation.errors.adjustment_type} />
               </div>
               <div className="flex-1">
@@ -857,18 +957,18 @@ export default function ProductsTab() {
                     <Minus size={12} weight="bold" />
                   </button>
                   <Input
-                    type="number"
-                    min={1}
-                    max={1000000}
+                    type="text"
+                    inputMode="numeric"
                     required
+                    placeholder="0"
                     className="h-[46px] rounded-none text-center w-full text-[13px]"
-                    value={adjustQty}
+                    value={adjustQty || ""}
                     onChange={(e) => {
-                      const n = Number(e.target.value);
-                      if (Number.isNaN(n)) return;
-                      const val = Math.min(1000000, Math.max(1, Math.floor(n)));
-                      setAdjustQty(val);
-                      stockValidation.validateField("quantity", val);
+                      if (!/^\d*$/.test(e.target.value) && e.target.value !== "") return;
+                      const n = e.target.value === "" ? 0 : Number(e.target.value);
+                      if (n > 1000000) return;
+                      setAdjustQty(n);
+                      stockValidation.validateField("quantity", n);
                     }}
                   />
                   <button

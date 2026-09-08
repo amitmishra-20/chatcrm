@@ -5,13 +5,13 @@ import {
   MagnifyingGlass,
   WifiSlash,
   CircleNotch,
-  DotsThreeVertical,
   Chats,
   ArrowLeft,
   CaretUp,
   CaretDown,
   WhatsappLogo,
-} from "@phosphor-icons/react";
+  Storefront,
+} from "@/components/hero-icons";
 import { cn } from "@/lib/utils";
 import { apiUrl } from "@/lib/api";
 
@@ -27,7 +27,9 @@ export type ChatHeaderProps = {
   onToggleConversationsSidebar?: () => void;
   onZoomDp?: (url: string, name: string) => void;
   onSearchToggle: () => void;
-  onToggleRecords?: () => void;
+  onToggleProfile?: () => void;
+  onToggleShop?: () => void;
+  showShop?: boolean;
   searchOpen: boolean;
   searchQuery?: string;
   onSearchQueryChange?: (v: string) => void;
@@ -50,7 +52,9 @@ export function ChatHeader({
   onToggleConversationsSidebar,
   onZoomDp,
   onSearchToggle,
-  onToggleRecords,
+  onToggleProfile,
+  onToggleShop,
+  showShop,
   searchOpen,
   searchQuery = "",
   onSearchQueryChange,
@@ -145,8 +149,8 @@ export function ChatHeader({
         <div className="relative shrink-0">
           <div
             role="button"
-            tabIndex={peerPhoto ? 0 : -1}
-            aria-label={peerPhoto ? `View ${peerName}'s profile picture` : undefined}
+            tabIndex={0}
+            aria-label={peerPhoto ? `Open ${peerName}'s profile` : undefined}
             className={cn(
               "w-[38px] h-[38px] rounded-full flex items-center justify-center font-extrabold text-[12.5px] text-white shrink-0 [--tw-ring-color:rgba(194,65,12,.2)]",
               peerPhoto
@@ -154,14 +158,14 @@ export function ChatHeader({
                 : "bg-[var(--primary)]"
             )}
             onClick={() => {
-              if (peerPhoto && onZoomDp) {
-                onZoomDp(getImgUrl(peerPhoto), peerName);
+              if (onToggleProfile) {
+                onToggleProfile();
               }
             }}
             onKeyDown={(e) => {
-              if (peerPhoto && (e.key === "Enter" || e.key === " ") && onZoomDp) {
+              if ((e.key === "Enter" || e.key === " ") && onToggleProfile) {
                 e.preventDefault();
-                onZoomDp(getImgUrl(peerPhoto), peerName);
+                onToggleProfile();
               }
             }}
           >
@@ -187,6 +191,16 @@ export function ChatHeader({
         </div>
 
         <div className="flex min-w-0 items-center gap-1 ml-auto shrink-0">
+          {showShop && onToggleShop && (
+            <button
+              className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center text-muted shrink-0 transition-[background,color] hover:bg-surface-2 hover:text-text"
+              onClick={onToggleShop}
+              aria-label="Shop"
+              title="Shop"
+            >
+              <Storefront size={20} />
+            </button>
+          )}
           <button
             className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center text-muted shrink-0 transition-[background,color] hover:bg-success hover:text-white bg-success-soft text-success border border-[rgba(5,150,105,0.2)] disabled:opacity-45 disabled:pointer-events-none"
             disabled={!hasValidMobile}
@@ -209,16 +223,6 @@ export function ChatHeader({
           >
             <MagnifyingGlass size={20} />
           </button>
-          {onToggleRecords && (
-            <button
-              className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center text-muted shrink-0 transition-[background,color] hover:bg-surface-2 hover:text-text"
-              aria-label="More options"
-              onClick={onToggleRecords}
-              title="Records & actions"
-            >
-              <DotsThreeVertical size={20} />
-            </button>
-          )}
         </div>
       </div>
 

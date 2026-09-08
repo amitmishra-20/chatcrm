@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Chats, Database, Folder, Gear, Shield, SignOut, SquaresFour, Users, WarningCircle } from "@phosphor-icons/react";
+import { Chats, Database, Folder, Gear, Shield, SignOut, SquaresFour, Users, WarningCircle } from "@/components/hero-icons";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";

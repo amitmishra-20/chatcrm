@@ -44,7 +44,7 @@ async function renderD(over?: Partial<Parameters<typeof useAppData>[0]>, passes 
 }
 
 describe("polling cadence (replaces old useDataPoller suite)", () => {
-  it("refetches on the 4s interval while mounted", async () => {
+  it("refetches on the 30s reconciliation interval while mounted", async () => {
     vi.useFakeTimers();
     try {
       let hits = 0;
@@ -56,7 +56,7 @@ describe("polling cadence (replaces old useDataPoller suite)", () => {
       const before = hits;
 
       await act(async () => {
-        await vitestVi.advanceTimersByTimeAsync(8500);
+        await vitestVi.advanceTimersByTimeAsync(65_000);
       });
       expect(hits).toBeGreaterThanOrEqual(before + 2);
     } finally {
