@@ -61,16 +61,18 @@ self.addEventListener('push', (event) => {
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
-      let isActivelyViewingSameChat = false;
+      let isActivelyViewingChatOnScreen = false;
 
       for (const client of windowClients) {
-        const isFocusedAndVisible = client.focused || client.visibilityState === 'visible';
-        if (isFocusedAndVisible) {
+        const isFocused = client.focused;
+        const isVisible = client.visibilityState === 'visible';
+        if (isVisible) {
           try {
             const clientUrl = new URL(client.url);
+            const isChatPath = clientUrl.pathname.includes('/chat') || clientUrl.pathname === '/';
             const currentConvId = clientUrl.searchParams.get('conversation_id');
-            if (data.conversation_id && String(currentConvId) === String(data.conversation_id)) {
-              isActivelyViewingSameChat = true;
+            if (isChatPath && (isFocused || String(currentConvId) === String(data.conversation_id))) {
+              isActivelyViewingChatOnScreen = true;
               break;
             }
           } catch (e) {}
@@ -85,12 +87,12 @@ self.addEventListener('push', (event) => {
         });
       });
 
-      // If user is actively staring at this exact chat room in a focused, visible tab, suppress native OS bar notification
-      if (isActivelyViewingSameChat) {
+      // If user is actively on the chat page with ChatCRM on screen, suppress native OS bar notification
+      if (isActivelyViewingChatOnScreen) {
         return;
       }
 
-      // If user is on another tab, another chat, backgrounded, phone locked, or PWA in background -> trigger native system bar notification
+      // If user does not have ChatCRM on screen (another tab, backgrounded, phone locked, or PWA in background) -> trigger native system bar notification
       return self.registration.showNotification(title, notificationOptions);
     })
   );

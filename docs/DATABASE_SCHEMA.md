@@ -1,6 +1,6 @@
 # 🗄️ ChatCRM Database Schema Reference
 
-> **Auto-generated and Synchronized**: `2026-09-08 18:33:20 UTC`  
+> **Auto-generated and Synchronized**: `2026-09-08 18:50:18 UTC`  
 > This document reflects the exact SQLAlchemy models defined in `backend/app/models.py`.
 
 ---

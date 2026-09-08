@@ -312,9 +312,37 @@ export function useWebSocket(options: UseWebSocketOptions) {
             }
           } catch { }
 
-          if (document.hidden || activeTabRef.current !== "chat" || selectedConversation !== msg.conversation_id) {
-            const conv = conversations.find((c) => c.conversation_id === msg.conversation_id);
-            const senderName = conv ? (conv.peer_business_name || conv.peer_name || conv.peer_email || "Partner") : "Partner";
+          const conv = conversations.find((c) => c.conversation_id === msg.conversation_id);
+          const senderName = conv ? (conv.peer_business_name || conv.peer_name || conv.peer_email || "Partner") : "Partner";
+
+          const isChatCrmOnScreen =
+            typeof document !== "undefined" &&
+            !document.hidden &&
+            (typeof document.hasFocus === "function" ? document.hasFocus() : true);
+
+          const isChatTab = activeTabRef.current === "chat";
+          const isCurrentRoom =
+            selectedConversation !== null &&
+            Number(selectedConversation) === Number(msg.conversation_id);
+
+          if (isChatTab) {
+            // When in the chat page, notification should ONLY come to the screen if we don't have ChatCRM on screen
+            if (!isChatCrmOnScreen) {
+              notifyBrowserRef.current("New Chat Message", `New message from ${senderName}: ${textToShow}`);
+            }
+            // In-app toast is only shown for background conversations, not the active room
+            if (!isCurrentRoom) {
+              triggerNotificationToast({
+                id: String(msg.id),
+                conversation_id: msg.conversation_id,
+                sender_name: senderName,
+                sender_avatar: conv?.peer_profile_photo_url,
+                message_preview: textToShow,
+                timestamp: msg.created_at || new Date().toISOString(),
+              });
+            }
+          } else {
+            // When not in the chat page (e.g. quotations, orders, dashboard):
             notifyBrowserRef.current("New Chat Message", `New message from ${senderName}: ${textToShow}`);
             triggerNotificationToast({
               id: String(msg.id),
