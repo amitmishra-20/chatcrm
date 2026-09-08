@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import { apiRequest, apiUrl } from "@/lib/api";
 import { AuthContext, type AuthContextValue } from "@/contexts/AuthContext";
@@ -48,6 +48,7 @@ import { useSales } from "@/hooks/useSales";
 // here would be a no-op. To get true re-render isolation: wrap handlers in
 // useCallback inside each hook first, then memoize these values.
 export default function AppProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
   const router = useRouter();
   const pathname = usePathname();
 

@@ -1,3 +1,4 @@
+import json
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -8,7 +9,7 @@ from sqlalchemy.pool import StaticPool
 from app.main import app
 from app.database import Base, get_db
 from app.deps import get_current_user
-from app.models import User, Product, Conversation, Quotation, QuotationNegotiation, UserRole
+from app.models import User, Product, Conversation, Quotation, QuotationNegotiation, UserRole, Message
 from app.security import hash_password
 
 # Test Database configuration using in-memory SQLite
@@ -393,5 +394,110 @@ def test_quotation_creation_generates_chat_message_and_calculates_tax(client: Te
     assert parsed_content["type"] == "quotation"
     assert parsed_content["quotation_id"] == data["quotation_id"]
     assert parsed_content["total_value"] == 442.0
+
+
+def test_quotation_message_updated_in_place(client: TestClient, session: Session):
+    biz = User(
+        user_id="q_biz_2",
+        first_name="QBiz",
+        last_name="Owner",
+        email="qbiz2@test.local",
+        mobile_number="9998887711",
+        password_hash=hash_password("password"),
+        role=UserRole.BUSINESS.value,
+        is_active=True,
+    )
+    cust = User(
+        user_id="q_cust_2",
+        first_name="QCust",
+        last_name="Buyer",
+        email="qcust2@test.local",
+        mobile_number="9998887722",
+        password_hash=hash_password("password"),
+        role=UserRole.CUSTOMER.value,
+        is_active=True,
+    )
+    session.add_all([biz, cust])
+    session.commit()
+
+    prod = Product(
+        product_id="PROD-WIDGET-1",
+        business_id=biz.id,
+        name="Widget",
+        category="General",
+        unit_price=100.0,
+        available_quantity=20,
+        status="active",
+        description="Widget item",
+        sku_code="SKU-WIDGET-1",
+        tax_percentage=0.0,
+    )
+    session.add(prod)
+    session.commit()
+
+    from app.deps import get_current_user
+    app.dependency_overrides[get_current_user] = lambda: biz
+
+    # 1. Business creates quotation -> 1 message in conversation
+    res = client.post(
+        "/quotations",
+        json={
+            "customer_id": cust.id,
+            "items": [{"product_id": prod.id, "quantity": 1}],
+            "discount": 0.0,
+            "shipping_charges": 0.0,
+            "validity_date": "2026-12-31",
+        },
+    )
+    assert res.status_code == 200
+    q_data = res.json()
+    q_id = q_data["quotation_id"]
+    conv_id = q_data["conversation_id"]
+
+    messages_1 = session.query(Message).filter(Message.conversation_id == conv_id).all()
+    assert len(messages_1) == 1
+    original_msg_id = messages_1[0].id
+
+    # 2. Customer negotiates / counter-offers -> should update the SAME message in place
+    app.dependency_overrides[get_current_user] = lambda: cust
+    res_neg = client.post(
+        f"/quotations/{q_id}/respond",
+        json={"action": "counter_offer", "proposed_amount": 80.0, "negotiation_comment": "Discount please"},
+    )
+    assert res_neg.status_code == 200
+
+    messages_2 = session.query(Message).filter(Message.conversation_id == conv_id).all()
+    assert len(messages_2) == 1, "There should still be only 1 message, updated in place"
+    assert messages_2[0].id == original_msg_id
+    parsed_2 = json.loads(messages_2[0].content)
+    assert parsed_2["event"] == "counter_offer"
+    assert parsed_2["proposed_amount"] == 80.0
+
+    # 3. Customer accepts quotation -> should update the SAME message in place
+    res_accept = client.post(
+        f"/quotations/{q_id}/respond",
+        json={"action": "accept"},
+    )
+    assert res_accept.status_code == 200
+
+    messages_3 = session.query(Message).filter(Message.conversation_id == conv_id).all()
+    assert len(messages_3) == 1
+    assert messages_3[0].id == original_msg_id
+    parsed_3 = json.loads(messages_3[0].content)
+    assert parsed_3["event"] == "quotation_accepted"
+
+    # 4. Customer confirms order -> should update the SAME message in place
+    res_order = client.post(
+        f"/quotations/{q_id}/confirm-order",
+        json={"delivery_address": "123 Main St, Springfield"},
+    )
+    assert res_order.status_code == 200
+
+    messages_4 = session.query(Message).filter(Message.conversation_id == conv_id).all()
+    assert len(messages_4) == 1
+    assert messages_4[0].id == original_msg_id
+    parsed_4 = json.loads(messages_4[0].content)
+    assert parsed_4["event"] == "order_confirmed"
+
 
 

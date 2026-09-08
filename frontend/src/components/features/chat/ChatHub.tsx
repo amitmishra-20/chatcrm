@@ -226,6 +226,8 @@ export default function ChatHub({
   // Sync and filter messages
   useEffect(() => {
     const processed: MessageView[] = [];
+    const quotationIndexMap = new Map<number, number>();
+
     propMessages.forEach((msg) => {
       let parsed: ParsedMessage = { text: msg.content, type: msg.message_type || "text", reactions: {}, quotation_id: 0, quotation_number: "", invoice_number: "" };
       if (msg.message_type === "quotation" || msg.message_type === "quotation_update") {
@@ -258,6 +260,26 @@ export default function ChatHub({
         !msg.content.startsWith("__reaction__:") &&
         !isChatHeartbeatContent(msg.content)
       ) {
+        const qId = parsed.quotation_id ? Number(parsed.quotation_id) : 0;
+        if (parsed.type === "quotation" && qId > 0) {
+          if (quotationIndexMap.has(qId)) {
+            const existingIdx = quotationIndexMap.get(qId)!;
+            // Update existing quotation entry in place so quotation card is never duplicated
+            processed[existingIdx] = {
+              ...processed[existingIdx],
+              ...msg,
+              id: processed[existingIdx].id,
+              content: msg.content,
+              parsed: {
+                ...processed[existingIdx].parsed,
+                ...parsed,
+              },
+            };
+            return;
+          }
+          quotationIndexMap.set(qId, processed.length);
+        }
+
         processed.push({
           ...msg,
           parsed,

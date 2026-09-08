@@ -243,13 +243,45 @@ export function useWebSocket(options: UseWebSocketOptions) {
 
         const isSystemMsg = msg.content === "__typing__" || msg.content === "__stop_typing__" || msg.content?.startsWith("__seen__:") || msg.content?.startsWith("__delete__:");
 
+        const extractQuotationId = (item: any): number | null => {
+          if (!item) return null;
+          if (item.quotation_id) return Number(item.quotation_id);
+          if (item.parsed?.quotation_id) return Number(item.parsed.quotation_id);
+          if (typeof item.content === "string") {
+            const trimmed = item.content.trim();
+            if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+              try {
+                const p = JSON.parse(trimmed);
+                if (p.quotation_id) return Number(p.quotation_id);
+              } catch {}
+            }
+          }
+          return null;
+        };
+
+        const incomingQId =
+          msg.message_type === "quotation" || msg.message_type === "quotation_update"
+            ? extractQuotationId(msg)
+            : null;
+
         setMessages((prev) => {
           const isSelfMsg = msg.sender_id === currentUser?.id;
           let matched = false;
           let next = prev.map((m) => {
             if (isSelfMsg && m.isSending && m.content === msg.content && !matched) {
               matched = true;
-              return msg;
+              return { ...m, ...msg, isSending: false };
+            }
+            if (m.id === msg.id && !matched) {
+              matched = true;
+              return { ...m, ...msg, isSending: false };
+            }
+            if (incomingQId && !matched) {
+              const mQId = extractQuotationId(m);
+              if (mQId === incomingQId) {
+                matched = true;
+                return { ...m, ...msg, id: m.id || msg.id, isSending: false };
+              }
             }
             return m;
           });
@@ -260,7 +292,7 @@ export function useWebSocket(options: UseWebSocketOptions) {
           return next;
         });
 
-        if (msg.message_type === "quotation_update") {
+        if (msg.message_type === "quotation_update" || msg.message_type === "quotation") {
           authedLoadRef.current();
         }
 

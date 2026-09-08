@@ -140,58 +140,89 @@ def _share_quotation_event(
 
     receiver_id = quotation.customer_id if sender_id == quotation.business_id else quotation.business_id
     payload = {
+        "type": "quotation",
         "event": event_type,
         "quotation_id": quotation.id,
         "quotation_number": quotation.quotation_number,
         "status": quotation.status,
         "total_value": quotation.total_value,
+        "validity_date": quotation.validity_date,
         "note": note,
     }
     if extra:
         payload.update(extra)
 
-    db.add(
-        Message(
+    # Search for any existing message for this quotation in the conversation
+    existing_messages = (
+        db.query(Message)
+        .filter(
+            Message.conversation_id == conversation.id,
+            Message.message_type.in_(["quotation", "quotation_update"]),
+        )
+        .order_by(Message.id.asc())
+        .all()
+    )
+    target_msg = None
+    for m in existing_messages:
+        try:
+            m_data = json.loads(m.content)
+            if m_data.get("quotation_id") == quotation.id:
+                if target_msg is None:
+                    target_msg = m
+                else:
+                    # Clean up past duplicate rows in DB so only 1 exists
+                    db.delete(m)
+        except Exception:
+            pass
+
+    if target_msg:
+        try:
+            existing_data = json.loads(target_msg.content)
+        except Exception:
+            existing_data = {}
+        existing_data.update(payload)
+        target_msg.content = json.dumps(existing_data)
+        target_msg.message_type = "quotation"
+        msg = target_msg
+    else:
+        msg = Message(
             conversation_id=conversation.id,
             sender_id=sender_id,
             receiver_id=receiver_id,
-            message_type="quotation_update",
+            message_type="quotation",
             content=json.dumps(payload),
             created_at=datetime.utcnow(),
         )
-    )
+        db.add(msg)
     db.flush()
 
-    # Find the inserted message to get its auto-generated details
-    msg = db.query(Message).filter(Message.conversation_id == conversation.id).order_by(Message.id.desc()).first()
-    if msg:
-        import asyncio
-        from app.routers.chat import manager
-        payload_ws = {
-            "id": msg.id,
-            "conversation_id": conversation.id,
-            "sender_id": sender_id,
-            "receiver_id": receiver_id,
-            "content": json.dumps(payload),
-            "message_type": "quotation_update",
-            "status": "sent",
-            "delivered_at": None,
-            "read_at": None,
-            "created_at": msg.created_at.isoformat(),
-        }
+    import asyncio
+    from app.routers.chat import manager
+    payload_ws = {
+        "id": msg.id,
+        "conversation_id": conversation.id,
+        "sender_id": msg.sender_id,
+        "receiver_id": msg.receiver_id,
+        "content": msg.content,
+        "message_type": "quotation",
+        "status": msg.status or "sent",
+        "delivered_at": msg.delivered_at.isoformat() if msg.delivered_at else None,
+        "read_at": msg.read_at.isoformat() if msg.read_at else None,
+        "created_at": msg.created_at.isoformat(),
+    }
+    try:
+        loop = asyncio.get_running_loop()
+        if loop.is_running():
+            loop.create_task(manager.broadcast(conversation.id, payload_ws))
+        else:
+            asyncio.run(manager.broadcast(conversation.id, payload_ws))
+    except RuntimeError:
         try:
-            loop = asyncio.get_running_loop()
-            if loop.is_running():
-                loop.create_task(manager.broadcast(conversation.id, payload_ws))
-            else:
-                asyncio.run(manager.broadcast(conversation.id, payload_ws))
-        except RuntimeError:
-            try:
-                asyncio.run(manager.broadcast(conversation.id, payload_ws))
-            except Exception:
-                pass
+            asyncio.run(manager.broadcast(conversation.id, payload_ws))
         except Exception:
             pass
+    except Exception:
+        pass
 
 
 @router.post("")
