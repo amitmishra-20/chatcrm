@@ -26,13 +26,14 @@ import { useProfileContext } from "@/contexts/ProfileContext";
 import { apiUrl } from "@/lib/api";
 import { useUIStore } from "@/stores/uiStore";
 import { AppearanceControls } from "@/components/features/shell/AppearanceControls";
+import { CurrencyField } from "@/components/features/profile/CurrencyField";
 
 type SettingsTab = "account" | "business" | "notifications" | "appearance";
 
 const NAV_ITEMS: { id: SettingsTab; icon: typeof User; label: string; businessOnly?: boolean }[] = [
   { id: "account", icon: User, label: "Account" },
   { id: "business", icon: Storefront, label: "Business", businessOnly: true },
-  { id: "notifications", icon: Bell, label: "Notifications" },
+  { id: "notifications", icon: Bell, label: "Preferences" },
   { id: "appearance", icon: Palette, label: "Appearance" },
 ];
 
@@ -353,26 +354,31 @@ export default function ProfileTab() {
             </>
           )}
 
-          {/* ─── NOTIFICATIONS TAB ─── */}
+          {/* ─── PREFERENCES TAB ─── */}
           {activeTab === "notifications" && (
             <>
-              <TabHeader title="Notifications" sub="System preferences for your workspace." />
-              <div className="max-w-[440px]">
-                <Label>Preferred timezone</Label>
-                <Select value={timezone} onValueChange={(v: string | null) => handleTimezoneChange(v ?? "")}>
-                  <SelectTrigger className="w-full h-10 text-[13.5px] mt-2">
-                    <SelectValue placeholder="Select timezone…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {allTimezones.map((tz) => (
-                      <SelectItem key={tz} value={tz}>{tz}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-muted text-xs mt-2">
-                  Dates and times in the application will be adjusted to your
-                  preference.
-                </p>
+              <TabHeader title="Preferences" sub="How times and amounts are shown to you." />
+              <div className="max-w-[600px]">
+                <div className="flex items-center justify-between gap-8 border-b border-border pb-6 max-[821px]:flex-col max-[821px]:items-start max-[821px]:gap-3">
+                  <div>
+                    <p className="text-text text-[14px] font-bold">Timezone</p>
+                    <p className="text-muted text-[12.5px] mt-0.5">
+                      Dates and times in the application will be adjusted to your
+                      preference.
+                    </p>
+                  </div>
+                  <Select value={timezone} onValueChange={(v: string | null) => handleTimezoneChange(v ?? "")}>
+                    <SelectTrigger className="w-[200px] shrink-0 text-[13.5px] max-[821px]:w-full">
+                      <SelectValue placeholder="Select timezone…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {allTimezones.map((tz) => (
+                        <SelectItem key={tz} value={tz}>{tz}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <CurrencyField variant={isBusiness ? "base" : "display"} />
               </div>
             </>
           )}

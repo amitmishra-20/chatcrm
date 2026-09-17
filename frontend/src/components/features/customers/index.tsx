@@ -12,19 +12,19 @@ import {
   UserPlus,
   ShoppingBag,
   Receipt,
-  MagnifyingGlass,
   ArrowLeft,
   Phone,
   EnvelopeSimple,
   ChatCircle,
   Check,
-  PencilSimple,
   TrendDown,
+  CaretRight,
 } from "@/components/hero-icons";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { formatLastMessagePreview } from "@/lib/helpers";
+import { ListToolbar } from "@/components/ui/list-toolbar";
+import { DetailSheet } from "@/components/ui/detail-sheet";
+import { formatLastMessagePreview, getDisplayCurrency } from "@/lib/helpers";
 
 type Tier = "VIP" | "Repeat" | "New";
 
@@ -68,8 +68,19 @@ function tierChip(tier: Tier, extra?: string) {
 }
 
 function formatCurrency(n: number) {
-  if (n >= 1000) return `$${(n / 1000).toFixed(1)}k`;
-  return `$${n.toFixed(0)}`;
+  if (n >= 1000) {
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: getDisplayCurrency(),
+      notation: "compact",
+      maximumFractionDigits: 1,
+    }).format(n);
+  }
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: getDisplayCurrency(),
+    maximumFractionDigits: 0,
+  }).format(n || 0);
 }
 
 function timeAgo(dateStr?: string) {
@@ -102,6 +113,7 @@ export default function CustomerList() {
   const [filter, setFilter] = useState<"All" | Tier>("All");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [detailCustomer, setDetailCustomer] = useState<CustomerRow | null>(null);
 
   const customers = useMemo<CustomerRow[]>(() => {
     if (!currentUser) return [];
@@ -209,6 +221,16 @@ export default function CustomerList() {
     return conversations.filter((c) => c.peer_id === selectedCustomer.id);
   }, [conversations, selectedCustomer]);
 
+  const detailOrders = useMemo(
+    () => (detailCustomer ? orders.filter((o) => o.customer_id === detailCustomer.id) : []),
+    [orders, detailCustomer]
+  );
+
+  const detailConvos = useMemo(
+    () => (detailCustomer ? conversations.filter((c) => c.peer_id === detailCustomer.id) : []),
+    [conversations, detailCustomer]
+  );
+
   if (selectedCustomer) {
     const conv = customerConversations[0];
 
@@ -220,90 +242,85 @@ export default function CustomerList() {
           className="mb-3.5"
           onClick={() => setSelectedId(null)}
         >
-          <ArrowLeft weight="regular" />
+          <ArrowLeft weight="regular" size={16} />
           All customers
         </Button>
 
-        <div className="bg-surface border border-border rounded-[16px] shadow-sm grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 p-5 md:flex md:items-start md:gap-5 md:p-6">
+        <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6 flex items-start gap-5 max-lg:flex-col">
           <span
             className={cn(
-              "inline-flex items-center justify-center rounded-full text-white text-[13px] font-bold shrink-0 w-9 h-9 !w-[52px] !h-[52px] !text-[16px] md:!w-[64px] md:!h-[64px] md:!text-[20px]",
-              selectedCustomer.online && "relative after:content-[''] after:absolute after:bottom-0 after:right-0 after:w-2.5 after:h-2.5 after:rounded-full after:bg-[#1FAA59] after:border-2 after:border-surface"
+              "inline-flex items-center justify-center rounded-full text-white text-[20px] font-bold shrink-0 w-[64px] h-[64px]",
+              selectedCustomer.online && "relative after:content-[''] after:absolute after:bottom-0 after:right-0 after:w-3 after:h-3 after:rounded-full after:bg-[#1FAA59] after:border-2 after:border-surface"
             )}
             style={{ background: selectedCustomer.avatarColor }}
           >
             {selectedCustomer.initials}
           </span>
 
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap md:gap-3">
-              <h2 className="font-[family-name:var(--font-head)] text-[19px] tracking-tight min-w-0 truncate md:text-[22px]">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-3 flex-wrap">
+              <h2 className="font-[family-name:var(--font-head)] text-[22px] tracking-tight min-w-0 truncate">
                 {selectedCustomer.name}
               </h2>
               {tierChip(selectedCustomer.tier, selectedCustomer.orders > 5 ? "Repeat buyer" : selectedCustomer.orders > 0 ? "Active buyer" : "New lead")}
             </div>
-          </div>
-
-          <div className="col-span-2 md:col-span-1 flex flex-wrap items-center gap-x-[18px] gap-y-2 text-muted text-[12.5px] border-t border-border pt-3.5 md:flex-1 md:min-w-0 md:border-t-0 md:border-l md:border-border md:pt-0 md:pl-5">
-            {selectedCustomer.phone && (
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-3 text-muted text-[12.5px]">
+              {selectedCustomer.phone && (
+                <span className="flex items-center gap-1.5">
+                  <Phone weight="regular" size={14} className="shrink-0" />
+                  <span className="font-[family-name:var(--font-mono)]">{selectedCustomer.phone}</span>
+                </span>
+              )}
+              {selectedCustomer.email && (
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <EnvelopeSimple weight="regular" size={14} className="shrink-0" />
+                  <span className="truncate">{selectedCustomer.email}</span>
+                </span>
+              )}
               <span className="flex items-center gap-1.5">
-                <Phone weight="regular" />
-                <span className="font-[family-name:var(--font-mono)]">{selectedCustomer.phone}</span>
+                <ChatCircle weight="regular" size={14} className="shrink-0" style={{ color: "#1FAA59" }} />
+                WhatsApp customer
               </span>
-            )}
-            {selectedCustomer.email && (
-              <span className="flex min-w-0 items-center gap-1.5">
-                <EnvelopeSimple weight="regular" className="shrink-0" />
-                <span className="truncate">{selectedCustomer.email}</span>
-              </span>
-            )}
-            <span className="flex items-center gap-1.5">
-              <ChatCircle weight="regular" style={{ color: "#1FAA59" }} />
-              WhatsApp customer
-            </span>
+            </div>
           </div>
 
-          <div className="col-span-2 md:col-span-1 flex items-center gap-2.5 w-full md:w-auto md:ml-auto md:shrink-0 md:mt-1">
+          <div className="flex items-center gap-2.5 shrink-0 max-lg:w-full">
             {conv && (
               <Button
                 variant="default"
                 size="sm"
-                className="flex-1 md:flex-none"
+                className="flex-1 lg:flex-none"
                 onClick={() => {
                   setSelectedConversation(conv.conversation_id);
                   router.push("/chat");
                 }}
               >
-                <ChatCircle weight="regular" />
+                <ChatCircle weight="regular" size={16} />
                 Message
               </Button>
             )}
-            <Button variant="outline" size="sm" className="flex-1 md:flex-none">
-              <PencilSimple weight="regular" />
-              Edit
-            </Button>
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-5 max-xl:grid-cols-[1fr_1fr] max-lg:grid-cols-2 [&>div]:max-sm:p-4 max-sm:gap-3 mt-5">
-          <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6 relative overflow-hidden max-lg:col-span-2"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
+        <div className="grid grid-cols-3 gap-5 mt-5">
+          <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6">
             <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted">Total orders</div>
-            <div className="font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums text-[26px] mt-1.5 max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{selectedCustomer.orders}</div>
-            </div><p className="text-muted text-xs mt-1.5">{selectedCustomer.orders ? "across the account" : "no orders yet"}</p>
+            <div className="font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums text-[26px]">{selectedCustomer.orders}</div>
+            <p className="text-muted text-xs mt-1.5">{selectedCustomer.orders ? "across the account" : "no orders yet"}</p>
           </div>
-          <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6 relative overflow-hidden"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
+          <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6">
             <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted">Lifetime value</div>
-            <div className="font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums text-[26px] mt-1.5 max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{formatCurrency(selectedCustomer.spent)}</div>
-            </div><p className="text-muted text-xs mt-1.5">total from all orders</p>
+            <div className="font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums text-[26px]">{formatCurrency(selectedCustomer.spent)}</div>
+            <p className="text-muted text-xs mt-1.5">total from all orders</p>
           </div>
-          <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6 relative overflow-hidden"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
+          <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6">
             <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted">Last order</div>
-            <div className="font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums text-[26px] mt-1.5 max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{selectedCustomer.lastOrderLabel}</div>
-            </div><p className="text-muted text-xs mt-1.5">
+            <div className="font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums text-[26px]">{selectedCustomer.lastOrderLabel}</div>
+            <p className="text-muted text-xs mt-1.5">
               {selectedCustomer.orders > 0 ? (
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-success"><TrendUp weight="regular" />Active buyer</span>
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-success"><TrendUp weight="regular" size={14} />Active buyer</span>
               ) : (
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-danger"><TrendDown weight="regular" />No purchases yet</span>
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-danger"><TrendDown weight="regular" size={14} />No purchases yet</span>
               )}
             </p>
           </div>
@@ -321,7 +338,7 @@ export default function CustomerList() {
               ) : customerOrders.slice(0, 5).map((o) => (
                 <div className="flex items-center gap-3 py-[13px] border-t border-border/50 last:border-0" key={o.id}>
                   <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-success-soft text-success">
-                    <Check weight="regular" />
+                    <Check weight="regular" size={18} />
                   </span>
                   <div className="flex-1">
                     <b className="font-[family-name:var(--font-mono)] text-[12.5px]">{o.order_id || o.order_code || `ORD-${o.id}`}</b>
@@ -390,13 +407,13 @@ export default function CustomerList() {
 
   return (
     <div id="cust-list">
-      <div className="grid grid-cols-[1.35fr_1fr_1fr] gap-5 max-xl:grid-cols-[1fr_1fr] max-lg:grid-cols-2 [&>div]:max-sm:p-4 max-sm:gap-3">
+      <div className="grid grid-cols-4 gap-5 max-lg:grid-cols-2 [&>div]:max-sm:p-4 max-sm:gap-3">
         <div className="bg-surface border border-border rounded-[16px] shadow-sm p-6 relative overflow-hidden"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
           <div className="flex justify-between items-center">
               <span className="w-[38px] h-[38px] rounded-[11px] flex items-center justify-center shrink-0 text-[16px] max-sm:w-[32px] max-sm:h-[32px] max-sm:rounded-[9px] max-sm:text-[14px] bg-primary-soft text-primary">
               <UserCircle weight="regular" />
             </span>
-            <span className="text-[11px] font-bold text-success"><TrendUp weight="regular" />+{counts.all > 0 ? Math.round((newThisMonth / counts.all) * 100) : 0}%</span>
+            <span className="text-[11px] font-bold text-success"><TrendUp weight="regular" size={14} />+{counts.all > 0 ? Math.round((newThisMonth / counts.all) * 100) : 0}%</span>
           </div>
           <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">Total customers</div>
           <div className="font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums text-[26px] mt-1.5 max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{counts.all.toLocaleString()}</div>
@@ -434,23 +451,20 @@ export default function CustomerList() {
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3 mt-5 mb-5 max-sm:flex-col max-sm:items-stretch">
-        <div className="inline-flex bg-surface-2 rounded-full p-[3px] gap-0.5 max-w-full overflow-x-auto [scrollbar-width:none] shrink-0">
-          <button className={cn("px-[14px] py-[6px] text-xs font-bold rounded-full transition-colors whitespace-nowrap", filter === "All" ? "bg-surface shadow-sm text-text" : "text-muted hover:text-text")} onClick={() => setFilter("All")}>All <b>{counts.all}</b></button>
-          <button className={cn("px-[14px] py-[6px] text-xs font-bold rounded-full transition-colors whitespace-nowrap", filter === "VIP" ? "bg-surface shadow-sm text-text" : "text-muted hover:text-text")} onClick={() => setFilter("VIP")}>VIP <b>{counts.vip}</b></button>
-          <button className={cn("px-[14px] py-[6px] text-xs font-bold rounded-full transition-colors whitespace-nowrap", filter === "Repeat" ? "bg-surface shadow-sm text-text" : "text-muted hover:text-text")} onClick={() => setFilter("Repeat")}>Repeat <b>{counts.repeat}</b></button>
-          <button className={cn("px-[14px] py-[6px] text-xs font-bold rounded-full transition-colors whitespace-nowrap", filter === "New" ? "bg-surface shadow-sm text-text" : "text-muted hover:text-text")} onClick={() => setFilter("New")}>New <b>{counts.new}</b></button>
-        </div>
-        <div className="relative flex items-center flex-1 min-w-0">
-          <MagnifyingGlass weight="regular" className="absolute left-3 text-muted pointer-events-none" />
-          <Input
-            className="w-full border border-border-strong bg-surface rounded-[10px] py-[0.6rem] px-[0.8rem] text-text text-[13.5px] focus:outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)] placeholder:text-faint h-10 pl-[38px]"
-            placeholder="Search customers\u2026"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
-      </div>
+      <ListToolbar
+        className="mt-5 mb-5"
+        query={query}
+        onQueryChange={setQuery}
+        placeholder="Search customers…"
+        value={filter}
+        onValueChange={setFilter}
+        filters={[
+          { key: "All", label: "All", count: counts.all },
+          { key: "VIP", label: "VIP", count: counts.vip },
+          { key: "Repeat", label: "Repeat", count: counts.repeat },
+          { key: "New", label: "New", count: counts.new },
+        ]}
+      />
 
       <div className="hidden md:block bg-surface border border-border rounded-[16px] shadow-sm">
         <div className="overflow-x-auto">
@@ -501,8 +515,8 @@ export default function CustomerList() {
           filtered.map((c) => (
             <div
               key={c.id}
-              className="bg-surface border border-border rounded-[16px] p-[14px] shadow-sm"
-              onClick={() => setSelectedId(c.id)}
+              className="bg-surface border border-border rounded-[16px] p-[14px] shadow-sm active:scale-[0.99] transition-transform"
+              onClick={() => setDetailCustomer(c)}
             >
               <div className="flex items-center gap-3">
                 <span className="inline-flex items-center justify-center rounded-full text-white text-[13px] font-bold shrink-0 w-10 h-10" style={{ background: c.avatarColor }}>{c.initials}</span>
@@ -510,7 +524,10 @@ export default function CustomerList() {
                   <div className="font-bold text-[13.5px] truncate">{c.name}</div>
                   {c.email && <div className="text-faint text-[11.5px] mt-px truncate">{c.email}</div>}
                 </div>
-                {tierChip(c.tier)}
+                <span className="ml-auto flex items-center gap-1 shrink-0">
+                  {tierChip(c.tier)}
+                  <CaretRight size={16} weight="bold" className="text-faint" />
+                </span>
               </div>
               <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-border/70 text-[12px]">
                 <span className="text-muted">
@@ -522,6 +539,109 @@ export default function CustomerList() {
             </div>
           ))
         )}
+      </div>
+
+      {/* ── Mobile Detail Sheet ── */}
+      <div className="md:hidden">
+        <DetailSheet
+          open={!!detailCustomer}
+          onOpenChange={(open) => { if (!open) setDetailCustomer(null); }}
+          title={detailCustomer?.name}
+          subtitle={detailCustomer ? `${detailCustomer.tier}${detailCustomer.email ? ` · ${detailCustomer.email}` : ""}` : ""}
+          media={
+            detailCustomer && (
+              <span className="h-full w-full flex items-center justify-center" style={{ background: detailCustomer.avatarColor }}>
+                {detailCustomer.initials}
+              </span>
+            )
+          }
+          priceBanner={
+            detailCustomer ? (
+              <>
+                <span className="text-[24px] font-bold font-[family-name:var(--font-mono)] tabular-nums tracking-[-0.02em]">{formatCurrency(detailCustomer.spent)}</span>
+                <span className="text-muted text-[12px] font-semibold">total spent</span>
+              </>
+            ) : null
+          }
+          rows={
+            detailCustomer
+              ? [
+                  { k: "Tier", v: tierChip(detailCustomer.tier) },
+                  { k: "Orders count", v: `${detailCustomer.orders}` },
+                  { k: "Total spent", v: <span className="font-[family-name:var(--font-mono)] tabular-nums">{formatCurrency(detailCustomer.spent)}</span> },
+                  { k: "Last order", v: detailCustomer.lastOrderLabel },
+                  { k: "Email", v: detailCustomer.email || "—" },
+                  { k: "Mobile", v: detailCustomer.phone || "—" },
+                ]
+              : []
+          }
+          children={
+            detailCustomer ? (
+              <div className="mt-4 flex flex-col gap-4">
+                <div>
+                  <div className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted mb-2">Order history</div>
+                  <div className="rounded-[14px] border border-border bg-surface overflow-hidden">
+                    {detailOrders.length === 0 ? (
+                      <div className="px-4 py-3 text-[12px] text-faint">No orders yet</div>
+                    ) : detailOrders.slice(0, 5).map((o) => (
+                      <div key={o.id} className="flex items-center gap-3 px-3.5 py-3 border-t border-border/60 first:border-t-0">
+                        <span className="w-[34px] h-[34px] rounded-[10px] bg-success-soft text-success flex items-center justify-center shrink-0">
+                          <Check size={15} weight="regular" />
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <b className="font-[family-name:var(--font-mono)] text-[12px]">{o.order_id || o.order_code || `ORD-${o.id}`}</b>
+                          <div className="text-muted text-[11px] mt-0.5">{formatDate(o.created_at || o.order_date)}</div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="tabular-nums font-[family-name:var(--font-mono)] font-bold text-[12.5px]">{formatCurrency(o.total_amount)}</div>
+                          <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold leading-none tracking-wide mt-1", o.status === "delivered" || o.status === "completed" ? "bg-success-soft text-success" : o.status === "cancelled" ? "bg-danger-soft text-danger" : "bg-surface-2 text-muted")}>
+                            {o.status}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted mb-2">Conversations</div>
+                  <div className="rounded-[14px] border border-border bg-surface overflow-hidden">
+                    {detailConvos.length === 0 ? (
+                      <div className="px-4 py-3 text-[12px] text-faint">No conversations yet</div>
+                    ) : detailConvos.map((c) => (
+                      <button
+                        key={c.conversation_id}
+                        className="w-full flex items-center gap-3 px-3.5 py-3 border-t border-border/60 first:border-t-0 text-left bg-transparent cursor-pointer"
+                        onClick={() => { setDetailCustomer(null); setSelectedConversation(c.conversation_id); router.push("/chat"); }}
+                      >
+                        <span className="inline-flex items-center justify-center rounded-full text-white text-[11px] font-bold shrink-0 w-7 h-7" style={{ background: detailCustomer.avatarColor }}>
+                          {detailCustomer.initials}
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <b className="text-[12px] block truncate">{c.peer_business_name || c.peer_name}</b>
+                          <div className="text-muted text-[11px] mt-0.5 truncate">{formatLastMessagePreview(c.last_message_content)}</div>
+                        </div>
+                        <span className="text-faint text-[10.5px] shrink-0">{c.last_message_time ? timeAgo(c.last_message_time) : ""}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : null
+          }
+          actions={
+            detailCustomer ? (
+              (() => {
+                const conv = conversations.find((cv) => cv.peer_id === detailCustomer.id);
+                return conv ? (
+                  <Button size="full" onClick={() => { setDetailCustomer(null); setSelectedConversation(conv.conversation_id); router.push("/chat"); }}>
+                    <ChatCircle weight="regular" size={16} />
+                    Message customer
+                  </Button>
+                ) : null;
+              })()
+            ) : null
+          }
+        />
       </div>
     </div>
   );

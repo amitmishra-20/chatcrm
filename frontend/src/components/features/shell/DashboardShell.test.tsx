@@ -6,6 +6,7 @@ import DashboardShell from "./DashboardShell";
 const mocks = vi.hoisted(() => ({
   signOut: vi.fn(),
   setSignOutOpen: vi.fn(),
+  role: "business",
 }));
 
 vi.mock("next/navigation", () => ({
@@ -16,7 +17,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/contexts/AuthContext", () => ({
   useAuthContext: () => ({
     currentUser: { id: 1, username: "owner", display_name: "Alex Owner", profile_pic_url: "" },
-    role: "business",
+    role: mocks.role,
     signOut: mocks.signOut,
   }),
 }));
@@ -56,6 +57,27 @@ function renderShell() {
     </DashboardShell>,
   );
 }
+
+describe("DashboardShell role-gated navigation", () => {
+  it("customer sees no Products or Customers tabs", () => {
+    mocks.role = "customer";
+    const { container } = renderShell();
+    const sidebar = container.querySelector("aside")!;
+    expect(within(sidebar).queryByText("Products")).toBeNull();
+    expect(within(sidebar).queryByText("Customers")).toBeNull();
+    expect(within(sidebar).getByText("Quotations")).toBeInTheDocument();
+    expect(within(sidebar).getByText("Orders")).toBeInTheDocument();
+    expect(within(sidebar).getByText("Invoices")).toBeInTheDocument();
+  });
+
+  it("business sees Products and Customers tabs", () => {
+    mocks.role = "business";
+    const { container } = renderShell();
+    const sidebar = container.querySelector("aside")!;
+    expect(within(sidebar).getAllByText("Products").length).toBeGreaterThan(0);
+    expect(within(sidebar).getAllByText("Customers").length).toBeGreaterThan(0);
+  });
+});
 
 describe("DashboardShell desktop sidebar account menu", () => {
   it("renders a profile menu trigger at the end of the desktop sidebar", () => {

@@ -72,6 +72,7 @@ def _serialize_quotation(db: Session, quotation: Quotation):
         "customer_id": quotation.customer_id,
         "business_id": quotation.business_id,
         "status": quotation.status,
+        "currency": quotation.currency or "INR",
         "discount": quotation.discount,
         "gst": quotation.tax_amount,
         "shipping_charges": shipping,
@@ -266,6 +267,7 @@ def create_quotation(
         shipping_charges=payload.shipping_charges,
         validity_date=payload.validity_date,
         status=QuotationStatus.SENT.value,
+        currency=business.currency or "INR",
     )
     db.add(quotation)
     db.flush()
@@ -579,6 +581,9 @@ def respond_to_quotation(
     if not quotation:
         raise HTTPException(status_code=404, detail="Quotation not found")
 
+    if _is_terminal_status(quotation.status):
+        raise HTTPException(status_code=400, detail="Quotation already finalized")
+
     action = payload.action
     if action == "confirm":
         action = "accept"
@@ -673,14 +678,9 @@ def confirm_order_from_quotation(
     if not customer:
         raise HTTPException(status_code=404, detail="Customer not found")
 
-    # Enforce workflow rules based on negotiation
-    negotiations_count = db.query(QuotationNegotiation).filter(QuotationNegotiation.quotation_id == quotation.id).count()
-    has_negotiated = negotiations_count > 0
-    if has_negotiated and user.id != quotation.customer_id:
-        raise HTTPException(
-            status_code=403,
-            detail="Only the customer is allowed to confirm the order since a negotiation has occurred."
-        )
+    # Only the customer (buyer side) can confirm the quotation into an order
+    if user.id != quotation.customer_id:
+        raise HTTPException(status_code=403, detail="Only the customer can confirm the order")
 
     if quotation.status not in {QuotationStatus.ACCEPTED.value, QuotationStatus.SENT.value, QuotationStatus.COUNTER_OFFER.value}:
         raise HTTPException(status_code=400, detail="Quotation must be accepted or active before order confirmation")
@@ -733,6 +733,7 @@ def confirm_order_from_quotation(
         total_amount=quotation.total_value,
         delivery_address=delivery_address,
         status="confirmed",
+        currency=quotation.currency or "INR",
     )
     db.add(order)
     db.flush()
@@ -816,7 +817,7 @@ def download_quotation_pdf(
             "subtotal": item.subtotal
         })
 
-    pdf_path = render_quotation_pdf(quotation, customer, business, enriched_items)
+    pdf_path = render_quotation_pdf(quotation, customer, business, enriched_items, db=db, viewer_currency=customer.currency)
     return FileResponse(path=pdf_path, media_type="application/pdf", filename=f"{quotation.quotation_number}.pdf")
 
 
@@ -852,7 +853,7 @@ def download_public_quotation_pdf(
             "subtotal": item.subtotal
         })
 
-    pdf_path = render_quotation_pdf(quotation, customer, business, enriched_items)
+    pdf_path = render_quotation_pdf(quotation, customer, business, enriched_items, db=db, viewer_currency=customer.currency)
     return FileResponse(path=pdf_path, media_type="application/pdf", filename=f"{quotation.quotation_number}.pdf")
 
 
@@ -897,7 +898,7 @@ def share_quotation_via_email(
             "subtotal": item.subtotal
         })
 
-    pdf_path = render_quotation_pdf(quotation, customer, business, enriched_items)
+    pdf_path = render_quotation_pdf(quotation, customer, business, enriched_items, db=db, viewer_currency=customer.currency)
 
     subject = f"Quotation {quotation.quotation_number} from {business.business_name or 'ChatCRM Business'}"
     body_text = (

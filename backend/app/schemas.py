@@ -134,6 +134,7 @@ class UserOut(BaseModel):
     whatsapp_number: str | None = None
     social_platform_info: str | None = None
     invoice_footer: str | None = None
+    currency: str = "INR"
 
 class ProductIn(BaseModel):
     product_id: str = Field(..., min_length=1, max_length=64)
@@ -210,6 +211,10 @@ class QuotationFinalizeInput(BaseModel):
 class OrderConfirmInput(BaseModel):
     delivery_address: str | None = Field(None, max_length=1000)
 
+
+class RateUpdateIn(BaseModel):
+    rate_to_inr: float = Field(..., gt=0)
+
 class ProfileUpdateInput(BaseModel):
     first_name: str | None = Field(None, min_length=1, max_length=100)
     last_name: str | None = Field(None, min_length=1, max_length=100)
@@ -227,6 +232,17 @@ class ProfileUpdateInput(BaseModel):
     whatsapp_number: str | None = Field(None, max_length=50)
     social_platform_info: str | None = Field(None, max_length=1000)
     invoice_footer: str | None = Field(None, max_length=2000)
+    currency: str | None = Field(None, max_length=8)
+
+    @field_validator("currency")
+    @classmethod
+    def validate_currency(cls, v: str | None) -> str | None:
+        if not v:
+            return None
+        v = v.strip().upper()
+        if v not in {"INR", "USD", "EUR", "GBP", "AED", "SAR", "AUD", "CAD", "SGD", "JPY", "CHF", "MYR", "CNY"}:
+            raise ValueError(f"Unsupported currency: {v}")
+        return v
 
     @field_validator("gst_number")
     @classmethod

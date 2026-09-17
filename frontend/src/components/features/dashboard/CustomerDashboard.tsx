@@ -17,7 +17,7 @@ type CustomerDashboardProps = {
   orders: Order[];
   invoices: Invoice[];
   dueReminders?: DueReminderItem[];
-  formatCurrency: (value: number) => string;
+  formatCurrency: (value: number, fromCurrency?: string) => string;
   formatStatusLabel: (value: string) => string;
   statusTone: (status: string) => "success" | "warning" | "danger" | "secondary";
   invoiceDownloadUrl: (invoiceNumber: string) => string;
@@ -217,7 +217,7 @@ export default function CustomerDashboard({
                       </div>
                       <div className="flex items-center gap-3">
                         <p className="font-semibold text-sm text-foreground tabular-nums">
-                          {formatCurrency(q.total_value)}
+                          {formatCurrency(q.total_value, q.currency)}
                         </p>
                         <Badge variant={statusTone(q.status)}>
                           {formatStatusLabel(q.status)}
@@ -252,7 +252,7 @@ export default function CustomerDashboard({
                       </div>
                       <div className="flex items-center gap-3">
                         <p className="font-semibold text-sm text-foreground tabular-nums">
-                          {formatCurrency(o.total_amount)}
+                          {formatCurrency(o.total_amount, o.currency)}
                         </p>
                         <Badge variant={statusTone(o.status)}>
                           {formatStatusLabel(o.status)}
@@ -288,11 +288,11 @@ export default function CustomerDashboard({
                       <div className="flex items-center gap-4">
                         <div className="text-right">
                           <p className="font-semibold text-sm text-foreground tabular-nums">
-                            {formatCurrency(i.grand_total)}
+                            {formatCurrency(i.grand_total, i.currency)}
                           </p>
                           {i.balance_due > 0 && (
                             <p className="text-xs text-destructive font-semibold mt-0.5">
-                              Due: {formatCurrency(i.balance_due)}
+                              Due: {formatCurrency(i.balance_due, i.currency)}
                             </p>
                           )}
                         </div>

@@ -17,7 +17,7 @@
   --text: #1A1D23;
   --text-2: #3F444D;
   --muted: #6B7280;
-  --faint: #9AA1AB;
+  --faint: #8A919C;
 
   --primary: #C2410C;
   --primary-hover: #A0350A;
@@ -111,23 +111,23 @@ html[data-accent="blue"] {
   --primary-soft: rgba(0, 102, 255, 0.09);
   --primary-border: rgba(0, 102, 255, 0.26);
 }
-html[data-accent="violet"] {
-  --primary: #8B5CF6;
-  --primary-hover: #7C3AED;
-  --primary-soft: rgba(139, 92, 246, 0.09);
-  --primary-border: rgba(139, 92, 246, 0.26);
+html[data-accent="emerald"] {
+  --primary: #059669;
+  --primary-hover: #047857;
+  --primary-soft: rgba(5, 150, 105, 0.09);
+  --primary-border: rgba(5, 150, 105, 0.26);
 }
-html[data-accent="green"] {
-  --primary: #65A30D;
-  --primary-hover: #4D7C0F;
-  --primary-soft: rgba(101, 163, 13, 0.09);
-  --primary-border: rgba(101, 163, 13, 0.26);
+html[data-accent="gold"] {
+  --primary: #D97706;
+  --primary-hover: #B45309;
+  --primary-soft: rgba(217, 119, 6, 0.09);
+  --primary-border: rgba(217, 119, 6, 0.26);
 }
-html[data-accent="rose"] {
-  --primary: #E11D48;
-  --primary-hover: #BE123C;
-  --primary-soft: rgba(225, 29, 72, 0.09);
-  --primary-border: rgba(225, 29, 72, 0.26);
+html[data-accent="magenta"] {
+  --primary: #C026D3;
+  --primary-hover: #A21CAF;
+  --primary-soft: rgba(192, 38, 211, 0.09);
+  --primary-border: rgba(192, 38, 211, 0.26);
 }
 
 [data-theme="dark"] .paper .sheet {
@@ -135,7 +135,7 @@ html[data-accent="rose"] {
   --text: #1A1D23;
   --text-2: #3F444D;
   --muted: #6B7280;
-  --faint: #9AA1AB;
+  --faint: #8A919C;
   --border: #E4E7EC;
 }
 
@@ -239,6 +239,99 @@ html[data-accent="rose"] {
   to { opacity: 1; transform: translateY(0); }
 }
 .rise-in { animation: riseIn 0.45s var(--ease-premium) both; }
+
+@keyframes fadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+.animate-fade-out { animation: fadeOut 0.2s var(--ease-premium) both; }
+
+@keyframes slideDownOut {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-14px); }
+}
+.animate-slide-down-out { animation: slideDownOut 0.2s var(--ease-premium) both; }
+
+@keyframes slideUpOut {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(14px); }
+}
+.animate-slide-up-out { animation: slideUpOut 0.2s var(--ease-premium) both; }
+
+/* ── Mobile popups: one consistent slide-up + fade ──
+   Compositor keyframes (not transitions) so Base UI waits on animationend.
+   Backdrop blur is dropped on phones: re-blurring a full-screen overlay every
+   frame is the main source of jank. Unlayered, so it beats tw-animate. */
+@keyframes sheetIn {
+  from { opacity: 0; transform: translateY(100%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes sheetOut {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(100%); }
+}
+
+@media (max-width: 639.98px) {
+  [data-slot="dialog-overlay"],
+  [data-slot="sheet-overlay"] {
+    background-color: rgba(10, 12, 16, 0.45);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    will-change: opacity;
+  }
+  [data-slot="dialog-overlay"][data-open],
+  [data-slot="sheet-overlay"][data-open] {
+    animation: overlayFade 0.22s var(--ease-premium) both;
+  }
+  [data-slot="dialog-overlay"][data-closed],
+  [data-slot="sheet-overlay"][data-closed] {
+    animation: fadeOut 0.18s var(--ease-premium) both;
+  }
+
+  [data-slot="dialog-content"],
+  [data-slot="sheet-content"][data-side="bottom"],
+  [data-slot="select-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="popover-content"] {
+    transform-origin: bottom center;
+    will-change: transform, opacity;
+  }
+  [data-slot="dialog-content"][data-open],
+  [data-slot="sheet-content"][data-side="bottom"][data-open],
+  [data-slot="select-content"][data-open],
+  [data-slot="dropdown-menu-content"][data-open],
+  [data-slot="dropdown-menu-sub-content"][data-open],
+  [data-slot="popover-content"][data-open] {
+    animation: sheetIn 0.28s var(--ease-premium) both;
+  }
+  [data-slot="dialog-content"][data-closed],
+  [data-slot="sheet-content"][data-side="bottom"][data-closed],
+  [data-slot="select-content"][data-closed],
+  [data-slot="dropdown-menu-content"][data-closed],
+  [data-slot="dropdown-menu-sub-content"][data-closed],
+  [data-slot="popover-content"][data-closed] {
+    animation: sheetOut 0.2s var(--ease-premium) both;
+  }
+
+  /* Sheet → detail handoff: the summary sheet fades out in place (no slide)
+     while the detail rises over it, so the two overlays never double-darken. */
+  body.sheet-handoff [data-slot="sheet-overlay"],
+  body.sheet-handoff [data-slot="sheet-content"][data-side="bottom"] {
+    animation: fadeOut 0.22s var(--ease-premium) both;
+    pointer-events: none;
+  }
+}
+
+/* Mobile keyboard: size the app shell to the visual viewport so the keyboard
+   resizes the shell (composer stays visible) instead of scrolling the whole
+   document. --visual-height/offset are kept in sync by AppProvider. */
+@media (max-width: 821px) {
+  .app-shell {
+    height: var(--visual-height, 100dvh);
+    transform: translateY(var(--visual-offset, 0px));
+  }
+}
 
 @keyframes blink {
   0%, 60%, 100% { opacity: 0.25; }

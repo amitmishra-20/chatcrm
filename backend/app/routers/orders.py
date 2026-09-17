@@ -12,12 +12,38 @@ from app.routers.products import log_stock_adjustment
 router = APIRouter(prefix="/orders", tags=["orders"])
 
 
+def _customer_details(db: Session, user_id: int | None) -> dict | None:
+    if not user_id:
+        return None
+    customer = db.query(User).filter(User.id == user_id).first()
+    if not customer:
+        return None
+    return {
+        "name": f"{customer.first_name} {customer.last_name}".strip(),
+        "email": customer.email,
+        "mobile_number": customer.mobile_number,
+        "gst_number": customer.gst_number,
+        "default_address": customer.default_address,
+        "business_name": customer.business_name,
+    }
+
+
+def _serialize_order(db: Session, order: Order) -> dict:
+    data = {column.name: getattr(order, column.name) for column in Order.__table__.columns}
+    data["created_at"] = order.order_date
+    data["customer_details"] = _customer_details(db, order.customer_id)
+    return data
+
+
 @router.post("/create")
 def create_direct_order(
     payload: DirectOrderCreateInput,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    if user.role not in {UserRole.BUSINESS.value, UserRole.ADMIN.value, UserRole.SUPER_ADMIN.value}:
+        raise HTTPException(status_code=403, detail="Only business accounts can create orders")
+
     if not payload.items:
         raise HTTPException(status_code=400, detail="At least one product item is required")
 
@@ -68,6 +94,9 @@ def create_direct_order(
                 detail=f"Insufficient stock for product {product.name} (Available: {product.available_quantity}, Requested: {item.quantity})"
             )
 
+        if user.role not in {UserRole.ADMIN.value, UserRole.SUPER_ADMIN.value} and product.business_id != user.id:
+            raise HTTPException(status_code=403, detail=f"Product {product.name} is not yours to sell")
+
         # Custom sales price per unit or default list unit price
         sales_price = item.unit_price if item.unit_price is not None else product.unit_price
         if sales_price < 0:
@@ -94,6 +123,7 @@ def create_direct_order(
         validity_date=date.today() + timedelta(days=30),
         discount=payload.discount,
         shipping_charges=payload.shipping_charges,
+        currency=user.currency,
     )
     db.add(dummy_quote)
     db.flush()
@@ -120,6 +150,7 @@ def create_direct_order(
         total_amount=total_amount,
         delivery_address=delivery_address,
         status="confirmed",
+        currency=user.currency,
     )
     db.add(order)
     db.flush()
@@ -150,6 +181,7 @@ def create_direct_order(
         amount_paid=0.0,
         balance_due=total_amount,
         payment_status="pending",
+        currency=user.currency,
     )
     db.add(invoice)
     db.flush()
@@ -158,7 +190,7 @@ def create_direct_order(
         db,
         customer.id,
         "New Direct Order Created",
-        f"Order {order.order_id} created directly for {total_amount:.2f} INR.",
+        f"Order {order.order_id} created directly for {total_amount:.2f} {user.currency or 'INR'}.",
     )
     db.commit()
 
@@ -191,7 +223,8 @@ def list_orders(db: Session = Depends(get_db), user: User = Depends(get_current_
     if user.role != UserRole.ADMIN.value:
         query = query.filter(or_(Order.customer_id == user.id, Order.business_id == user.id))
 
-    return query.order_by(Order.id.desc()).all()
+    orders = query.order_by(Order.id.desc()).all()
+    return [_serialize_order(db, order) for order in orders]
 
 
 @router.get("/track/{tracking_number}")

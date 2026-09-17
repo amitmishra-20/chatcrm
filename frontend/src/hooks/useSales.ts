@@ -263,7 +263,7 @@ export function useSales(options: UseSalesOptions) {
         { payment_method: paymentMethod, amount: amt },
         token,
       );
-      notifySuccess(`Payment of ${formatCurrency(amt)} via ${paymentMethod} successful!`);
+      notifySuccess(`Payment of ${formatCurrency(amt, payingInvoice.currency)} via ${paymentMethod} successful!`);
       setPayingInvoice(null);
       await authedLoad();
     } catch (e) {

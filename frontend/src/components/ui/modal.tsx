@@ -3,6 +3,7 @@
 import * as React from "react";
 import { X } from "@/components/hero-icons";
 import { cn } from "@/lib/utils";
+import { usePresence } from "@/hooks/usePresence";
 
 interface ModalProps {
   open: boolean;
@@ -27,6 +28,7 @@ function Modal({
 }: ModalProps) {
   const ref = React.useRef<HTMLDivElement>(null);
   const titleId = React.useId();
+  const { mounted, closing } = usePresence(open);
 
   React.useEffect(() => {
     if (!open) return;
@@ -76,7 +78,7 @@ function Modal({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   return (
     <div
@@ -84,12 +86,15 @@ function Modal({
         "fixed inset-0 z-500 flex p-3 sm:p-5",
         position === "right"
           ? "items-stretch justify-end p-0 sm:p-5"
-          : "items-center justify-center",
+          : "items-center justify-center max-sm:items-end max-sm:p-0",
       )}
       role="presentation"
     >
       <div
-        className="absolute inset-0 bg-[rgba(20,22,27,0.5)] backdrop-blur-[8px]"
+        className={cn(
+          "absolute inset-0 bg-[rgba(20,22,27,0.5)] backdrop-blur-[8px] max-sm:backdrop-blur-none",
+          closing ? "animate-fade-out" : "animate-fade",
+        )}
         onClick={onClose}
         aria-hidden="true"
       />
@@ -100,7 +105,8 @@ function Modal({
         aria-labelledby={title ? titleId : undefined}
         tabIndex={-1}
         className={cn(
-          "relative z-10 w-full max-w-[430px] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-[18px] bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-lg)] outline-none animate-[riseIn_0.18s_ease_both] sm:max-h-[calc(100dvh-2.5rem)]",
+          "relative z-10 w-full max-w-[430px] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-[18px] bg-[var(--surface)] border border-[var(--border)] shadow-[var(--shadow-lg)] outline-none sm:max-h-[calc(100dvh-2.5rem)] max-sm:rounded-b-none max-sm:rounded-t-[22px] max-sm:max-h-[calc(100svh-2.5rem)]",
+          closing ? "animate-slide-up-out" : "animate-slide-up",
           position === "right" &&
             "h-full max-h-none max-w-xl rounded-none sm:h-full sm:rounded-l-[18px] sm:rounded-r-none",
           className,

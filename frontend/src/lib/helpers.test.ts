@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { toast } from "sonner";
 import {
   tabsByRole,
@@ -14,6 +14,8 @@ import {
   notifyInfo,
   notifyLoading,
   formatCurrency,
+  configureCurrency,
+  convertToDisplay,
   formatStatusLabel,
   statusTone,
 } from "./helpers";
@@ -168,6 +170,24 @@ describe("H7 formatCurrency formats INR without decimals", () => {
   it("treats falsy values as zero", () => {
     const out = formatCurrency(0);
     expect(out).toContain("0");
+  });
+});
+
+describe("H7b formatCurrency converts only on currency mismatch", () => {
+  afterEach(() => configureCurrency("INR"));
+
+  it("ignores fromCurrency when it matches the display currency", () => {
+    configureCurrency("INR", { INR: 1, USD: 85 });
+    expect(convertToDisplay(850, "INR")).toBe(850);
+  });
+  it("converts through the INR pivot", () => {
+    configureCurrency("USD", { INR: 1, USD: 85 });
+    // 8500 INR -> 100 USD
+    expect(convertToDisplay(8500, "INR")).toBe(100);
+  });
+  it("formatCurrency output uses the display currency code", () => {
+    configureCurrency("USD", { INR: 1, USD: 85 });
+    expect(formatCurrency(8500, "INR")).toContain("100");
   });
 });
 

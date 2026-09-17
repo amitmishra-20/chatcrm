@@ -2,6 +2,10 @@ import { Bell, CircleNotch, Info, WarningCircle } from "@/components/hero-icons"
 import { toast } from "sonner";
 import type { MainTab } from "@/types";
 
+export const SUPPORTED_CURRENCIES = [
+  "INR", "USD", "EUR", "GBP", "AED", "SAR", "AUD", "CAD", "SGD", "JPY", "CHF", "MYR", "CNY",
+];
+
 export const pathToTab: Record<string, MainTab> = {
   "/dashboard": "overview",
   "/chat": "chat",
@@ -199,12 +203,38 @@ export function notifyLoading(message: string) {
   });
 }
 
-export function formatCurrency(value: number): string {
+let _displayCurrency = "INR";
+let _rates: Record<string, number> = { INR: 1 };
+
+export function configureCurrency(display?: string, rates?: Record<string, number>) {
+  if (display) _displayCurrency = display.toUpperCase();
+  if (rates) _rates = { INR: 1, ...rates };
+}
+
+export function getDisplayCurrency(): string {
+  return _displayCurrency;
+}
+
+function toDisplayAmount(value: number, fromCurrency?: string): number {
+  const from = (fromCurrency || _displayCurrency).toUpperCase();
+  const to = _displayCurrency;
+  if (from === to) return value;
+  const fromRate = _rates[from] ?? 1;
+  const toRate = _rates[to] ?? 1;
+  return (value * fromRate) / toRate;
+}
+
+/** Convert an amount from a document's currency into the display currency. */
+export function convertToDisplay(value: number, fromCurrency?: string): number {
+  return toDisplayAmount(value || 0, fromCurrency);
+}
+
+export function formatCurrency(value: number, fromCurrency?: string): string {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
-    currency: "INR",
+    currency: _displayCurrency,
     maximumFractionDigits: 0,
-  }).format(value || 0);
+  }).format(toDisplayAmount(value || 0, fromCurrency));
 }
 
 export function formatStatusLabel(value: string): string {

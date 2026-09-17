@@ -573,9 +573,13 @@ export default function ChatFeature() {
             />
           </div>
 
-          {showProfilePanel && (
-            <div className="fixed inset-0 bg-[hsl(var(--overlay)/0.42)] backdrop-blur-xs z-40 min-[822px]:hidden" onClick={onCloseProfilePanel} />
-          )}
+          <div
+            className={cn(
+              "fixed inset-0 bg-[hsl(var(--overlay)/0.45)] z-40 transition-opacity duration-200 min-[822px]:hidden",
+              showProfilePanel ? "opacity-100" : "pointer-events-none opacity-0"
+            )}
+            onClick={onCloseProfilePanel}
+          />
         </div>
       ) : (
         /* ===== Thread Empty State ===== */

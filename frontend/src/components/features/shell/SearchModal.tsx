@@ -10,6 +10,7 @@ import {
 } from "@/components/hero-icons";
 import { cn } from "@/lib/utils";
 import { useSearchContext } from "@/contexts/SearchContext";
+import { usePresence } from "@/hooks/usePresence";
 import { formatCurrency, statusTone } from "@/lib/helpers";
 import type { SearchCategory } from "@/hooks/useSearch";
 import type { ChatSearchUser, Product, Order, Invoice } from "@/types";
@@ -86,15 +87,23 @@ export function SearchModal({
   const showAll = searchCategory === "all";
   const show = (id: SearchCategory) => showAll || searchCategory === id;
 
-  if (!open) return null;
+  const { mounted, closing } = usePresence(open);
+
+  if (!mounted) return null;
 
   return (
     <div
-      className="fixed inset-0 h-dvh bg-[rgba(23,26,32,0.5)] backdrop-blur-[8px] flex items-start justify-center pt-[13vh] pb-5 px-5 overflow-y-auto z-[500]"
+      className={cn(
+        "fixed inset-0 h-dvh bg-[rgba(23,26,32,0.5)] backdrop-blur-[8px] max-sm:backdrop-blur-none flex items-start justify-center pt-[13vh] pb-5 px-5 overflow-y-auto z-[500]",
+        closing ? "animate-fade-out" : "animate-fade"
+      )}
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[620px] bg-surface border border-border rounded-[18px] shadow-lg overflow-hidden"
+        className={cn(
+          "w-full max-w-[620px] bg-surface border border-border rounded-[18px] shadow-lg overflow-hidden",
+          closing ? "animate-slide-down-out" : "animate-slide-down"
+        )}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 px-[18px] py-4 border-b border-border">
@@ -199,7 +208,7 @@ export function SearchModal({
                       </small>
                     </div>
                     <span className="text-[11.5px] font-bold text-primary tabular-nums shrink-0">
-                      {formatCurrency(p.unit_price)}
+                      {formatCurrency(p.unit_price, p.currency)}
                     </span>
                   </div>
                 ))}
@@ -233,7 +242,7 @@ export function SearchModal({
                         {o.status}
                       </UiBadge>
                       <span className="text-[11px] font-extrabold tabular-nums">
-                        {formatCurrency(o.total_amount)}
+                        {formatCurrency(o.total_amount, o.currency)}
                       </span>
                     </div>
                   </div>

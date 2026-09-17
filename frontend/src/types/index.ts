@@ -48,6 +48,7 @@ export interface User {
   is_active?: boolean;
   is_email_verified?: boolean;
   created_at?: string;
+  currency?: string;
 }
 
 export interface AuthToken {
@@ -86,6 +87,7 @@ export interface Product {
   low_stock_threshold?: number;
   variants?: string | null;
   status: string;
+  currency?: string;
 }
 
 /** Product payload embedded in chat message cards (parsed from JSON `content`). */
@@ -97,6 +99,7 @@ export interface ChatCardProduct {
   unit_price?: number;
   image_url?: string;
   business_id?: number;
+  currency?: string;
 }
 
 /** Add/edit product form state used by ProductsTab. */
@@ -243,6 +246,7 @@ export interface Quotation {
   validity_date: string;
   created_at?: string;
   negotiation_comment?: string | null;
+  currency?: string;
   customer_details?: QuotationPartyDetails;
   business_details?: QuotationPartyDetails;
   items: QuotationItem[];
@@ -290,6 +294,7 @@ export interface Order {
   order_date?: string;
   created_at?: string;
   customer_details?: QuotationPartyDetails;
+  currency?: string;
 }
 
 export interface Invoice {
@@ -303,6 +308,7 @@ export interface Invoice {
   pdf_path?: string | null;
   customer_details?: QuotationPartyDetails | null;
   created_at?: string;
+  currency?: string;
 }
 
 export interface DueReminderItem {
@@ -447,6 +453,7 @@ export interface ProfileDraft {
   whatsapp_number: string;
   social_platform_info: string;
   invoice_footer: string;
+  currency?: string;
   profile_photo_url?: string;
   company_logo_url?: string;
 }

@@ -45,6 +45,7 @@ import { useOrdersInvoicesContext } from "@/contexts/OrdersInvoicesContext";
 import { useUIContext } from "@/contexts/UIContext";
 import { useUIStore } from "@/stores/uiStore";
 import { AppearanceControls } from "@/components/features/shell/AppearanceControls";
+import { CurrencyControls } from "@/components/features/shell/CurrencyControls";
 import { SearchModal } from "@/components/features/shell/SearchModal";
 import { pathToTab } from "@/lib/helpers";
 
@@ -168,12 +169,17 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const subtitle = shellSubtitle(activeTab);
   const pageSection = sectionLabel[activeTab];
 
+  const isSeller = role === "business" || role === "admin" || role === "super_admin";
+  const sellerOnlyTabs: MainTab[] = ["products", "customers"];
   const navSections = [
     { group: "Core", items: ["overview", "chat"] as MainTab[] },
     { group: "Sales", items: ["products", "quotations", "orders", "invoices"] as MainTab[] },
     { group: "Customers", items: ["customers"] as MainTab[] },
     { group: "Account", items: ["profile", "notifications"] as MainTab[] },
-  ];
+  ]
+    .map((section) => ({ ...section, items: section.items.filter((tab) => isSeller || !sellerOnlyTabs.includes(tab)) }))
+    .filter((section) => section.items.length > 0);
+  const sheetItems = moreSheetItems.filter((tab) => isSeller || !sellerOnlyTabs.includes(tab));
 
   function renderNavIcon(tab: MainTab, iconClassName?: string) {
     const Icon = tabIconMap[tab];
@@ -321,6 +327,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
 
         {profileOpen && (
           <div className="pt-1.5">
+            <CurrencyControls />
             <AppearanceControls />
             <Button
               variant="destructive"
@@ -341,7 +348,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   );
 
   return (
-    <div className="flex h-dvh overflow-hidden">
+    <div className="app-shell flex h-dvh overflow-clip">
       {sidebar}
 
       <div
@@ -377,7 +384,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
               </button>
               <button
                 type="button"
-                className="relative inline-flex items-center justify-center h-9 w-9 rounded-md text-muted hover:text-text hover:bg-surface-2 transition-colors max-sm:h-10 max-sm:w-10 max-sm:rounded-[10px]"
+                className="relative inline-flex items-center justify-center h-9 w-9 rounded-md text-muted hover:text-text hover:bg-surface-2 transition-colors"
                 title="Notifications"
                 onClick={() => navigateToTab("notifications")}
               >
@@ -389,7 +396,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                   />
                 )}
               </button>
-              <div className="hidden sm:flex items-center gap-0 bg-surface-2 border border-border rounded-[99px] p-[3px]">
+              <div className="hidden sm:flex items-center gap-0 bg-surface-2 border border-border rounded-[99px] p-[5px]">
                 <button
                   type="button"
                   className={cn(
@@ -419,17 +426,17 @@ export default function DashboardShell({ children }: { children: React.ReactNode
                   <Download weight="regular" size={16} />Export report
                 </Button>
               )}
-              {activeTab === "products" && (
+              {activeTab === "products" && isSeller && (
                 <Button variant="default" size="sm" className="shadow-none h-9" onClick={toggleAddProductForm}>
                   <Plus weight="regular" size={16} />Add product
                 </Button>
               )}
-              {activeTab === "quotations" && (
+              {activeTab === "quotations" && isSeller && (
                 <Button variant="default" size="sm" className="shadow-none h-9" onClick={() => setQuoteCreateOpen(true)}>
                   <Plus weight="regular" size={16} />New quotation
                 </Button>
               )}
-              {activeTab === "orders" && (
+              {activeTab === "orders" && isSeller && (
                 <Button variant="default" size="sm" className="shadow-none h-9" onClick={() => setQuoteCreateOpen(true)}>
                   <Plus weight="regular" size={16} />New order
                 </Button>
@@ -508,12 +515,13 @@ export default function DashboardShell({ children }: { children: React.ReactNode
         </div>
       </nav>
 
-      {moreSheetOpen && (
-        <div
-          className="fixed inset-0 bg-black/45 z-[61] opacity-100 transition-opacity max-[821px]:block"
-          onClick={() => setMoreSheetOpen(false)}
-        />
-      )}
+      <div
+        className={cn(
+          "fixed inset-0 bg-black/45 z-[61] transition-opacity duration-200 max-[821px]:block",
+          moreSheetOpen ? "opacity-100" : "pointer-events-none opacity-0"
+        )}
+        onClick={() => setMoreSheetOpen(false)}
+      />
 
       <div
         className={cn(
@@ -555,7 +563,7 @@ export default function DashboardShell({ children }: { children: React.ReactNode
           </button>
         </div>
         <div className="grid grid-cols-4 gap-1 p-3 pb-2">
-          {moreSheetItems.map((tab) => (
+          {sheetItems.map((tab) => (
             <button
               key={tab}
               className={cn(

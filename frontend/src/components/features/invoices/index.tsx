@@ -12,13 +12,15 @@ import {
   EnvelopeSimple,
   ChatCircle,
   BellSimple,
-  MagnifyingGlass,
+  CaretRight,
 } from "@/components/hero-icons";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { DetailSheet } from "@/components/ui/detail-sheet";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -30,10 +32,10 @@ import {
 import { cn } from "@/lib/utils";
 import { formatToLocaleDateString } from "@/utils/timezone";
 import { toast } from "sonner";
-import type { Invoice } from "@/types";
+import type { Invoice, Order } from "@/types";
 import { useAuthContext } from "@/contexts/AuthContext";
 import { useOrdersInvoicesContext } from "@/contexts/OrdersInvoicesContext";
-import { formatCurrency } from "@/lib/helpers";
+import { formatCurrency, convertToDisplay } from "@/lib/helpers";
 import { getAvatarBg, getInitials } from "@/lib/avatar";
 
 type InvStatus = "paid" | "outstanding" | "overdue" | "draft" | "payment_submitted";
@@ -82,9 +84,111 @@ const customerName = (inv: Invoice) => inv.customer_details?.name || `Customer #
 
 const STATUS_OPTIONS = ["pending", "payment_submitted", "partial", "paid", "overdue"];
 
+function InvoicePaper({ invoice }: { invoice: Invoice }) {
+  const st = resolveInvoiceStatus(invoice);
+  const t = statusTile(st);
+  return (
+    <div className="bg-surface border border-border rounded-[var(--radius-card)] shadow-sm overflow-hidden flex flex-col">
+      <div className="flex items-center gap-3 px-6 py-4 border-b border-border">
+        <span className={cn("w-[34px] h-[34px] rounded-[9px] flex items-center justify-center shrink-0 text-[14px]", t.bg)}>{t.icon}</span>
+        <div className="font-[family-name:var(--font-mono)] text-[13px] font-bold">{invoice.invoice_number}</div>
+        <div className="flex-1" />
+        <Badge variant={t.chip}>{t.label}</Badge>
+      </div>
+
+      <div className="flex-1 py-[30px] px-[32px]">
+        <div className="flex justify-between items-start">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex items-center justify-center w-[38px] h-[38px] rounded-[11px] bg-primary-soft text-primary">
+              <ChatCircle size={20} weight="fill" />
+            </span>
+            <b className="font-[family-name:var(--font-head)] text-[15px]">ChatCRM</b>
+          </div>
+          <div className="text-right">
+            <div className="font-[family-name:var(--font-head)] text-[18px] font-bold tracking-[.02em]">INVOICE</div>
+            <div className="font-[family-name:var(--font-mono)] text-muted text-[11px] mt-[3px]">
+              {invoice.invoice_number || "—"}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex justify-between mt-[24px]">
+          <div>
+            <div className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-muted">Billed to</div>
+            <div className="font-bold text-[13px] mt-[6px]">
+              {invoice.customer_details?.email?.split("@")[0] || `Customer #${invoice.order_id}`}
+            </div>
+            <div className="text-muted text-xs mt-[2px]">
+              {invoice.customer_details?.email || "—"}
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-muted">Issued</div>
+            <div className="text-[12.5px] mt-[6px]">{formatShortDate(invoice.created_at)}</div>
+            <div className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-muted mt-[14px]">Due</div>
+            <div className="text-[12.5px] mt-[6px]">
+              {invoice.created_at ? formatShortDate(plus7(invoice.created_at)) : "—"}
+            </div>
+          </div>
+        </div>
+
+        <table className="w-full border-collapse mt-6">
+          <thead>
+            <tr>
+              <th className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-faint pt-4 pb-2.5 px-4 text-left whitespace-nowrap">Item</th>
+              <th className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-faint pt-4 pb-2.5 px-4 text-right whitespace-nowrap">Qty</th>
+              <th className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-faint pt-4 pb-2.5 px-4 text-right whitespace-nowrap">Amount</th>
+            </tr>
+          </thead>
+          <tbody className="text-[12.5px]">
+            <tr>
+              <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border">
+                Order #{invoice.order_id || "—"}
+              </td>
+              <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border font-[family-name:var(--font-mono)] text-right">
+                1
+              </td>
+              <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border font-[family-name:var(--font-mono)] text-right">
+                {formatCurrency(Number(invoice.grand_total) || 0, invoice.currency)}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div className="ml-auto w-[220px] mt-[18px]">
+          <div className="flex justify-between text-xs text-muted py-[3px]">
+            <span>Subtotal</span>
+            <span className="font-[family-name:var(--font-mono)] tabular-nums">{formatCurrency(Number(invoice.grand_total) || 0, invoice.currency)}</span>
+          </div>
+          <div className="flex justify-between text-xs text-muted py-[3px]">
+            <span>Paid</span>
+            <span className="font-[family-name:var(--font-mono)] tabular-nums">{formatCurrency(Number(invoice.amount_paid) || 0, invoice.currency)}</span>
+          </div>
+          <div className="flex justify-between font-extrabold text-sm border-t border-border mt-2 pt-[10px]">
+            <span>Balance Due</span>
+            <span className="font-[family-name:var(--font-mono)] tabular-nums">{formatCurrency(Number(invoice.balance_due) || 0, invoice.currency)}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="border-t border-border py-3.5 px-[32px] flex items-center justify-between bg-surface-2 text-[11.5px] text-muted">
+        <span className="flex items-center gap-1.5">
+          <SealCheck size={14} weight="fill" className="text-success" />
+          {st === "paid"
+            ? `Paid · ${formatShortDate(invoice.created_at)}`
+            : `Due · ${invoice.created_at ? formatShortDate(plus7(invoice.created_at)) : "—"}`
+          }
+        </span>
+        <b className="font-[family-name:var(--font-mono)] text-text tabular-nums">{formatCurrency(Number(invoice.grand_total) || 0, invoice.currency)}</b>
+      </div>
+    </div>
+  );
+}
+
 export default function InvoicesTab() {
-  const { role } = useAuthContext();
+  const { role, currentUser } = useAuthContext();
   const {
+    orders,
     invoices,
     invoiceDownloadUrl,
     shareInvoice,
@@ -105,6 +209,7 @@ export default function InvoicesTab() {
   const [invFilter, setInvFilter] = useState<InvFilter>("all");
   const [payingAction, setPayingAction] = useState<"submit" | "record">("submit");
   const [customerQuery, setCustomerQuery] = useState("");
+  const [detailInvoice, setDetailInvoice] = useState<Invoice | null>(null);
 
   const copyShareableLink = (invoiceNumber: string) => {
     if (invoiceDownloadUrl) {
@@ -133,12 +238,12 @@ export default function InvoicesTab() {
     let overdueCount = 0;
 
     invoices.forEach((i) => {
-      collected += Number(i.amount_paid) || 0;
+      collected += convertToDisplay(Number(i.amount_paid) || 0, i.currency);
       const s = resolveInvoiceStatus(i);
       if (s === "paid") paidCount++;
-      else if (s === "overdue") { overdueCount++; overdue += Number(i.balance_due) || 0; }
+      else if (s === "overdue") { overdueCount++; overdue += convertToDisplay(Number(i.balance_due) || 0, i.currency); }
       else if (s === "draft") { /* uncounted */ }
-      else { awaitingCount++; awaiting += Number(i.balance_due) || 0; }
+      else { awaitingCount++; awaiting += convertToDisplay(Number(i.balance_due) || 0, i.currency); }
     });
 
     return { collected, awaiting, overdue, paidCount, awaitingCount, overdueCount };
@@ -176,7 +281,15 @@ export default function InvoicesTab() {
     { label: "Overdue", value: formatCurrency(metrics.overdue), sub: `${metrics.overdueCount} past due`, tile: "bg-danger-soft text-danger", icon: <Warning size={16} weight="fill" /> },
   ];
 
-  const isOperational = role === "business" || role === "admin";
+  const isAdmin = role === "admin";
+  const ordersById = useMemo(() => {
+    const map = new Map<number, Order>();
+    orders.forEach((o) => map.set(o.id, o));
+    return map;
+  }, [orders]);
+  // Seller side (or admin) can manage; buyer side can pay — regardless of the buyer's account role.
+  const canOperate = (order?: Order) => isAdmin || order?.business_id === currentUser?.id;
+  const canPay = (order?: Order) => order?.customer_id === currentUser?.id;
 
   return (
     <div className="flex flex-col gap-5">
@@ -197,30 +310,18 @@ export default function InvoicesTab() {
       </div>
 
       {/* ── Filter Segmented Control ── */}
-      <div className="flex flex-wrap items-center justify-between gap-3 shrink-0">
-        <div className="max-w-full overflow-x-auto [scrollbar-width:none]">
-          <div className="inline-flex min-w-max items-center gap-0.5 bg-surface-2 border border-border rounded-full p-[3px]">
-            {filterPills.map((f) => (
-              <button
-                key={f.key}
-                className={cn("py-[6px] px-[14px] rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", invFilter === f.key && "bg-surface text-text shadow-sm")}
-                onClick={() => setInvFilter(f.key)}
-              >
-                {f.label} <b>{statusCounts[f.key]}</b>
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="relative w-full max-w-[260px] shrink-0">
-          <MagnifyingGlass size={14} weight="regular" className="absolute left-3 top-1/2 -translate-y-1/2 text-faint pointer-events-none" />
-          <input
-            className="h-[34px] w-full rounded-[9px] border border-border bg-surface-2 pl-8 pr-3 text-[12px] outline-none placeholder:text-faint focus:border-primary/40"
-            placeholder="Search by customer name"
-            value={customerQuery}
-            onChange={(e) => setCustomerQuery(e.target.value)}
-          />
-        </div>
-      </div>
+      <ListToolbar
+        query={customerQuery}
+        onQueryChange={setCustomerQuery}
+        placeholder="Search by customer name"
+        value={invFilter}
+        onValueChange={setInvFilter}
+        filters={filterPills.map((f) => ({
+          key: f.key,
+          label: f.label,
+          count: statusCounts[f.key],
+        }))}
+      />
 
       {/* ── Empty State ── */}
       {filteredInvoices.length === 0 ? (
@@ -237,8 +338,8 @@ export default function InvoicesTab() {
         </Card>
       ) : (
         <>
-          {/* ── Master/Detail: Table + Preview ── */}
-          <div className="grid grid-cols-[1.35fr_1fr] gap-5 items-stretch max-xl:grid-cols-1">
+          {/* ── Master/Detail: Table + Preview (desktop only) ── */}
+          <div className="hidden md:grid grid-cols-[1.35fr_1fr] gap-5 items-stretch max-xl:grid-cols-1">
             {/* Table */}
             <div className="bg-surface border border-border rounded-[var(--radius-card)] shadow-sm overflow-hidden min-w-0">
               <div className="overflow-x-auto [-webkit-overflow-scrolling:touch]">
@@ -257,6 +358,7 @@ export default function InvoicesTab() {
                       const ist = resolveInvoiceStatus(inv);
                       const t = statusTile(ist);
                       const isSelected = selectedInvoice?.id === inv.id;
+                      const ord = ordersById.get(inv.order_id);
                       return (
                         <tr
                           key={inv.id}
@@ -278,11 +380,16 @@ export default function InvoicesTab() {
                               <div className="min-w-0">
                                 <div className="font-bold text-[12.5px] truncate max-w-[150px]">{customerName(inv)}</div>
                                 <div className="text-muted text-[11px] mt-[2px]">{inv.customer_details?.email || "—"}</div>
+                                {!isAdmin && ord && (
+                                  <Badge variant="secondary" className="mt-1">
+                                    {ord.business_id === currentUser?.id ? "Sent" : "Received"}
+                                  </Badge>
+                                )}
                               </div>
                             </div>
                           </td>
                           <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border" onClick={(e) => e.stopPropagation()}>
-                            {isOperational ? (
+                            {canOperate(ord) ? (
                               <Select
                                 value={inv.payment_status || "pending"}
                                 onValueChange={(raw: string | null) => {
@@ -312,11 +419,11 @@ export default function InvoicesTab() {
                             )}
                           </td>
                           <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border text-right font-[family-name:var(--font-mono)] font-bold tabular-nums">
-                            {formatCurrency(Number(inv.grand_total))}
+                            {formatCurrency(Number(inv.grand_total), inv.currency)}
                           </td>
                           <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border text-right" onClick={(e) => e.stopPropagation()}>
                             <div className="inline-flex items-center gap-1">
-                              {role === "customer" && ist !== "paid" && ist !== "payment_submitted" && (
+                              {canPay(ord) && ist !== "paid" && ist !== "payment_submitted" && (
                                 <button
                                   className="inline-flex h-[30px] items-center gap-1 rounded-[8px] bg-primary text-on-primary px-2.5 text-[11.5px] font-bold transition-colors hover:bg-primary-hover"
                                   onClick={() => { setPayingAction("submit"); setPayingInvoice(inv); setPayAmount(String(inv.balance_due)); setPaymentMethod("UPI"); }}
@@ -342,7 +449,7 @@ export default function InvoicesTab() {
                               <button className="inline-flex items-center justify-center w-[34px] h-[34px] rounded-[9px] text-muted transition-[background,color] hover:bg-surface-2 hover:text-text" title="Share via email" onClick={() => handleEmailAction(inv)}>
                                 <EnvelopeSimple size={16} weight="regular" />
                               </button>
-                              {isOperational && (
+                              {canOperate(ord) && (
                                 <button className="inline-flex items-center justify-center w-[34px] h-[34px] rounded-[9px] text-muted transition-[background,color] hover:bg-surface-2 hover:text-text" title="Notify customer" onClick={() => shareInvoiceToCustomer(inv.invoice_number)}>
                                   <BellSimple size={16} weight="regular" />
                                 </button>
@@ -358,109 +465,135 @@ export default function InvoicesTab() {
             </div>
 
             {/* Preview */}
-            {selectedInvoice && (() => {
-              const st = resolveInvoiceStatus(selectedInvoice);
-              const t = statusTile(st);
+            {selectedInvoice && (
+              <InvoicePaper invoice={selectedInvoice} />
+            )}
+          </div>
+
+          {/* ── Mobile Card List ── */}
+          <div className="md:hidden mt-4 flex flex-col gap-3">
+            {filteredInvoices.map((inv) => {
+              const ist = resolveInvoiceStatus(inv);
+              const t = statusTile(ist);
               return (
-                <div className="bg-surface border border-border rounded-[var(--radius-card)] shadow-sm overflow-hidden flex flex-col">
-                  <div className="flex items-center gap-3 px-6 py-4 border-b border-border">
-                    <span className={cn("w-[34px] h-[34px] rounded-[9px] flex items-center justify-center shrink-0 text-[14px]", t.bg)}>{t.icon}</span>
-                    <div className="font-[family-name:var(--font-mono)] text-[13px] font-bold">{selectedInvoice.invoice_number}</div>
-                    <div className="flex-1" />
-                    <Badge variant={t.chip}>{t.label}</Badge>
-                  </div>
-
-                  <div className="flex-1 py-[30px] px-[32px]">
-                    <div className="flex justify-between items-start">
-                      <div className="flex items-center gap-2.5">
-                        <span className="inline-flex items-center justify-center w-[38px] h-[38px] rounded-[11px] bg-primary-soft text-primary">
-                          <ChatCircle size={20} weight="fill" />
-                        </span>
-                        <b className="font-[family-name:var(--font-head)] text-[15px]">ChatCRM</b>
-                      </div>
-                      <div className="text-right">
-                        <div className="font-[family-name:var(--font-head)] text-[18px] font-bold tracking-[.02em]">INVOICE</div>
-                        <div className="font-[family-name:var(--font-mono)] text-muted text-[11px] mt-[3px]">
-                          {selectedInvoice.invoice_number || "—"}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex justify-between mt-[24px]">
-                      <div>
-                        <div className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-muted">Billed to</div>
-                        <div className="font-bold text-[13px] mt-[6px]">
-                          {selectedInvoice.customer_details?.email?.split("@")[0] || `Customer #${selectedInvoice.order_id}`}
-                        </div>
-                        <div className="text-muted text-xs mt-[2px]">
-                          {selectedInvoice.customer_details?.email || "—"}
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <div className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-muted">Issued</div>
-                        <div className="text-[12.5px] mt-[6px]">{formatShortDate(selectedInvoice.created_at)}</div>
-                        <div className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-muted mt-[14px]">Due</div>
-                        <div className="text-[12.5px] mt-[6px]">
-                          {selectedInvoice.created_at ? formatShortDate(plus7(selectedInvoice.created_at)) : "—"}
-                        </div>
-                      </div>
-                    </div>
-
-                    <table className="w-full border-collapse mt-6">
-                      <thead>
-                        <tr>
-                          <th className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-faint pt-4 pb-2.5 px-4 text-left whitespace-nowrap">Item</th>
-                          <th className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-faint pt-4 pb-2.5 px-4 text-right whitespace-nowrap">Qty</th>
-                          <th className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-faint pt-4 pb-2.5 px-4 text-right whitespace-nowrap">Amount</th>
-                        </tr>
-                      </thead>
-                      <tbody className="text-[12.5px]">
-                        <tr>
-                          <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border">
-                            Order #{selectedInvoice.order_id || "—"}
-                          </td>
-                          <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border font-[family-name:var(--font-mono)] text-right">
-                            1
-                          </td>
-                          <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border font-[family-name:var(--font-mono)] text-right">
-                            {formatCurrency(Number(selectedInvoice.grand_total) || 0)}
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-
-                    <div className="ml-auto w-[220px] mt-[18px]">
-                      <div className="flex justify-between text-xs text-muted py-[3px]">
-                        <span>Subtotal</span>
-                        <span className="font-[family-name:var(--font-mono)] tabular-nums">{formatCurrency(Number(selectedInvoice.grand_total) || 0)}</span>
-                      </div>
-                      <div className="flex justify-between text-xs text-muted py-[3px]">
-                        <span>Paid</span>
-                        <span className="font-[family-name:var(--font-mono)] tabular-nums">{formatCurrency(Number(selectedInvoice.amount_paid) || 0)}</span>
-                      </div>
-                      <div className="flex justify-between font-extrabold text-sm border-t border-border mt-2 pt-[10px]">
-                        <span>Balance Due</span>
-                        <span className="font-[family-name:var(--font-mono)] tabular-nums">{formatCurrency(Number(selectedInvoice.balance_due) || 0)}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="border-t border-border py-3.5 px-[32px] flex items-center justify-between bg-surface-2 text-[11.5px] text-muted">
-                    <span className="flex items-center gap-1.5">
-                      <SealCheck size={14} weight="fill" className="text-success" />
-                      {st === "paid"
-                        ? `Paid · ${formatShortDate(selectedInvoice.created_at)}`
-                        : `Due · ${selectedInvoice.created_at ? formatShortDate(plus7(selectedInvoice.created_at)) : "—"}`
-                      }
+                <div key={inv.id} onClick={() => setDetailInvoice(inv)} className="bg-surface border border-border rounded-[var(--radius-card)] p-[14px] shadow-sm active:scale-[0.99] transition-transform">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-[38px] h-[38px] rounded-full flex items-center justify-center font-extrabold text-[12.5px] text-white shrink-0" style={{ background: getAvatarBg(customerName(inv)) }}>
+                      {getInitials(customerName(inv))}
                     </span>
-                    <b className="font-[family-name:var(--font-mono)] text-text tabular-nums">{formatCurrency(Number(selectedInvoice.grand_total) || 0)}</b>
+                    <div className="min-w-0">
+                      <div className="font-bold text-[13.5px] truncate">{customerName(inv)}</div>
+                      <div className="text-muted text-[11.5px] font-[family-name:var(--font-mono)]">{inv.invoice_number}</div>
+                    </div>
+                    <div className="ml-auto text-right shrink-0">
+                      <div className="font-[family-name:var(--font-mono)] tabular-nums font-bold text-[13.5px]">{formatCurrency(Number(inv.grand_total) || 0, inv.currency)}</div>
+                      <Badge variant={t.chip} className="mt-1">{t.label}</Badge>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-border/70">
+                    <span className="text-[11.5px] text-muted min-w-0 truncate">{daysAgo(inv.created_at)}{inv.created_at ? ` · due ${formatShortDate(plus7(inv.created_at))}` : ""}</span>
+                    <CaretRight size={16} weight="bold" className="text-faint shrink-0" />
                   </div>
                 </div>
               );
-            })()}
+            })}
           </div>
         </>
       )}
+
+      {/* ── Mobile Detail Sheet ── */}
+      <div className="md:hidden">
+        <DetailSheet
+          open={!!detailInvoice}
+          onOpenChange={(open) => { if (!open) setDetailInvoice(null); }}
+          title={detailInvoice ? customerName(detailInvoice) : ""}
+          subtitle={detailInvoice ? `${detailInvoice.invoice_number} · ${daysAgo(detailInvoice.created_at)}` : ""}
+          media={
+            detailInvoice && (
+              <span className="h-full w-full flex items-center justify-center" style={{ background: getAvatarBg(customerName(detailInvoice)) }}>
+                {getInitials(customerName(detailInvoice))}
+              </span>
+            )
+          }
+        >
+          {detailInvoice && (() => {
+            const t = statusTile(resolveInvoiceStatus(detailInvoice));
+            const ist = resolveInvoiceStatus(detailInvoice);
+            const ord = ordersById.get(detailInvoice.order_id);
+            const canPayInvoice = canPay(ord) && ist !== "paid" && ist !== "payment_submitted";
+            return (
+              <>
+                <div className="sticky top-0 -mx-4 px-4 py-2.5 bg-surface border-b border-border z-10 flex items-center gap-1.5">
+                  {canOperate(ord) ? (
+                    <Select
+                      value={detailInvoice.payment_status || "pending"}
+                      onValueChange={(raw: string | null) => {
+                        const ns = raw ?? "pending";
+                        if (ns === "partial") {
+                          setPayingAction("record");
+                          setPayingInvoice(detailInvoice);
+                          setPayAmount(String(detailInvoice.balance_due));
+                          setPaymentMethod("UPI");
+                          setDetailInvoice(null);
+                          return;
+                        }
+                        const na = ns === "paid" ? Number(detailInvoice.grand_total) : ns === "pending" ? 0 : Number(detailInvoice.amount_paid);
+                        updateInvoicePaymentStatus(detailInvoice.id, ns, na);
+                      }}
+                    >
+                      <SelectTrigger className="h-[32px] w-[132px] px-2 text-[11.5px] rounded-md">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {STATUS_OPTIONS.map((opt) => (
+                          <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <Badge variant={t.chip}>{t.label}</Badge>
+                  )}
+                  <div className="flex-1" />
+                  {canPayInvoice && (
+                    <button
+                      className="inline-flex h-[32px] items-center gap-1 rounded-[8px] bg-primary text-on-primary px-2.5 text-[11.5px] font-bold transition-colors hover:bg-primary-hover"
+                      onClick={() => { setPayingAction("submit"); setPayingInvoice(detailInvoice); setPayAmount(String(detailInvoice.balance_due)); setPaymentMethod("UPI"); setDetailInvoice(null); }}
+                    >
+                      Pay
+                    </button>
+                  )}
+                  <a
+                    className="inline-flex items-center justify-center w-[32px] h-[32px] rounded-[9px] text-muted transition-[background,color] hover:bg-surface-2 hover:text-text"
+                    href={invoiceDownloadUrl(detailInvoice.invoice_number)}
+                    target="_blank"
+                    rel="noreferrer"
+                    title="Download PDF"
+                  >
+                    <Download size={15} weight="regular" />
+                  </a>
+                  <button className="inline-flex items-center justify-center w-[32px] h-[32px] rounded-[9px] text-muted transition-[background,color] hover:bg-surface-2 hover:text-text" title="Copy link" onClick={() => copyShareableLink(detailInvoice.invoice_number)}>
+                    <Link size={15} weight="regular" />
+                  </button>
+                  <button className="inline-flex items-center justify-center w-[32px] h-[32px] rounded-[9px] text-muted transition-[background,color] hover:bg-surface-2 hover:text-text" title="Share via WhatsApp" disabled={sharingInvoiceId === detailInvoice.invoice_number} onClick={() => shareInvoice(detailInvoice.invoice_number)}>
+                    <ShareFat size={15} weight="regular" />
+                  </button>
+                  <button className="inline-flex items-center justify-center w-[32px] h-[32px] rounded-[9px] text-muted transition-[background,color] hover:bg-surface-2 hover:text-text" title="Share via email" onClick={() => handleEmailAction(detailInvoice)}>
+                    <EnvelopeSimple size={15} weight="regular" />
+                  </button>
+                  {canOperate(ord) && (
+                    <button className="inline-flex items-center justify-center w-[32px] h-[32px] rounded-[9px] text-muted transition-[background,color] hover:bg-surface-2 hover:text-text" title="Notify customer" onClick={() => shareInvoiceToCustomer(detailInvoice.invoice_number)}>
+                      <BellSimple size={15} weight="regular" />
+                    </button>
+                  )}
+                </div>
+                <div className="-mx-4 px-4 pt-3.5">
+                  <InvoicePaper invoice={detailInvoice} />
+                </div>
+              </>
+            );
+          })()}
+        </DetailSheet>
+      </div>
 
       {/* ── Payment Modal ── */}
       {payingInvoice && (

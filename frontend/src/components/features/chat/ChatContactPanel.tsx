@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { usePresence } from "@/hooks/usePresence";
 import { apiUrl } from "@/lib/api";
 import {
   X,
@@ -38,7 +39,7 @@ type ContactPanelProps = {
   onViewQuotation: (q: Quotation) => void;
   onViewOrder: (o: Order) => void;
   onViewInvoice: (i: Invoice) => void;
-  formatCurrency: (value: number) => string;
+  formatCurrency: (value: number, fromCurrency?: string) => string;
 };
 
 export default function ChatContactPanel({
@@ -63,6 +64,7 @@ export default function ChatContactPanel({
   formatCurrency,
 }: ContactPanelProps) {
   const [zoomPhoto, setZoomPhoto] = useState(false);
+  const { mounted: zoomMounted, closing: zoomClosing } = usePresence(zoomPhoto);
   const [activeTab, setActiveTab] = useState<"quotations" | "orders" | "invoices">("quotations");
 
   const getImgUrl = (url?: string | null) => {
@@ -145,15 +147,18 @@ export default function ChatContactPanel({
         {/* ===== Profile ===== */}
         <div className="flex flex-col items-center px-[18px] pt-[26px] pb-[22px] text-center">
           <div className="relative">
-            {zoomPhoto ? (
+            {zoomMounted ? (
               <div
-                className="fixed inset-0 z-[60] bg-black/85 flex items-center justify-center p-6 animate-fade"
+                className={cn(
+                  "fixed inset-0 z-[60] bg-black/85 flex items-center justify-center p-6",
+                  zoomClosing ? "animate-fade-out" : "animate-fade"
+                )}
                 onClick={() => setZoomPhoto(false)}
               >
                 <img
                   src={profilePhotoUrl}
                   alt={displayName}
-                  className="max-w-[85%] max-h-[85%] rounded-[14px] object-contain"
+                  className="max-w-[85%] max-h-[85%] rounded-[14px] object-contain animate-scale-up"
                 />
               </div>
             ) : profilePhotoUrl ? (
@@ -294,7 +299,7 @@ export default function ChatContactPanel({
                     {q.quotation_number}
                   </span>
                   <span className="block text-[11.5px] text-muted truncate">
-                    {q.status} · {formatCurrency(q.total_value)}
+                    {q.status} · {formatCurrency(q.total_value, q.currency)}
                   </span>
                 </span>
                 <CaretRight size={13} className="text-faint shrink-0" />
@@ -342,7 +347,7 @@ export default function ChatContactPanel({
                     {inv.invoice_number}
                   </span>
                   <span className="block text-[11.5px] text-muted truncate">
-                    {inv.payment_status} · {formatCurrency(inv.grand_total)}
+                    {inv.payment_status} · {formatCurrency(inv.grand_total, inv.currency)}
                   </span>
                 </span>
                 <CaretRight size={13} className="text-faint shrink-0" />

@@ -304,6 +304,7 @@ export function useChat(deps: UseChatDeps) {
       unit_price: product.unit_price,
       sku_code: product.sku_code,
       image_url: product.image_url,
+      currency: product.currency,
     };
     handleSendMessage(JSON.stringify(payload));
   };
@@ -320,6 +321,7 @@ export function useChat(deps: UseChatDeps) {
         unit_price: p.unit_price,
         sku_code: p.sku_code,
         image_url: p.image_url,
+        currency: p.currency,
       })),
     };
     handleSendMessage(JSON.stringify(payload));

@@ -7,21 +7,25 @@ import {
   CheckCircle,
   TrendUp,
   DotsThreeVertical,
-  MagnifyingGlass,
+  CaretRight,
 } from "@/components/hero-icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import { DetailSheet } from "@/components/ui/detail-sheet";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import { toast } from "sonner";
 import { useAuthContext } from "@/contexts/AuthContext";
 import { useQuotationsContext } from "@/contexts/QuotationsContext";
-import { formatCurrency, statusTone } from "@/lib/helpers";
+import { formatCurrency, convertToDisplay, statusTone } from "@/lib/helpers";
+import type { Quotation } from "@/types";
 import CreateQuotationDialog, { getAvatarBg, getInitials } from "./CreateQuotationDialog";
 
 export default function QuotationsTab() {
   const { currentUser, role } = useAuthContext();
+  const isAdmin = role === "admin";
   const {
     confirmOrderFromQuotation,
     deliveryAddressByQuotation,
@@ -47,6 +51,39 @@ export default function QuotationsTab() {
   const [shareEmail, setShareEmail] = React.useState<Record<number, string>>({});
   const [emailSending, setEmailSending] = React.useState<Record<number, boolean>>({});
   const [quotationSearch, setQuotationSearch] = React.useState("");
+  const [detailQuotation, setDetailQuotation] = React.useState<Quotation | null>(null);
+  const [sheetHandoff, setSheetHandoff] = React.useState(false);
+  const pendingDetailRef = React.useRef<number | null>(null);
+
+  // While handing off, the summary sheet cross-fades out in place (see
+  // `.sheet-handoff` in globals.css) instead of sliding away under the detail.
+  React.useEffect(() => {
+    document.body.classList.toggle("sheet-handoff", sheetHandoff);
+    return () => document.body.classList.remove("sheet-handoff");
+  }, [sheetHandoff]);
+
+  const openDetailFromSheet = (quotationId: number) => {
+    // Detail already visible: nothing to hand off to, so just drop the sheet.
+    if (openedOfferPanel === quotationId) {
+      setDetailQuotation(null);
+      return;
+    }
+    // Slide the detail up over the summary sheet; the sheet fades out in place
+    // and is removed once the detail has finished opening (handleDetailComplete).
+    pendingDetailRef.current = quotationId;
+    setSheetHandoff(true);
+    setOpenedOfferPanel(quotationId);
+    loadOffers(quotationId);
+  };
+
+  const handleDetailComplete = (open: boolean) => {
+    if (!open) return;
+    const pendingId = pendingDetailRef.current;
+    if (pendingId == null) return;
+    pendingDetailRef.current = null;
+    setDetailQuotation(null);
+    setSheetHandoff(false);
+  };
 
   const copyShareableLink = (qId: number) => {
     if (quotationDownloadUrl) {
@@ -89,7 +126,7 @@ export default function QuotationsTab() {
     let counterOffer = 0;
 
     filteredQuotations.forEach((q) => {
-      totalValue += q.total_value || 0;
+      totalValue += convertToDisplay(q.total_value || 0, q.currency);
       const status = (q.status || "").toLowerCase();
 
       if (status === "sent") sent += 1;
@@ -100,7 +137,7 @@ export default function QuotationsTab() {
 
       if (q.status === "accepted") {
         acceptedCount += 1;
-        acceptedValue += q.total_value || 0;
+        acceptedValue += convertToDisplay(q.total_value || 0, q.currency);
       } else if (["sent", "viewed", "counter_offer", "negotiating"].includes(q.status)) {
         pendingCount += 1;
       }
@@ -218,33 +255,18 @@ export default function QuotationsTab() {
       </div>
 
       {/* ── Segmented Control ── */}
-      <div className="flex flex-wrap items-center justify-between gap-3 shrink-0">
-        <div className="max-w-full overflow-x-auto [scrollbar-width:none]">
-          <div className="inline-flex min-w-max items-center gap-0.5 bg-surface-2 border border-border rounded-full p-[3px]">
-          {(["all", "draft", "sent", "accepted", "expired"] as const).map((key) => (
-            <button
-              key={key}
-              className={cn(
-                "py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text",
-                quotationFilter === key && "bg-surface text-text shadow-sm"
-              )}
-              onClick={() => setQuotationFilter(key)}
-            >
-              {key.charAt(0).toUpperCase() + key.slice(1)} <b>{key === "all" ? filteredQuotations.length : segCounts[key as keyof typeof segCounts]}</b>
-            </button>
-          ))}
-          </div>
-        </div>
-        <div className="relative w-full max-w-[260px] shrink-0">
-          <MagnifyingGlass size={14} weight="regular" className="absolute left-3 top-1/2 -translate-y-1/2 text-faint pointer-events-none" />
-          <input
-            className="h-[34px] w-full rounded-[9px] border border-border bg-surface-2 pl-8 pr-3 text-[12px] outline-none placeholder:text-faint focus:border-primary/40"
-            placeholder="Search by customer name"
-            value={quotationSearch}
-            onChange={(e) => setQuotationSearch(e.target.value)}
-          />
-        </div>
-      </div>
+      <ListToolbar
+        query={quotationSearch}
+        onQueryChange={setQuotationSearch}
+        placeholder="Search by customer name"
+        value={quotationFilter}
+        onValueChange={setQuotationFilter}
+        filters={(["all", "draft", "sent", "accepted", "expired"] as const).map((key) => ({
+          key,
+          label: key.charAt(0).toUpperCase() + key.slice(1),
+          count: key === "all" ? filteredQuotations.length : segCounts[key as keyof typeof segCounts],
+        }))}
+      />
 
       {/* ── Empty State ── */}
       {displayQuotations.length === 0 ? (
@@ -305,7 +327,14 @@ export default function QuotationsTab() {
                         <span className="w-[38px] h-[38px] rounded-full flex items-center justify-center font-extrabold text-[12.5px] text-white shrink-0" style={{ background: getAvatarBg(customerName) }}>
                           {getInitials(customerName)}
                         </span>
-                        <div className="font-bold">{customerName}</div>
+                        <div>
+                          <div className="font-bold">{customerName}</div>
+                          {!isAdmin && (
+                            <Badge variant="secondary" className="mt-1">
+                              {q.business_id === currentUser?.id ? "Sent" : "Received"}
+                            </Badge>
+                          )}
+                        </div>
                       </div>
                     </td>
                     <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border">
@@ -318,7 +347,7 @@ export default function QuotationsTab() {
                     </td>
                     <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border text-right">
                       <span className="tabular-nums font-bold">
-                        {formatCurrency(q.total_value)}
+                        {formatCurrency(q.total_value, q.currency)}
                       </span>
                     </td>
                     <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border text-right">
@@ -386,7 +415,7 @@ export default function QuotationsTab() {
           })();
 
           return (
-            <div key={q.id} className="bg-surface border border-border rounded-[var(--radius-card)] p-[14px] shadow-sm">
+            <div key={q.id} onClick={() => setDetailQuotation(q)} className="bg-surface border border-border rounded-[var(--radius-card)] p-[14px] shadow-sm active:scale-[0.99] transition-transform">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-3 min-w-0">
                   <span className="w-[38px] h-[38px] rounded-full flex items-center justify-center font-extrabold text-[12.5px] text-white shrink-0" style={{ background: getAvatarBg(customerName) }}>
@@ -395,53 +424,104 @@ export default function QuotationsTab() {
                   <div className="min-w-0">
                     <div className="font-bold text-[13.5px] truncate">{customerName}</div>
                     <div className="font-mono text-muted text-[11.5px]">{q.quotation_number}</div>
+                    {!isAdmin && (
+                      <Badge variant="secondary" className="mt-1">
+                        {q.business_id === currentUser?.id ? "Sent" : "Received"}
+                      </Badge>
+                    )}
                   </div>
                 </div>
                 <Badge variant={chipVariant}>{chipLabel}</Badge>
               </div>
-              <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-border/70 flex-wrap">
-                <span className="text-[11.5px] text-muted min-w-0">{detailsText}</span>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="tabular-nums font-bold">{formatCurrency(q.total_value)}</span>
-                  <div className="flex gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      title="View quotation"
-                      onClick={() => {
-                        setOpenedOfferPanel(openedOfferPanel === q.id ? null : q.id);
-                        if (openedOfferPanel !== q.id) loadOffers(q.id);
-                      }}
-                    >
-                      <FileText size={14} weight="bold" />
-                    </Button>
-                    {quotationDownloadUrl && (
-                      <a
-                        href={quotationDownloadUrl(q.id)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center justify-center h-[30px] w-[30px] rounded-[9px] text-text-2 hover:bg-surface-2 hover:text-text transition-all"
-                        title="Download PDF"
-                      >
-                        <PaperPlaneTilt size={14} weight="bold" />
-                      </a>
-                    )}
-                  </div>
-                </div>
+              <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-border/70">
+                <span className="text-[11.5px] text-muted min-w-0 truncate">{detailsText}</span>
+                <span className="flex items-center gap-1.5 shrink-0">
+                  <span className="tabular-nums font-bold text-[13px]">{formatCurrency(q.total_value, q.currency)}</span>
+                  <CaretRight size={16} weight="bold" className="text-faint" />
+                </span>
               </div>
             </div>
           );
         })}
       </div>
+
+      {/* ── Mobile summary sheet ── */}
+      <div className="md:hidden">
+        <DetailSheet
+          open={!!detailQuotation}
+          onOpenChange={(open) => { if (!open) setDetailQuotation(null); }}
+          title={detailQuotation ? (detailQuotation.customer_details?.name || `Customer #${detailQuotation.customer_id}`) : ""}
+          subtitle={detailQuotation ? `${detailQuotation.quotation_number} · ${detailQuotation.items?.length || 0} item${(detailQuotation.items?.length || 0) === 1 ? "" : "s"}` : ""}
+          media={
+            detailQuotation && (
+              <span className="h-full w-full flex items-center justify-center" style={{ background: getAvatarBg(detailQuotation.customer_details?.name || `Customer #${detailQuotation.customer_id}`) }}>
+                {getInitials(detailQuotation.customer_details?.name || `Customer #${detailQuotation.customer_id}`)}
+              </span>
+            )
+          }
+          priceBanner={
+            detailQuotation ? (
+              <>
+                <span className="text-[24px] font-bold font-[family-name:var(--font-mono)] tabular-nums tracking-[-0.02em]">{formatCurrency(detailQuotation.grand_total || detailQuotation.total_value, detailQuotation.currency)}</span>
+                <span className="text-muted text-[12px] font-semibold">Grand total</span>
+              </>
+            ) : null
+          }
+          rows={
+            detailQuotation
+              ? (() => {
+                  const s = (detailQuotation.status || "").toLowerCase();
+                  const chipVariant = s === "accepted" ? ("accent" as const) : s === "sent" || s === "viewed" || s === "counter_offer" || s === "negotiating" ? ("warning" as const) : s === "expired" || s === "rejected" ? ("secondary" as const) : s === "draft" ? ("outline" as const) : ("secondary" as const);
+                  const chipLabel = s === "counter_offer" || s === "negotiating" ? "Counter Offer" : detailQuotation.status.charAt(0).toUpperCase() + detailQuotation.status.slice(1).toLowerCase();
+                  return [
+                    { k: "Status", v: <Badge variant={chipVariant}>{chipLabel}</Badge> },
+                    { k: "Quotation number", v: detailQuotation.quotation_number },
+                    { k: "Customer", v: detailQuotation.customer_details?.name || `Customer #${detailQuotation.customer_id}` },
+                    { k: "Items count", v: `${detailQuotation.items?.length || 0}` },
+                    { k: "Subtotal", v: <span className="font-mono tabular-nums">{formatCurrency(detailQuotation.subtotal || detailQuotation.total_value, detailQuotation.currency)}</span> },
+                    { k: "Discount", v: <span className="font-mono tabular-nums">{formatCurrency(detailQuotation.discount || 0, detailQuotation.currency)}</span> },
+                    { k: "GST", v: <span className="font-mono tabular-nums">{formatCurrency(detailQuotation.gst || 0, detailQuotation.currency)}</span> },
+                    { k: "Shipping", v: <span className="font-mono tabular-nums">{formatCurrency(detailQuotation.shipping_charges || 0, detailQuotation.currency)}</span> },
+                    { k: "Grand total", v: <span className="font-mono tabular-nums">{formatCurrency(detailQuotation.grand_total || detailQuotation.total_value, detailQuotation.currency)}</span> },
+                    { k: "Validity date", v: detailQuotation.validity_date || "—" },
+                    { k: "Negotiation comment", v: detailQuotation.negotiation_comment || "No negotiation comment", full: true },
+                  ];
+                })()
+              : []
+          }
+          actions={
+            detailQuotation ? (
+              <>
+                <Button size="full" onClick={() => openDetailFromSheet(detailQuotation.id)}>
+                  View quotation
+                </Button>
+                <Button variant="outline" className="h-11" onClick={() => { const q = detailQuotation; setDetailQuotation(null); copyShareableLink(q.id); }}>
+                  Copy share link
+                </Button>
+                {quotationDownloadUrl && (
+                  <Button variant="outline" className="h-11" asChild>
+                    <a href={quotationDownloadUrl(detailQuotation.id)} target="_blank" rel="noreferrer">Download PDF</a>
+                  </Button>
+                )}
+              </>
+            ) : null
+          }
+        />
+      </div>
       </>
       )}
 
-      {/* ── Expanded Detail Panel (card below table for expanded quotation view) ── */}
+      {/* ── Detail panel: centered popup on desktop, bottom sheet on small screens ── */}
       {displayQuotations.map((q) => {
         if (openedOfferPanel !== q.id) return null;
         return (
-          <div key={`detail-${q.id}`} className="bg-surface border border-border rounded-[var(--radius-card)] shadow-sm animate-slide-down p-5">
-            <div className="flex items-center justify-between mb-4">
+          <Dialog key={`detail-${q.id}`} open onOpenChange={(open) => { if (!open) setOpenedOfferPanel(null); }} onOpenChangeComplete={handleDetailComplete}>
+            <DialogContent className="p-0 pb-0 sm:max-w-[720px] sm:p-0 sm:pb-0">
+              <DialogTitle className="sr-only">
+                {q.customer_details?.name || `Customer #${q.customer_id}`} · {q.quotation_number}
+              </DialogTitle>
+              <div className="max-h-[86svh] overflow-y-auto overscroll-contain rounded-[inherit] p-5">
+            <div className="flex items-center justify-between mb-4 pr-9">
               <div className="flex items-center gap-3">
                 <span className="w-[38px] h-[38px] rounded-full flex items-center justify-center font-extrabold text-[12.5px] text-white shrink-0" style={{ background: getAvatarBg(q.customer_details?.name || `Customer #${q.customer_id}`) }}>
                   {getInitials(q.customer_details?.name || `Customer #${q.customer_id}`)}
@@ -453,6 +533,11 @@ export default function QuotationsTab() {
                   <div className="font-mono text-muted text-[12.5px]">
                     {q.quotation_number}
                   </div>
+                  {!isAdmin && (
+                    <Badge variant="secondary" className="mt-1">
+                      {q.business_id === currentUser?.id ? "Sent" : "Received"}
+                    </Badge>
+                  )}
                 </div>
               </div>
               <Badge variant={statusTone(q.status) === "success" ? "success" : statusTone(q.status) === "warning" ? "warning" : statusTone(q.status) === "danger" ? "danger" : "secondary"}>
@@ -463,15 +548,15 @@ export default function QuotationsTab() {
             <div className="grid grid-cols-3 gap-3.5 mb-4">
               <div className="py-3 px-3.5 bg-surface-2 rounded-[10px]">
                 <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted">Subtotal</div>
-                <div className="tabular-nums font-bold mt-1">{formatCurrency(q.subtotal || q.total_value)}</div>
+                <div className="tabular-nums font-bold mt-1">{formatCurrency(q.subtotal || q.total_value, q.currency)}</div>
               </div>
               <div className="py-3 px-3.5 bg-surface-2 rounded-[10px]">
                 <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted">Discount</div>
-                <div className="tabular-nums font-bold mt-1">{formatCurrency(q.discount || 0)}</div>
+                <div className="tabular-nums font-bold mt-1">{formatCurrency(q.discount || 0, q.currency)}</div>
               </div>
               <div className="py-3 px-3.5 bg-surface-2 rounded-[10px]">
                 <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted">Shipping</div>
-                <div className="tabular-nums font-bold mt-1">{formatCurrency(q.shipping_charges || 0)}</div>
+                <div className="tabular-nums font-bold mt-1">{formatCurrency(q.shipping_charges || 0, q.currency)}</div>
               </div>
             </div>
 
@@ -484,7 +569,7 @@ export default function QuotationsTab() {
                       <span className="font-semibold text-[13px]">{item.product_name}</span>
                       <span className="text-muted text-xs">×{item.quantity}</span>
                     </div>
-                    <span className="tabular-nums font-semibold text-[13px]">{formatCurrency(item.subtotal)}</span>
+                    <span className="tabular-nums font-semibold text-[13px]">{formatCurrency(item.subtotal, q.currency)}</span>
                   </div>
                 ))}
               </div>
@@ -561,7 +646,7 @@ export default function QuotationsTab() {
                       {off.comment && <div className="text-muted text-xs mt-0.5">{off.comment}</div>}
                     </div>
                     <div className="flex items-center gap-2.5">
-                      <span className="tabular-nums font-semibold">{formatCurrency(off.proposed_amount)}</span>
+                      <span className="tabular-nums font-semibold">{formatCurrency(off.proposed_amount, q.currency)}</span>
                       {off.sender_id !== currentUser?.id && q.status !== "accepted" && q.status !== "converted_to_order" && (
                         <Button size="sm" onClick={() => finalizeOffer(q.id, off.id)}>
                           Finalize
@@ -598,10 +683,10 @@ export default function QuotationsTab() {
             {/* Convert to Order */}
             {(() => {
               const isCustomer = q.customer_id === currentUser?.id;
-              const canConfirm = ["sent", "viewed", "counter_offer", "negotiating", "accepted"].includes(q.status) &&
-                (isCustomer || (!isCustomer && !q.has_negotiation));
-              const awaitingCustomer = ["sent", "viewed", "counter_offer", "negotiating", "accepted"].includes(q.status) &&
-                !isCustomer && q.has_negotiation;
+              const isActive = ["sent", "viewed", "counter_offer", "negotiating", "accepted"].includes(q.status);
+              // Only the buyer (customer side, even when their account is a business) may turn a quotation into an order.
+              const canConfirm = isActive && isCustomer;
+              const awaitingCustomer = isActive && !isCustomer;
 
               if (canConfirm) {
                 return (
@@ -632,7 +717,7 @@ export default function QuotationsTab() {
                 return (
                   <div className="mt-4 p-3 bg-primary-soft border border-[var(--primary-border)] rounded-[10px] text-center">
                     <p className="text-xs font-semibold text-primary">
-                      Awaiting customer order confirmation (negotiation occurred).
+                      Awaiting customer order confirmation.
                     </p>
                   </div>
                 );
@@ -640,7 +725,9 @@ export default function QuotationsTab() {
 
               return null;
             })()}
-          </div>
+              </div>
+            </DialogContent>
+          </Dialog>
         );
       })}
 

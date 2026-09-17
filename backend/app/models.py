@@ -67,6 +67,7 @@ class User(Base):
     lockout_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     is_email_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    currency: Mapped[str] = mapped_column(String(8), default="INR")
 
 
 class Product(Base):
@@ -89,6 +90,7 @@ class Product(Base):
     low_stock_threshold: Mapped[int] = mapped_column(Integer, default=5)
     variants: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(16), default="active")
+    currency: Mapped[str] = mapped_column(String(8), default="INR")
 
     business: Mapped["User"] = relationship("User")
 
@@ -135,6 +137,7 @@ class Quotation(Base):
     validity_date: Mapped[str] = mapped_column(String(20))
     negotiation_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    currency: Mapped[str] = mapped_column(String(8), default="INR")
 
 
 class QuotationItem(Base):
@@ -175,6 +178,7 @@ class Order(Base):
     status: Mapped[str] = mapped_column(String(30), default=OrderStatus.CONFIRMED.value)
     invoice_number: Mapped[str | None] = mapped_column(String(64), nullable=True)
     order_date: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    currency: Mapped[str] = mapped_column(String(8), default="INR")
 
 
 class Invoice(Base):
@@ -189,6 +193,7 @@ class Invoice(Base):
     balance_due: Mapped[float] = mapped_column(Float, default=0)
     pdf_path: Mapped[str | None] = mapped_column(String(400), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    currency: Mapped[str] = mapped_column(String(8), default="INR")
 
 
 class Notification(Base):
@@ -200,6 +205,15 @@ class Notification(Base):
     message: Mapped[str] = mapped_column(Text)
     is_read: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class ExchangeRate(Base):
+    __tablename__ = "exchange_rates"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    currency_code: Mapped[str] = mapped_column(String(8), unique=True, index=True)
+    rate_to_inr: Mapped[float] = mapped_column(Float, default=1.0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 
 class UserSession(Base):

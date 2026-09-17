@@ -14,12 +14,12 @@ type HeroIcon = ComponentType<SVGProps<SVGSVGElement>>;
 // ponytail: single adapter so every call site keeps <Icon size weight />;
 // heroicons only accept className. `weight="fill"` -> solid set, else outline.
 function hero(Out: HeroIcon, Sol: HeroIcon): ComponentType<IconProps> {
-  return function HeroIcon({ size = 24, weight, className, color, ...rest }: IconProps) {
+  return function HeroIcon({ size = 24, weight, className, color, style, ...rest }: IconProps) {
     const Cmp = weight === "fill" ? Sol : Out;
     return (
       <Cmp
         className={className}
-        style={{ width: size, height: size, ...(color ? { color } : {}) }}
+        style={{ width: size, height: size, ...(color ? { color } : {}), ...style }}
         {...rest}
       />
     );
@@ -37,6 +37,7 @@ export const BellSimple = hero(Outline.BellIcon, Solid.BellIcon);
 export const Buildings = hero(Outline.BuildingOfficeIcon, Solid.BuildingOfficeIcon);
 export const Camera = hero(Outline.CameraIcon, Solid.CameraIcon);
 export const CaretDown = hero(Outline.ChevronDownIcon, Solid.ChevronDownIcon);
+export const Funnel = hero(Outline.FunnelIcon, Solid.FunnelIcon);
 export const CaretLeft = hero(Outline.ChevronLeftIcon, Solid.ChevronLeftIcon);
 export const CaretRight = hero(Outline.ChevronRightIcon, Solid.ChevronRightIcon);
 export const CaretUp = hero(Outline.ChevronUpIcon, Solid.ChevronUpIcon);

@@ -18,7 +18,7 @@ export type ChatProductPickerProps = {
   showToggle?: boolean;
   defaultView?: "mine" | "peer";
   peerName: string;
-  formatCurrency: (value: number) => string;
+  formatCurrency: (value: number, fromCurrency?: string) => string;
   onSend: (selected: Product[]) => void;
   onRequestQuote: (product: Product) => void;
 };
@@ -295,7 +295,7 @@ export function ChatProductPicker({
                     <div className="mt-auto pt-[10px] flex items-end justify-between gap-2">
                       <div>
                         <span className="block text-[15px] font-bold text-text font-[family-name:var(--font-mono)]">
-                          {formatCurrency(p.unit_price)}
+                          {formatCurrency(p.unit_price, p.currency)}
                         </span>
                         <span
                           className={cn(
@@ -366,7 +366,7 @@ export function ChatProductPicker({
                 </span>
 
                 <span className="font-[family-name:var(--font-mono)] text-[12.5px] font-bold text-text shrink-0">
-                  {formatCurrency(p.unit_price)}
+                  {formatCurrency(p.unit_price, p.currency)}
                 </span>
 
                 <span

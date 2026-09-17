@@ -10,9 +10,9 @@ type ThemeMode = "light" | "dark";
 export const ACCENTS = [
   { id: "", label: "Ember", swatch: "#C2410C" },
   { id: "blue", label: "Electric Blue", swatch: "#0066FF" },
-  { id: "violet", label: "Violet", swatch: "#8B5CF6" },
-  { id: "green", label: "Lime", swatch: "#65A30D" },
-  { id: "rose", label: "Rose", swatch: "#E11D48" },
+  { id: "emerald", label: "Emerald", swatch: "#059669" },
+  { id: "gold", label: "Gold", swatch: "#D97706" },
+  { id: "magenta", label: "Magenta", swatch: "#C026D3" },
 ] as const;
 
 interface UIStoreState {

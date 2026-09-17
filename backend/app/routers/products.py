@@ -53,7 +53,7 @@ def add_product(
     if existing:
         raise HTTPException(status_code=400, detail="Product ID already exists")
 
-    product = Product(**payload.model_dump(), business_id=user.id)
+    product = Product(**payload.model_dump(), business_id=user.id, currency=user.currency)
     db.add(product)
     db.flush()
     

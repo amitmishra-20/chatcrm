@@ -41,8 +41,8 @@ function msg(id: number): MessageView {
       invoice_number: "",
       id: 101,
       products: [
-        { product_id: "PA", id: 101, name: "Alpha", unit_price: 10, sku_code: "SKU-A", image_url: "" },
-        { product_id: "PB", id: 202, name: "Beta", unit_price: 20, sku_code: "SKU-B", image_url: "" },
+        { product_id: "PA", id: 101, business_id: 1, name: "Alpha", unit_price: 10, sku_code: "SKU-A", image_url: "" },
+        { product_id: "PB", id: 202, business_id: 1, name: "Beta", unit_price: 20, sku_code: "SKU-B", image_url: "" },
       ],
     },
   } as unknown as MessageView;
@@ -138,6 +138,25 @@ describe("product card CTAs", () => {
 
     fireEvent.click(getByText("Request Quote"));
     expect(onRequestQuotation).toHaveBeenCalledTimes(1);
+  });
+
+  it("forwarded product card hides Create buttons from a non-owner sharer", () => {
+    const onCreateQuotation = vi.fn();
+    const onCreateOrder = vi.fn();
+    // Current user (2) re-shared a card that belongs to business 1 -> isMe is true but not the product owner
+    const { getByText, queryByText } = render(
+      <MessageBubble
+        {...baseProps}
+        messages={[{ ...msg(7), sender_id: 2 }]}
+        currentUser={{ id: 2 } as never}
+        role="business"
+        onCreateQuotation={onCreateQuotation}
+        onCreateOrder={onCreateOrder}
+      />
+    );
+    expect(queryByText("Create Quotation")).toBeNull();
+    expect(queryByText("Create Order")).toBeNull();
+    expect(getByText("Request Quote")).toBeTruthy();
   });
 
   it("recipient business user sees Accept and Reject on received quotation in B2B", () => {

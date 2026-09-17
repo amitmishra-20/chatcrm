@@ -208,10 +208,11 @@ def test_order_confirmation_negotiation_rules(client: TestClient, session: Sessi
     session.query(Order).filter(Order.quotation_id == q_no_nego.id).delete()
     session.commit()
 
-    # Business confirms order - should SUCCEED
+    # Business tries to confirm order (even without negotiation) - should FAIL (403 Forbidden)
     active_user = biz
     res = client.post(f"/quotations/{q_no_nego.id}/confirm-order", json={"delivery_address": "123 Street"})
-    assert res.status_code == 200
+    assert res.status_code == 403
+    assert "Only the customer can confirm the order" in res.json()["detail"]
 
     # --- TEST 4: Negotiation Happened ---
     # Create another quotation with status "accepted" and add a counter offer
@@ -243,7 +244,7 @@ def test_order_confirmation_negotiation_rules(client: TestClient, session: Sessi
     active_user = biz
     res = client.post(f"/quotations/{q_nego.id}/confirm-order", json={"delivery_address": "123 Street"})
     assert res.status_code == 403
-    assert "Only the customer is allowed to confirm the order" in res.json()["detail"]
+    assert "Only the customer can confirm the order" in res.json()["detail"]
 
     # Customer tries to confirm order - should SUCCEED
     active_user = cust

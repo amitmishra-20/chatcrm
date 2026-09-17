@@ -6,11 +6,13 @@ import {
   Clock,
   CheckCircle,
   TrendUp,
-  MagnifyingGlass,
+  CaretRight,
 } from "@/components/hero-icons";
-import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DetailSheet } from "@/components/ui/detail-sheet";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import {
   Select,
   SelectContent,
@@ -21,7 +23,7 @@ import {
 import { useAuthContext } from "@/contexts/AuthContext";
 import { useOrdersInvoicesContext } from "@/contexts/OrdersInvoicesContext";
 import CreateOrderDialog from "@/components/features/orders/CreateOrderDialog";
-import { formatCurrency, statusTone } from "@/lib/helpers";
+import { formatCurrency, convertToDisplay, statusTone } from "@/lib/helpers";
 import { getAvatarBg, getInitials } from "@/lib/avatar";
 import type { Order } from "@/types";
 
@@ -41,6 +43,8 @@ export default function OrdersTab() {
   } = useOrdersInvoicesContext();
 
   const [customerQuery, setCustomerQuery] = React.useState("");
+  const [detailOrder, setDetailOrder] = React.useState<Order | null>(null);
+  const isAdmin = role === "admin";
 
   const getAllowedTransitions = (currentStatus: string): string[] => {
     const cur = (currentStatus || "").toLowerCase();
@@ -74,7 +78,7 @@ export default function OrdersTab() {
     let inProcessCount = 0;
     let completedCount = 0;
     filteredOrders.forEach((o) => {
-      totalValue += o.total_amount || 0;
+      totalValue += convertToDisplay(o.total_amount || 0, o.currency);
       const status = (o.status || "").toLowerCase();
       if (["pending", "in_process", "confirmed", "packed", "shipped"].includes(status)) inProcessCount += 1;
       else if (["delivered", "completed"].includes(status)) completedCount += 1;
@@ -155,39 +159,21 @@ export default function OrdersTab() {
       </div>
 
       {/* ── Filter Segmented Control ── */}
-      <div className="flex flex-wrap items-center justify-between gap-3 shrink-0">
-        <div className="max-w-full overflow-x-auto [scrollbar-width:none]">
-          <div className="inline-flex min-w-max items-center gap-0.5 bg-surface-2 border border-border rounded-full p-[3px]">
-          <button className={cn("py-[6px] px-[14px] rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", orderFilter === "all" && "bg-surface text-text shadow-sm")} onClick={() => setOrderFilter("all")}>
-            All <b>{statusCounts.all}</b>
-          </button>
-          <button className={cn("py-[6px] px-[14px] rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", orderFilter === "pending" && "bg-surface text-text shadow-sm")} onClick={() => setOrderFilter("pending")}>
-            Pending <b>{statusCounts.pending}</b>
-          </button>
-          <button className={cn("py-[6px] px-[14px] rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", orderFilter === "confirmed" && "bg-surface text-text shadow-sm")} onClick={() => setOrderFilter("confirmed")}>
-            Confirmed <b>{statusCounts.confirmed}</b>
-          </button>
-          <button className={cn("py-[6px] px-[14px] rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", orderFilter === "shipped" && "bg-surface text-text shadow-sm")} onClick={() => setOrderFilter("shipped")}>
-            Shipped <b>{statusCounts.shipped}</b>
-          </button>
-          <button className={cn("py-[6px] px-[14px] rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", orderFilter === "delivered" && "bg-surface text-text shadow-sm")} onClick={() => setOrderFilter("delivered")}>
-            Delivered <b>{statusCounts.delivered}</b>
-          </button>
-          <button className={cn("py-[6px] px-[14px] rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", orderFilter === "cancelled" && "bg-surface text-text shadow-sm")} onClick={() => setOrderFilter("cancelled")}>
-            Cancelled <b>{statusCounts.cancelled}</b>
-          </button>
-          </div>
-        </div>
-        <div className="relative w-full max-w-[260px] shrink-0">
-          <MagnifyingGlass size={14} weight="regular" className="absolute left-3 top-1/2 -translate-y-1/2 text-faint pointer-events-none" />
-          <input
-            className="h-[34px] w-full rounded-[9px] border border-border bg-surface-2 pl-8 pr-3 text-[12px] outline-none placeholder:text-faint focus:border-primary/40"
-            placeholder="Search by customer name"
-            value={customerQuery}
-            onChange={(e) => setCustomerQuery(e.target.value)}
-          />
-        </div>
-      </div>
+      <ListToolbar
+        query={customerQuery}
+        onQueryChange={setCustomerQuery}
+        placeholder="Search by customer name"
+        value={orderFilter}
+        onValueChange={setOrderFilter}
+        filters={[
+          { key: "all", label: "All", count: statusCounts.all },
+          { key: "pending", label: "Pending", count: statusCounts.pending },
+          { key: "confirmed", label: "Confirmed", count: statusCounts.confirmed },
+          { key: "shipped", label: "Shipped", count: statusCounts.shipped },
+          { key: "delivered", label: "Delivered", count: statusCounts.delivered },
+          { key: "cancelled", label: "Cancelled", count: statusCounts.cancelled },
+        ]}
+      />
 
       {/* ── Table View ── */}
       {searchedOrders.length === 0 ? (
@@ -235,6 +221,11 @@ export default function OrdersTab() {
                           {o.customer_details?.mobile_number && (
                             <div className="text-muted text-[11px] mt-[2px]">{o.customer_details.mobile_number}</div>
                           )}
+                          {!isAdmin && (
+                            <Badge variant="secondary" className="mt-1">
+                              {o.business_id === currentUser?.id ? "Sent" : "Received"}
+                            </Badge>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -242,7 +233,7 @@ export default function OrdersTab() {
                       {o.tracking_number || "—"}
                     </td>
                     <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border font-[family-name:var(--font-mono)] font-bold">
-                      {formatCurrency(o.total_amount)}
+                      {formatCurrency(o.total_amount, o.currency)}
                     </td>
                     <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border">
                       <Badge variant={statusBadgeVariant(statusTone(o.status))}>
@@ -277,7 +268,7 @@ onValueChange={(st: string | null) => updateOrderStatus(o.id, st ?? "")}
       {/* ── Mobile Card List ── */}
       <div className="md:hidden flex flex-col gap-3">
         {searchedOrders.map((o) => (
-          <div key={o.id} className="bg-surface border border-border rounded-[var(--radius-card)] p-[14px] shadow-sm">
+          <div key={o.id} onClick={() => setDetailOrder(o)} className="bg-surface border border-border rounded-[var(--radius-card)] p-[14px] shadow-sm active:scale-[0.99] transition-transform">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3 min-w-0">
                 <span
@@ -289,37 +280,100 @@ onValueChange={(st: string | null) => updateOrderStatus(o.id, st ?? "")}
                 <div className="min-w-0">
                   <div className="text-[13px] font-bold truncate">{customerName(o)}</div>
                   <div className="text-muted text-[11.5px]">{o.order_id}</div>
+                  {!isAdmin && (
+                    <Badge variant="secondary" className="mt-1">
+                      {o.business_id === currentUser?.id ? "Sent" : "Received"}
+                    </Badge>
+                  )}
                 </div>
               </div>
               <div className="font-[family-name:var(--font-mono)] font-bold text-right tabular-nums shrink-0">
-                {formatCurrency(o.total_amount)}
+                {formatCurrency(o.total_amount, o.currency)}
               </div>
             </div>
-            <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-border/70 flex-wrap">
+            <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-border/70">
               <span className="flex items-center gap-1.5 min-w-0">
                 <Badge variant={statusBadgeVariant(statusTone(o.status))}>
                   {o.status}
                 </Badge>
                 <span className="text-[11.5px] text-muted truncate">{o.tracking_number || "No tracking"}</span>
               </span>
-              {(role === "admin" || (role === "business" && o.business_id === currentUser?.id)) && (
-                <Select
-                  value={o.status}
-                  onValueChange={(st: string | null) => updateOrderStatus(o.id, st ?? "")}
-                >
-                  <SelectTrigger className="w-[150px] h-[30px] px-2 text-[11.5px] rounded-md">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {getAllowedTransitions(o.status).map((st) => (
-                      <SelectItem key={st} value={st}>{st}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
+              <CaretRight size={16} weight="bold" className="text-faint shrink-0" />
             </div>
           </div>
         ))}
+      </div>
+
+      {/* ── Mobile Detail Sheet ── */}
+      <div className="md:hidden">
+        <DetailSheet
+          open={!!detailOrder}
+          onOpenChange={(open) => { if (!open) setDetailOrder(null); }}
+          title={detailOrder ? customerName(detailOrder) : ""}
+          subtitle={detailOrder ? `${detailOrder.order_id} · ${detailOrder.tracking_number || "No tracking"}` : ""}
+          media={
+            detailOrder && (
+              <span className="h-full w-full flex items-center justify-center" style={{ background: getAvatarBg(customerName(detailOrder)) }}>
+                {getInitials(customerName(detailOrder))}
+              </span>
+            )
+          }
+          priceBanner={
+            detailOrder ? (
+              <>
+                <span className="text-[24px] font-bold font-[family-name:var(--font-mono)] tabular-nums tracking-[-0.02em]">{formatCurrency(detailOrder.total_amount, detailOrder.currency)}</span>
+                <span className="text-muted text-[12px] font-semibold">Order total</span>
+              </>
+            ) : null
+          }
+          rows={
+            detailOrder
+              ? [
+                  { k: "Status", v: <Badge variant={statusBadgeVariant(statusTone(detailOrder.status))}>{detailOrder.status}</Badge> },
+                  { k: "Order ID", v: detailOrder.order_id },
+                  { k: "Tracking number", v: detailOrder.tracking_number || "—" },
+                  { k: "Customer", v: customerName(detailOrder) },
+                  { k: "Total", v: <span className="font-mono tabular-nums">{formatCurrency(detailOrder.total_amount, detailOrder.currency)}</span> },
+                  { k: "Order date", v: detailOrder.created_at ? new Date(detailOrder.created_at).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" }) : detailOrder.order_date || "—" },
+                  { k: "Quotation ref", v: detailOrder.quotation_id ? `#${detailOrder.quotation_id}` : "—" },
+                  { k: "Delivery address", v: detailOrder.delivery_address || "No delivery address", full: true },
+                ]
+              : []
+          }
+          actions={
+            detailOrder && (() => {
+              const canManage = role === "admin" || (role === "business" && detailOrder.business_id === currentUser?.id);
+              const next = getAllowedTransitions(detailOrder.status).filter((s) => s !== detailOrder.status && s !== "cancelled" && s !== "refunded" && s !== "returned");
+              if (!canManage) {
+                return (
+                  <p className="text-[11.5px] text-muted text-center">Status is managed by the seller.</p>
+                );
+              }
+              return (
+                <>
+                  {next[0] && (
+                    <Button size="full" onClick={() => { const o = detailOrder; setDetailOrder(null); updateOrderStatus(o.id, next[0]); }}>
+                      Mark as {next[0].replaceAll("_", " ")}
+                    </Button>
+                  )}
+                  <Select
+                    value={detailOrder.status}
+                    onValueChange={(st: string | null) => { const o = detailOrder; setDetailOrder(null); updateOrderStatus(o.id, st ?? ""); }}
+                  >
+                    <SelectTrigger className="w-full h-11 text-[13px] justify-between rounded-xl">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {getAllowedTransitions(detailOrder.status).map((st) => (
+                        <SelectItem key={st} value={st}>{st.replaceAll("_", " ")}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </>
+              );
+            })()
+          }
+        />
       </div>
 
       {/* ── Create Order Modal ── */}

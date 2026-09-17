@@ -21,6 +21,7 @@ import {
   ChatsTeardrop,
 } from "@/components/hero-icons";
 import { Badge } from "@/components/ui/badge";
+import { convertToDisplay } from "@/lib/helpers";
 import {
   Select,
   SelectContent,
@@ -58,9 +59,11 @@ export type ParsedMessage = {
   unit_price?: number;
   image_url?: string;
   id?: number;
-  products?: Array<{ product_id?: string; id?: number; name?: string; sku_code?: string; unit_price?: number; image_url?: string }>;
+  business_id?: number | null;
+  products?: Array<{ product_id?: string; id?: number; business_id?: number | null; name?: string; sku_code?: string; unit_price?: number; image_url?: string; currency?: string }>;
   file_url?: string;
   file_name?: string;
+  currency?: string;
   reply_to?: { sender?: string; text?: string };
   pinned?: boolean;
 };
@@ -70,11 +73,13 @@ export type MessageView = Message & { parsed: ParsedMessage };
 export type ProductCardItem = {
   id?: number;
   product_id?: string;
+  business_id?: number;
   name?: string;
   sku?: string;
   unit_price?: number;
   image_url?: string;
   quantity?: number;
+  currency?: string;
 };
 
 const emojiList = ["😀", "😂", "😍", "👍", "🔥", "🎉", "❤️", "😮", "🙏", "❌"];
@@ -90,7 +95,7 @@ export type MessageBubbleProps = {
 
   quotations: Quotation[];
   offersByQuotation: Record<number, Offer[]>;
-  formatCurrency: (val: number) => string;
+  formatCurrency: (val: number, fromCurrency?: string) => string;
   statusTone: (status: string) => "success" | "warning" | "danger" | "secondary";
   quotationDownloadUrl?: (qId: number) => string;
   invoiceDownloadUrl?: (invoiceNumber: string) => string;
@@ -270,9 +275,11 @@ export function MessageBubble({
         const isInvoice = msg.parsed.type === "invoice";
         const multiProduct = isProduct && msg.parsed.products && msg.parsed.products.length > 1;
         const productItems = multiProduct
-          ? (msg.parsed.products || []).map((p) => ({ id: p.id, product_id: p.product_id, name: p.name, sku: p.sku_code, unit_price: p.unit_price, image_url: p.image_url }))
-          : [{ id: msg.parsed.id, product_id: msg.parsed.product_id, name: msg.parsed.name, sku: msg.parsed.sku, unit_price: msg.parsed.unit_price, image_url: msg.parsed.image_url }];
-        const productTotal = productItems.reduce((sum, p) => sum + (p.unit_price || 0), 0);
+          ? (msg.parsed.products || []).map((p) => ({ id: p.id, product_id: p.product_id, business_id: p.business_id ?? undefined, name: p.name, sku: p.sku_code, unit_price: p.unit_price, image_url: p.image_url, currency: p.currency }))
+          : [{ id: msg.parsed.id, product_id: msg.parsed.product_id, business_id: msg.parsed.business_id ?? undefined, name: msg.parsed.name, sku: msg.parsed.sku, unit_price: msg.parsed.unit_price, image_url: msg.parsed.image_url, currency: msg.parsed.currency }];
+        const productTotal = productItems.reduce((sum, p) => sum + convertToDisplay(p.unit_price || 0, p.currency), 0);
+        // Only the product owner (sharer) may create an order/quotation; legacy cards without business_id are allowed.
+        const ownsProducts = productItems.every((p) => p.business_id == null || p.business_id === currentUser?.id);
 
         const prevMsg = idx > 0 ? messages[idx - 1] : null;
         const showDayDivider = !prevMsg || formatToLocaleDateString(prevMsg.created_at) !== formatToLocaleDateString(msg.created_at);
@@ -367,13 +374,13 @@ export function MessageBubble({
                             <span className="text-[10.5px] text-muted font-medium font-[family-name:var(--font-mono)]">SKU: {p.sku || "N/A"}</span>
                           </div>
                           <span className="font-[family-name:var(--font-mono)] font-bold text-[12.5px] text-text shrink-0">
-                            {(p.unit_price || 0) ? formatCurrency(p.unit_price || 0) : "—"}
+                            {(p.unit_price || 0) ? formatCurrency(p.unit_price || 0, p.currency) : "—"}
                           </span>
                         </div>
                       ))}
                     </div>
 
-                    {isMe && role === "business" && (onCreateQuotation || onCreateOrder) ? (
+                    {isMe && role === "business" && ownsProducts && (onCreateQuotation || onCreateOrder) ? (
                       <div className="border-t border-border px-3.5 py-3">
                         <div className="flex items-center justify-between mb-2">
                           <span className="text-[11px] text-muted font-medium">Total</span>
@@ -431,7 +438,7 @@ export function MessageBubble({
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-[family-name:var(--font-mono)] font-bold text-[14px] text-primary">{formatCurrency(msg.parsed.unit_price || 0)}</span>
+                        <span className="font-[family-name:var(--font-mono)] font-bold text-[14px] text-primary">{formatCurrency(msg.parsed.unit_price || 0, msg.parsed.currency)}</span>
                         {!isMe && (
                           <button
                             className="inline-flex items-center gap-[6px] h-[32px] px-3 rounded-[9px] text-[12px] font-semibold bg-primary-soft text-primary border-none cursor-pointer transition-colors hover:bg-primary/16"
@@ -446,7 +453,7 @@ export function MessageBubble({
                         )}
                       </div>
 
-                      {isMe && role === "business" && (onCreateQuotation || onCreateOrder) && (
+                      {isMe && role === "business" && ownsProducts && (onCreateQuotation || onCreateOrder) && (
                         <div className="mt-2.5 border-t border-border pt-2.5">
                           <div className="grid grid-cols-2 gap-1.5">
                             <button
@@ -526,7 +533,7 @@ export function MessageBubble({
                             <div className="bg-surface-2 border border-border rounded-[10px] p-2.5 animate-slide-down mt-2">
                                <p className="text-xs font-bold text-muted mb-1.5">Email Invoice PDF</p>
                               <div className="flex gap-1.5 items-center">
-                                <input placeholder="Recipient email" type="email" className="w-full border border-border-strong bg-surface rounded-[var(--radius-ctrl)] py-[0.6rem] px-[0.8rem] text-text text-[13.5px] focus:outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)] placeholder:text-faint flex-1 h-8 text-xs" value={shareEmail[msg.id] || ""} onChange={(e) => setShareEmail({ ...shareEmail, [msg.id]: e.target.value })} />
+                                <input placeholder="Recipient email" aria-label="Recipient email" type="email" className="w-full border border-border-strong bg-surface rounded-[var(--radius-ctrl)] py-[0.6rem] px-[0.8rem] text-text text-[13.5px] focus:outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)] placeholder:text-faint flex-1 h-8 text-xs" value={shareEmail[msg.id] || ""} onChange={(e) => setShareEmail({ ...shareEmail, [msg.id]: e.target.value })} />
                                 <button className="inline-flex items-center justify-center rounded-[10px] bg-primary text-on-primary h-8 text-xs px-3" onClick={() => handleShareEmailSubmit(msg.id, "invoice", msg.parsed.invoice_number)} disabled={emailSending[msg.id]}>
                                   {emailSending[msg.id] ? "..." : "Send"}
                                 </button>
@@ -543,6 +550,7 @@ export function MessageBubble({
                   const qObj = quotations?.find((q) => q.id === msg.parsed.quotation_id);
                   const currentStatus = (qObj ? qObj.status : msg.parsed.status) || "";
                   const currentValue = qObj ? qObj.total_value : (msg.parsed.total_value || 0);
+                  const cardCurrency = qObj?.currency || msg.parsed.currency;
                   const hasNegotiated = qObj ? qObj.has_negotiation : (offersByQuotation[msg.parsed.quotation_id]?.length > 0);
                   const isCustomer = qObj ? qObj.customer_id === currentUser?.id : (!isMe);
 
@@ -561,7 +569,7 @@ export function MessageBubble({
                       <div className="grid grid-cols-[1fr_auto] items-end gap-4 py-3.5 px-4 pb-4">
                         <div>
                           <div className="text-[10.5px] text-muted font-semibold uppercase tracking-wide">Total Value</div>
-                          <div className="font-[family-name:var(--font-head)] text-[22px] font-bold text-primary tracking-[-0.02em] leading-tight">{formatCurrency(currentValue)}</div>
+                          <div className="font-[family-name:var(--font-head)] text-[22px] font-bold text-primary tracking-[-0.02em] leading-tight">{formatCurrency(currentValue, cardCurrency)}</div>
                         </div>
                         <div className="text-right">
                           <div className="text-[10.5px] text-muted font-semibold uppercase tracking-wide">Expires</div>
@@ -591,7 +599,7 @@ export function MessageBubble({
                                     <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${oi === (offersByQuotation[msg.parsed.quotation_id].length - 1) ? "bg-primary" : "bg-muted/50"}`} />
                                     <span className="text-muted truncate">{off.sender_name}</span>
                                   </span>
-                                  <span className="font-[family-name:var(--font-mono)] font-semibold text-text-2 shrink-0">{formatCurrency(off.proposed_amount)}</span>
+                                  <span className="font-[family-name:var(--font-mono)] font-semibold text-text-2 shrink-0">{formatCurrency(off.proposed_amount, cardCurrency)}</span>
                                 </div>
                                 {off.comment ? (
                                   <p className="text-[11px] text-text-2 leading-[1.4] mt-1 px-3">{off.comment}</p>
@@ -654,7 +662,7 @@ export function MessageBubble({
                             <div className="bg-surface-2 border border-border rounded-[10px] p-2.5 animate-slide-down mt-2">
                               <p className="text-xs font-bold text-muted mb-1.5">Email Quotation PDF</p>
                               <div className="flex gap-1.5 items-center">
-                                <input placeholder="Recipient email" type="email" className="w-full border border-border-strong bg-surface rounded-[var(--radius-ctrl)] py-[0.6rem] px-[0.8rem] text-text text-[13.5px] focus:outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)] placeholder:text-faint flex-1 h-8 text-xs" value={shareEmail[msg.id] || ""} onChange={(e) => setShareEmail({ ...shareEmail, [msg.id]: e.target.value })} />
+                                <input placeholder="Recipient email" aria-label="Recipient email" type="email" className="w-full border border-border-strong bg-surface rounded-[var(--radius-ctrl)] py-[0.6rem] px-[0.8rem] text-text text-[13.5px] focus:outline-none focus:border-primary focus:shadow-[0_0_0_3px_var(--primary-soft)] placeholder:text-faint flex-1 h-8 text-xs" value={shareEmail[msg.id] || ""} onChange={(e) => setShareEmail({ ...shareEmail, [msg.id]: e.target.value })} />
                                 <button className="inline-flex items-center justify-center rounded-[10px] bg-primary text-on-primary h-8 text-xs px-3" onClick={() => handleShareEmailSubmit(msg.id, "quotation", msg.parsed.quotation_id)} disabled={emailSending[msg.id]}>
                                   {emailSending[msg.id] ? "..." : "Send"}
                                 </button>
@@ -679,7 +687,7 @@ export function MessageBubble({
                                       className="w-full h-9 rounded-[10px] bg-primary text-white text-[11.5px] font-bold hover:bg-primary-hover active:scale-[0.99]"
                                       onClick={() => onFinalizeOffer(msg.parsed.quotation_id, latest.id)}
                                     >
-                                      Finalize Offer ({formatCurrency(latest.proposed_amount)})
+                                      Finalize Offer ({formatCurrency(latest.proposed_amount, cardCurrency)})
                                     </button>
                                   );
                                 }

@@ -40,6 +40,7 @@ def get_my_profile(user: User = Depends(get_current_user)):
         "whatsapp_number": user.whatsapp_number,
         "social_platform_info": user.social_platform_info,
         "invoice_footer": user.invoice_footer,
+        "currency": user.currency,
     }
 
 
@@ -103,6 +104,7 @@ def update_my_profile(
             "whatsapp_number": user.whatsapp_number,
             "social_platform_info": user.social_platform_info,
             "invoice_footer": user.invoice_footer,
+            "currency": user.currency,
         },
     }
 

@@ -22,10 +22,63 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import Invoice, Notification, Order, Quotation, QuotationItem, User, Message, EmailOTP
+from app.models import ExchangeRate, Invoice, Notification, Order, Quotation, QuotationItem, User, Message, EmailOTP
 from app.webpush import send_web_push_payload, flush_offline_push_queue
 
 logger = logging.getLogger("chatcrm.services")
+
+
+# ── Currency / exchange rates ────────────────────────────────────────────────
+
+SUPPORTED_CURRENCIES = ("INR", "USD", "EUR", "GBP", "AED", "SAR", "AUD", "CAD", "SGD", "JPY", "CHF", "MYR", "CNY")
+
+DEFAULT_RATES = {
+    "INR": 1.0, "USD": 85.0, "EUR": 92.0, "GBP": 108.0, "AED": 23.0, "SAR": 22.5,
+    "AUD": 55.5, "CAD": 62.0, "SGD": 63.0, "JPY": 0.56, "CHF": 95.0, "MYR": 18.0, "CNY": 11.7,
+}
+
+
+def ensure_default_rates(db) -> None:
+    if db.query(ExchangeRate).count() > 0:
+        return
+    for code, rate in DEFAULT_RATES.items():
+        db.add(ExchangeRate(currency_code=code, rate_to_inr=rate))
+    db.commit()
+
+
+def get_rate_to_inr(db, currency: str) -> float:
+    if not currency or currency == "INR":
+        return 1.0
+    row = db.query(ExchangeRate).filter(ExchangeRate.currency_code == currency).first()
+    return float(row.rate_to_inr) if row else 1.0
+
+
+def convert_amount(db, amount: float, from_currency: str, to_currency: str) -> float:
+    """Convert an amount between currencies through an INR pivot using stored rates."""
+    if from_currency == to_currency:
+        return round(float(amount), 2)
+    from_inr = amount * get_rate_to_inr(db, from_currency)
+    if to_currency == "INR":
+        return round(from_inr, 2)
+    rate = get_rate_to_inr(db, to_currency)
+    if not rate:
+        return round(from_inr, 2)
+    return round(from_inr / rate, 2)
+
+
+def fetch_live_rates() -> dict[str, float]:
+    """Fetch fresh INR-pivot rates from a keyless public API. Returns {} on failure.
+
+    # ponytail: single free source (open.er-api.com); swap the URL if it goes away.
+    """
+    try:
+        import urllib.request
+
+        with urllib.request.urlopen("https://open.er-api.com/v6/latest/INR", timeout=10) as resp:
+            data = json.loads(resp.read().decode())
+        return {code: float(rate) for code, rate in (data.get("rates") or {}).items() if code in SUPPORTED_CURRENCIES}
+    except Exception:
+        return {}
 
 
 def generate_code(prefix: str, entity_id: int) -> str:
@@ -54,7 +107,8 @@ def format_clean_preview(content: str, message_type: str = "text") -> str:
             if isinstance(parsed_json, dict):
                 if "quotation_number" in parsed_json:
                     total_val = float(parsed_json.get("total_value") or 0)
-                    return f"📄 Quotation {parsed_json['quotation_number']} (Total: ₹{total_val:.2f})"
+                    code = parsed_json.get("currency") or "INR"
+                    return f"📄 Quotation {parsed_json['quotation_number']} (Total: {total_val:.2f} {code})"
                 elif "text" in parsed_json and parsed_json["text"]:
                     raw_text = str(parsed_json["text"])
                 elif "content" in parsed_json and parsed_json["content"]:
@@ -216,6 +270,17 @@ def draw_wrapped_string(c, text, x, y, max_width, line_height=14):
     return y
 
 
+def _pdf_currency(doc, db, viewer_currency):
+    """Return (doc_currency, display_currency, factor) for a document's stored currency."""
+    doc_currency = (getattr(doc, "currency", None) or "INR").upper()
+    display_currency = (viewer_currency or doc_currency).upper()
+    if db is not None and display_currency != doc_currency:
+        factor = convert_amount(db, 1.0, doc_currency, display_currency)
+    else:
+        factor = 1.0
+    return doc_currency, display_currency, factor
+
+
 def render_invoice_pdf(
     invoice: Invoice,
     order: Order,
@@ -223,7 +288,14 @@ def render_invoice_pdf(
     customer: User,
     business: User,
     quotation_items: list[dict],
+    db=None,
+    viewer_currency: str | None = None,
 ) -> str:
+    doc_currency, display_currency, factor = _pdf_currency(invoice, db, viewer_currency)
+
+    def p(amount) -> float:
+        return round(float(amount or 0) * factor, 2)
+
     output_dir = Path("storage/pdfs")
     output_dir.mkdir(parents=True, exist_ok=True)
     file_path = output_dir / f"{invoice.invoice_number}.pdf"
@@ -337,9 +409,9 @@ def render_invoice_pdf(
     c.setFont("Helvetica-Bold", 10)
     c.drawString(45, y, "Item Description")
     c.drawString(260, y, "Qty")
-    c.drawString(310, y, "Unit Price (INR)")
+    c.drawString(310, y, f"Unit Price ({display_currency})")
     c.drawString(400, y, "GST %")
-    c.drawRightString(550, y, "Total (INR)")
+    c.drawRightString(550, y, f"Total ({display_currency})")
     y -= 4
     c.line(40, y, 555, y)
     y -= 16
@@ -355,9 +427,9 @@ def render_invoice_pdf(
 
         c.drawString(45, y, f"{item['product_name']} ({item.get('sku') or '-'})")
         c.drawString(260, y, str(item["quantity"]))
-        c.drawString(310, y, f"{item['unit_price']:.2f}")
+        c.drawString(310, y, f"{p(item['unit_price']):.2f}")
         c.drawString(400, y, f"{item['tax_percentage']:.2f}%")
-        c.drawRightString(550, y, f"{item['subtotal']:.2f}")
+        c.drawRightString(550, y, f"{p(item['subtotal']):.2f}")
         y -= 16
         if y < 140:
             c.showPage()
@@ -370,29 +442,29 @@ def render_invoice_pdf(
     # Summary aligned right
     c.setFont("Helvetica", 9)
     c.drawRightString(420, y, "Subtotal:")
-    c.drawRightString(555, y, f"{subtotal_amount:.2f}")
+    c.drawRightString(555, y, f"{p(subtotal_amount):.2f}")
     y -= 14
     c.drawRightString(420, y, "Discount:")
-    c.drawRightString(555, y, f"- {float(quotation.discount or 0):.2f}")
+    c.drawRightString(555, y, f"- {p(quotation.discount):.2f}")
     y -= 14
     c.drawRightString(420, y, "Shipping:")
-    c.drawRightString(555, y, f"+ {float(quotation.shipping_charges or 0):.2f}")
+    c.drawRightString(555, y, f"+ {p(quotation.shipping_charges):.2f}")
     y -= 14
     c.drawRightString(420, y, "GST / Tax:")
-    c.drawRightString(555, y, f"+ {total_tax:.2f}")
+    c.drawRightString(555, y, f"+ {p(total_tax):.2f}")
     y -= 16
     
     c.setFont("Helvetica-Bold", 11)
     c.drawRightString(420, y, "Grand Total:")
-    c.drawRightString(555, y, f"{invoice.grand_total:.2f}")
+    c.drawRightString(555, y, f"{p(invoice.grand_total):.2f} {display_currency}")
     y -= 14
     c.setFont("Helvetica", 10)
     c.drawRightString(420, y, "Amount Paid:")
-    c.drawRightString(555, y, f"{float(invoice.amount_paid or 0):.2f}")
+    c.drawRightString(555, y, f"{p(invoice.amount_paid):.2f}")
     y -= 14
     c.setFont("Helvetica-Bold", 10)
     c.drawRightString(420, y, "Balance Due:")
-    c.drawRightString(555, y, f"{float(invoice.balance_due or 0):.2f}")
+    c.drawRightString(555, y, f"{p(invoice.balance_due):.2f}")
 
     # Draw QR code box (vector verification block)
     y -= 45
@@ -455,7 +527,14 @@ def render_quotation_pdf(
     customer: User,
     business: User,
     quotation_items: list[dict],
+    db=None,
+    viewer_currency: str | None = None,
 ) -> str:
+    doc_currency, display_currency, factor = _pdf_currency(quotation, db, viewer_currency)
+
+    def p(amount) -> float:
+        return round(float(amount or 0) * factor, 2)
+
     output_dir = Path("storage/pdfs")
     output_dir.mkdir(parents=True, exist_ok=True)
     file_path = output_dir / f"{quotation.quotation_number}.pdf"
@@ -555,9 +634,9 @@ def render_quotation_pdf(
     c.setFont("Helvetica-Bold", 10)
     c.drawString(45, y, "Item Description")
     c.drawString(260, y, "Qty")
-    c.drawString(310, y, "Unit Price (INR)")
+    c.drawString(310, y, f"Unit Price ({display_currency})")
     c.drawString(400, y, "GST %")
-    c.drawRightString(550, y, "Total (INR)")
+    c.drawRightString(550, y, f"Total ({display_currency})")
     y -= 4
     c.line(40, y, 555, y)
     y -= 16
@@ -573,9 +652,9 @@ def render_quotation_pdf(
 
         c.drawString(45, y, f"{item['product_name']} ({item.get('sku') or '-'})")
         c.drawString(260, y, str(item["quantity"]))
-        c.drawString(310, y, f"{item['unit_price']:.2f}")
+        c.drawString(310, y, f"{p(item['unit_price']):.2f}")
         c.drawString(400, y, f"{item['tax_percentage']:.2f}%")
-        c.drawRightString(550, y, f"{item['subtotal']:.2f}")
+        c.drawRightString(550, y, f"{p(item['subtotal']):.2f}")
         y -= 16
         if y < 140:
             c.showPage()
@@ -588,22 +667,22 @@ def render_quotation_pdf(
     # Summary aligned right
     c.setFont("Helvetica", 9)
     c.drawRightString(420, y, "Subtotal:")
-    c.drawRightString(555, y, f"{subtotal_amount:.2f}")
+    c.drawRightString(555, y, f"{p(subtotal_amount):.2f}")
     y -= 14
     c.drawRightString(420, y, "Discount:")
-    c.drawRightString(555, y, f"- {float(quotation.discount or 0):.2f}")
+    c.drawRightString(555, y, f"- {p(quotation.discount):.2f}")
     y -= 14
     c.drawRightString(420, y, "Shipping:")
-    c.drawRightString(555, y, f"+ {float(quotation.shipping_charges or 0):.2f}")
+    c.drawRightString(555, y, f"+ {p(quotation.shipping_charges):.2f}")
     y -= 14
     c.drawRightString(420, y, "GST / Tax:")
-    c.drawRightString(555, y, f"+ {total_tax:.2f}")
+    c.drawRightString(555, y, f"+ {p(total_tax):.2f}")
     y -= 16
     
     c.setFont("Helvetica-Bold", 11)
     grand_total = subtotal_amount + float(quotation.shipping_charges or 0) + total_tax - float(quotation.discount or 0)
     c.drawRightString(420, y, "Grand Total:")
-    c.drawRightString(555, y, f"{grand_total:.2f}")
+    c.drawRightString(555, y, f"{p(grand_total):.2f} {display_currency}")
 
     # Draw QR code box (vector verification block)
     y -= 45

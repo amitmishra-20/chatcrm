@@ -25,6 +25,7 @@ import {
   notifyWarning,
   tabsByRole,
   pathToTab,
+  configureCurrency,
 } from "@/lib/helpers";
 import { useUIStore } from "@/stores/uiStore";
 import { useNotificationStore } from "@/stores/notificationStore";
@@ -72,6 +73,29 @@ export default function AppProvider({ children }: { children: React.ReactNode })
   }, [pathname]);
   const selectedConversationRef = useRef<number | null>(null);
   const authedLoadRef = useRef<() => Promise<void>>(async () => {});
+
+  // Display currency + rates: amounts stored in a document's own currency are
+  // converted to the signed-in user's currency only when they differ.
+  const ratesQuery = useQuery({
+    queryKey: ["exchange-rates"],
+    enabled: !!token,
+    staleTime: 6 * 60 * 60 * 1000,
+    queryFn: () =>
+      apiRequest<{ currency_code: string; rate_to_inr: number }[]>(
+        "/exchange-rates",
+        "GET",
+        undefined,
+        token,
+      ),
+  });
+  useEffect(() => {
+    const rates: Record<string, number> = {};
+    for (const rate of ratesQuery.data ?? []) {
+      rates[rate.currency_code] = rate.rate_to_inr;
+    }
+    configureCurrency(currentUser?.currency || "INR", rates);
+  }, [ratesQuery.data, currentUser?.currency]);
+
 
   const conversationsSidebarOpen = useUIStore((st) => st.conversationsSidebarOpen);
   const setConversationsSidebarOpen = useUIStore((st) => st.setConversationsSidebarOpen);
@@ -226,8 +250,11 @@ export default function AppProvider({ children }: { children: React.ReactNode })
   useEffect(() => {
     if (typeof window === "undefined") return;
     const recalculateHeight = () => {
-      const height = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      const vv = window.visualViewport;
+      const height = vv ? vv.height : window.innerHeight;
+      const offset = vv ? vv.offsetTop : 0;
       document.documentElement.style.setProperty("--visual-height", `${height}px`);
+      document.documentElement.style.setProperty("--visual-offset", `${offset}px`);
     };
     recalculateHeight();
     window.addEventListener("resize", recalculateHeight);

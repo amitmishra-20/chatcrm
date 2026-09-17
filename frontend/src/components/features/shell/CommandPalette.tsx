@@ -18,6 +18,7 @@ import type { MainTab } from "@/types";
 import { cn } from "@/lib/utils";
 import { useUIContext } from "@/contexts/UIContext";
 import { useUIStore } from "@/stores/uiStore";
+import { usePresence } from "@/hooks/usePresence";
 
 const tabIcon: Record<MainTab, React.ReactNode> = {
   overview: <SquaresFour weight="regular" />,
@@ -158,17 +159,25 @@ export default function CommandPalette() {
     return () => window.removeEventListener("keydown", handleKey);
   }, [commandOpen, flat.length, selIdx, selectIdx, handleClose]);
 
-  if (!commandOpen) return null;
+  const { mounted, closing } = usePresence(commandOpen);
+
+  if (!mounted) return null;
 
   let globalIdx = 0;
 
   return (
     <div
-      className="fixed inset-0 h-dvh bg-[rgba(23,26,32,0.5)] backdrop-blur-[8px] flex items-start justify-center pt-[13vh] pb-5 px-5 overflow-y-auto z-[500]"
+      className={cn(
+        "fixed inset-0 h-dvh bg-[rgba(23,26,32,0.5)] backdrop-blur-[8px] max-sm:backdrop-blur-none flex items-start justify-center pt-[13vh] pb-5 px-5 overflow-y-auto z-[500]",
+        closing ? "animate-fade-out" : "animate-fade"
+      )}
       onClick={handleClose}
     >
       <div
-        className="w-full max-w-[620px] bg-surface border border-border rounded-[18px] shadow-lg overflow-hidden"
+        className={cn(
+          "w-full max-w-[620px] bg-surface border border-border rounded-[18px] shadow-lg overflow-hidden",
+          closing ? "animate-slide-down-out" : "animate-slide-down"
+        )}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 px-[18px] py-4 border-b border-border">

@@ -8,7 +8,6 @@ import {
   Receipt,
   Warning,
   MinusCircle,
-  MagnifyingGlass,
   PencilSimple,
   Trash,
   Upload,
@@ -21,6 +20,7 @@ import {
   X,
   FileCsv,
   CheckCircle,
+  CaretRight,
 } from "@/components/hero-icons";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +29,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { DetailSheet } from "@/components/ui/detail-sheet";
+import { ListToolbar } from "@/components/ui/list-toolbar";
 import {
   Select,
   SelectContent,
@@ -44,6 +46,7 @@ import { apiUrl } from "@/lib/api";
 import type { Product, StockAdjustmentLog, ProductForm, ChatCardProduct } from "@/types";
 import { productSchema, stockAdjustSchema } from "@/lib/validation";
 import { useFormValidation } from "@/hooks/useFormValidation";
+import { usePresence } from "@/hooks/usePresence";
 import { FieldError } from "@/components/ui/field-error";
 
 const GRADIENTS = [
@@ -76,6 +79,13 @@ function getInitials(name: string): string {
 function getGradient(name: string): string {
   const g = GRADIENTS[hashName(name) % GRADIENTS.length];
   return `linear-gradient(135deg, ${g[0]}, ${g[1]})`;
+}
+
+function productStockInfo(p?: Product | null): { variant: "success" | "warning" | "danger"; label: string } {
+  if (!p) return { variant: "success", label: "In stock" };
+  if (p.available_quantity <= 0) return { variant: "danger", label: "Out of stock" };
+  if (p.available_quantity <= (p.low_stock_threshold || 5)) return { variant: "warning", label: "Low stock" };
+  return { variant: "success", label: "In stock" };
 }
 
 function FormSection({
@@ -137,6 +147,7 @@ export default function ProductsTab() {
     updateProductStatus,
     uploadingProductImage,
   } = useProductsContext();
+  const { mounted: productFormMounted, closing: productFormClosing } = usePresence(showAddProductForm);
   const productValidation = useFormValidation(productSchema);
   const stockValidation = useFormValidation(stockAdjustSchema);
   const { clearErrors: clearProductErrors } = productValidation;
@@ -161,6 +172,7 @@ export default function ProductsTab() {
 
   const [historyProduct, setHistoryProduct] = useState<Product | null>(null);
   const [stockLogs, setStockLogs] = useState<StockAdjustmentLog[]>([]);
+  const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const [loadingLogs, setLoadingLogs] = useState(false);
 
   const loadKpis = useCallback(async () => {
@@ -342,9 +354,9 @@ export default function ProductsTab() {
       )}
 
       {/* ── Add / Edit Modal ── */}
-      {showAddProductForm && role === "business" && createPortal(
-        <div className="fixed inset-0 z-[500] flex p-5 items-center justify-center bg-[rgba(20,22,27,0.5)]" onClick={(e) => { if (e.target === e.currentTarget) { setShowAddForm(true); toggleAddProductForm(); clearProductErrors(); } }}>
-          <div className="h-[82vh] max-h-[760px] flex flex-col w-full min-w-0 max-w-[920px] bg-surface border border-border rounded-[18px] shadow-lg overflow-hidden">
+      {productFormMounted && role === "business" && createPortal(
+        <div className={cn("fixed inset-0 z-[500] flex p-5 items-center justify-center bg-[rgba(20,22,27,0.5)] max-sm:items-end max-sm:p-0", productFormClosing ? "animate-fade-out" : "animate-fade")} onClick={(e) => { if (e.target === e.currentTarget) { setShowAddForm(true); toggleAddProductForm(); clearProductErrors(); } }}>
+          <div className={cn("h-[82vh] max-h-[760px] flex flex-col w-full min-w-0 max-w-[920px] bg-surface border border-border rounded-[18px] shadow-lg overflow-hidden max-sm:h-[92svh] max-sm:max-h-none max-sm:rounded-b-none max-sm:rounded-t-[22px]", productFormClosing ? "animate-slide-up-out" : "animate-slide-up")}>
             <div className="flex items-center justify-between gap-4 py-[18px] px-[24px] border-b border-border">
               <div className="min-w-0">
                 <div className="flex items-center gap-3">
@@ -606,36 +618,25 @@ export default function ProductsTab() {
       )}
 
       {/* ── Toolbar ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-        <div className="max-w-full overflow-x-auto [scrollbar-width:none] shrink-0">
-          <div className="inline-flex min-w-max items-center gap-0.5 bg-surface-2 border border-border rounded-full p-[3px]">
-          <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", productStockFilter === "all" && "bg-surface text-text shadow-sm")} onClick={() => { setProductStockFilter("all"); setProductPage(1); }}>
-            All <b>{stockCounts.total}</b>
-          </button>
-          <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", productStockFilter === "in-stock" && "bg-surface text-text shadow-sm")} onClick={() => { setProductStockFilter("in-stock"); setProductPage(1); }}>
-            In stock <b>{stockCounts.inStock}</b>
-          </button>
-          <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", productStockFilter === "low-stock" && "bg-surface text-text shadow-sm")} onClick={() => { setProductStockFilter("low-stock"); setProductPage(1); }}>
-            Low stock <b>{stockCounts.lowStock}</b>
-          </button>
-          <button className={cn("py-[6px] px-3.5 rounded-full text-xs font-bold text-muted border-none bg-transparent cursor-pointer transition-[background,color] hover:text-text", productStockFilter === "out-of-stock" && "bg-surface text-text shadow-sm")} onClick={() => { setProductStockFilter("out-of-stock"); setProductPage(1); }}>
-            Out of stock <b>{stockCounts.outOfStock}</b>
-          </button>
-          </div>
-        </div>
-        <div className="relative w-full sm:w-[280px] sm:flex-1">
-          <MagnifyingGlass className="absolute left-[13px] top-1/2 -translate-y-1/2 text-[18px] text-faint leading-none" size={18} weight="bold" />
-          <Input
-            className="h-10 pl-[38px] text-[13px]"
-            placeholder="Search products…"
-            value={productSearchText}
-            onChange={(e) => setProductSearchText(e.target.value)}
-          />
-        </div>
-      </div>
+      <ListToolbar
+        query={productSearchText}
+        onQueryChange={setProductSearchText}
+        placeholder="Search products…"
+        value={productStockFilter}
+        onValueChange={(key) => {
+          setProductStockFilter(key);
+          setProductPage(1);
+        }}
+        filters={[
+          { key: "all", label: "All", count: stockCounts.total },
+          { key: "in-stock", label: "In stock", count: stockCounts.inStock },
+          { key: "low-stock", label: "Low stock", count: stockCounts.lowStock },
+          { key: "out-of-stock", label: "Out of stock", count: stockCounts.outOfStock },
+        ]}
+      />
 
       {/* ── Table Card ── */}
-      <div className="hidden md:block mt-5 overflow-hidden bg-surface border border-border rounded-[var(--radius-card)] shadow-sm">
+      <div className="hidden md:block overflow-hidden bg-surface border border-border rounded-[var(--radius-card)] shadow-sm">
         <div className="overflow-x-auto [-webkit-overflow-scrolling:touch]">
           <table className="w-full border-collapse min-w-max">
             <thead>
@@ -786,7 +787,7 @@ export default function ProductsTab() {
       </div>
 
       {/* ── Mobile Card List ── */}
-      <div className="md:hidden mt-4 flex flex-col gap-3">
+      <div className="md:hidden flex flex-col gap-3">
         {pagedProducts.map((product) => {
           const threshold = product.low_stock_threshold || 5;
           const isLowStock = product.available_quantity > 0 && product.available_quantity <= threshold;
@@ -807,7 +808,7 @@ export default function ProductsTab() {
               ? "Low stock"
               : "In stock";
           return (
-            <div key={product.id} className="bg-surface border border-border rounded-[var(--radius-card)] p-[14px] shadow-sm">
+            <div key={product.id} onClick={() => setDetailProduct(product)} className="bg-surface border border-border rounded-[var(--radius-card)] p-[14px] shadow-sm active:scale-[0.99] transition-transform">
               <div className="flex items-start gap-3">
                 <span className="w-[46px] h-[46px] rounded-[12px] flex items-center justify-center text-white font-extrabold text-xs shrink-0" style={{ background: getGradient(product.name) }}>
                   {product.image_url ? (
@@ -829,38 +830,13 @@ export default function ProductsTab() {
                   </div>
                 </div>
               </div>
-              <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-border/70 flex-wrap">
+              <div className="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-border/70">
                 <span className="inline-flex items-center gap-1.5 min-w-0">
                   <span className="w-[7px] h-[7px] rounded-full shrink-0" style={{ background: stockColor }} />
                   <span className="text-[11.5px] text-muted font-[family-name:var(--font-mono)]">{product.available_quantity} units</span>
                   <Badge variant={chipVariant}>{chipLabel}</Badge>
                 </span>
-                <div className="flex gap-1 shrink-0">
-                  {role === "business" ? (
-                    <>
-                      <button className="w-[30px] h-[30px] inline-flex items-center justify-center rounded-[9px] text-faint transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => startEditProduct(product)} title="Edit">
-                        <PencilSimple size={14} weight="bold" />
-                      </button>
-                      <button className="w-[30px] h-[30px] inline-flex items-center justify-center rounded-[9px] text-faint transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => updateProductStatus(product.id, product.status !== "active")} title={product.status === "active" ? "Deactivate" : "Activate"}>
-                        {product.status === "active" ? (
-                          <Eye size={14} weight="bold" className="text-success" />
-                        ) : (
-                          <EyeSlash size={14} weight="bold" />
-                        )}
-                      </button>
-                      <button className="w-[30px] h-[30px] inline-flex items-center justify-center rounded-[9px] text-faint transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => loadStockLogs(product)} title="Stock History">
-                        <ClockCounterClockwise size={14} weight="bold" />
-                      </button>
-                      <button className="w-[30px] h-[30px] inline-flex items-center justify-center rounded-[9px] text-danger transition-[background,color] border-none cursor-pointer hover:bg-surface-2 hover:text-text" onClick={() => deleteProduct(product.id)} title="Delete">
-                        <Trash size={14} weight="bold" />
-                      </button>
-                    </>
-                  ) : (
-                    <Button variant="outline" size="sm" onClick={() => requestQuotationForProduct(product)}>
-                      Request Quote
-                    </Button>
-                  )}
-                </div>
+                <CaretRight size={16} weight="bold" className="text-faint shrink-0" />
               </div>
             </div>
           );
@@ -891,6 +867,76 @@ export default function ProductsTab() {
             </div>
           </div>
         )}
+      </div>
+
+      {/* ── Mobile Detail Sheet ── */}
+      <div className="md:hidden">
+        <DetailSheet
+          open={!!detailProduct}
+          onOpenChange={(open) => { if (!open) setDetailProduct(null); }}
+          title={detailProduct?.name}
+          subtitle={detailProduct ? `${detailProduct.category || "General"} · ${detailProduct.sku_code || detailProduct.product_id}` : ""}
+          media={
+            detailProduct && (
+              <span className="h-full w-full flex items-center justify-center" style={{ background: getGradient(detailProduct.name) }}>
+                {detailProduct.image_url ? (
+                  <img src={String(detailProduct.image_url).startsWith("http") ? detailProduct.image_url : apiUrl(detailProduct.image_url)} alt={detailProduct.name} className="h-full w-full object-cover" />
+                ) : (
+                  getInitials(detailProduct.name)
+                )}
+              </span>
+            )
+          }
+          priceBanner={
+            detailProduct ? (
+              <>
+                <span className="text-[24px] font-bold font-[family-name:var(--font-mono)] tabular-nums tracking-[-0.02em]">{formatCurrency(Number(detailProduct.unit_price || 0), detailProduct.currency)}</span>
+                <span className="text-muted text-[12px] font-semibold">{detailProduct.tax_percentage || 0}% GST incl.</span>
+              </>
+            ) : null
+          }
+          rows={
+            detailProduct
+              ? (() => {
+                  const stock = productStockInfo(detailProduct);
+                  return [
+                    { k: "Status", v: <Badge variant={stock.variant}>{stock.label}</Badge> },
+                    { k: "On hand", v: <span className="text-[12.5px] font-mono tabular-nums">{detailProduct.available_quantity} units</span> },
+                    { k: "Product code", v: detailProduct.product_id },
+                    { k: "SKU", v: detailProduct.sku_code || "—" },
+                    { k: "Category", v: detailProduct.category || "General" },
+                    { k: "Subcategory", v: detailProduct.subcategory || "—" },
+                    { k: "Barcode / EAN", v: detailProduct.barcode || "—" },
+                    { k: "Variant", v: detailProduct.variants || "—" },
+                    { k: "Low-stock alert", v: `${detailProduct.low_stock_threshold ?? 5} units` },
+                    { k: "Description", v: detailProduct.description || "No description", full: true },
+                  ];
+                })()
+              : []
+          }
+          actions={
+            detailProduct && (role === "business" ? (
+              <>
+                <Button size="full" onClick={() => { const p = detailProduct; setDetailProduct(null); startEditProduct(p); }}>
+                  Edit product
+                </Button>
+                <Button variant="outline" className="h-11" onClick={() => { const p = detailProduct; setDetailProduct(null); loadStockLogs(p); }}>
+                  Stock history
+                </Button>
+                <Button variant="outline" className="h-11" onClick={() => { const p = detailProduct; setDetailProduct(null); updateProductStatus(p.id, p.status !== "active"); }}>
+                  {detailProduct.status === "active" ? "Deactivate" : "Activate"}
+                </Button>
+                <Button variant="outline" className="h-11 text-danger border-danger-soft hover:text-danger" onClick={() => { const p = detailProduct; setDetailProduct(null); deleteProduct(p.id); }}>
+                  Delete product
+                </Button>
+              </>
+            ) : (
+              <Button size="full" onClick={() => { const p = detailProduct; setDetailProduct(null); requestQuotationForProduct(p); }}>
+                Request quotation
+              </Button>
+            ))
+          }
+        />
       </div>
 
       {/* ── Pagination ── */}

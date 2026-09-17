@@ -22,13 +22,13 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 pt-[4px] pb-0 px-[18px] text-[13px] font-bold rounded-[var(--radius-ctrl)]",
-        sm: "h-[34px] pt-[4px] pb-0 px-[13px] text-[12.5px] font-bold rounded-[9px]",
-        lg: "h-12 pt-[4px] pb-0 px-6 text-sm font-bold rounded-[var(--radius-ctrl)]",
+        default: "h-10 px-[18px] text-[13px] font-bold rounded-[var(--radius-ctrl)]",
+        sm: "h-[34px] px-[13px] text-[12.5px] font-bold rounded-[9px]",
+        lg: "h-12 px-6 text-sm font-bold rounded-[var(--radius-ctrl)]",
         icon: "h-10 w-10 p-0 rounded-[var(--radius-ctrl)]",
         "icon-sm": "h-[30px] w-[30px] p-0 rounded-[9px]",
         "icon-xs": "h-[28px] w-[28px] p-0 rounded-[8px]",
-        full: "h-[46px] w-full pt-[4px] pb-0 px-[18px] text-[13.5px] font-bold rounded-[var(--radius-ctrl)]",
+        full: "h-[46px] w-full px-[18px] text-[13.5px] font-bold rounded-[var(--radius-ctrl)]",
       },
     },
     defaultVariants: {

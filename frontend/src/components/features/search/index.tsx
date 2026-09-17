@@ -153,7 +153,7 @@ export default function SearchTab() {
                           </div>
                         </div>
                         <div className="text-right shrink-0">
-                          <p className="font-bold text-xs text-primary font-mono tabular-nums">{formatCurrency(p.unit_price)}</p>
+                          <p className="font-bold text-xs text-primary font-mono tabular-nums">{formatCurrency(p.unit_price, p.currency)}</p>
                           <p className="text-xs mt-0.5 text-muted-foreground">Qty: {p.available_quantity}</p>
                         </div>
                       </Card>
@@ -182,7 +182,7 @@ export default function SearchTab() {
                           <UiBadge variant={statusTone(o.status)} className="text-xs uppercase font-bold tracking-wider px-2 py-0.5 rounded-full">
                             {o.status}
                           </UiBadge>
-                          <p className="font-extrabold text-xs text-foreground font-mono tabular-nums mt-0.5">{formatCurrency(o.total_amount)}</p>
+                          <p className="font-extrabold text-xs text-foreground font-mono tabular-nums mt-0.5">{formatCurrency(o.total_amount, o.currency)}</p>
                         </div>
                       </Card>
                     ))}

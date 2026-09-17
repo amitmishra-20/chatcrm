@@ -12,6 +12,29 @@ from app.services import generate_code, push_notification, render_invoice_pdf
 router = APIRouter(prefix="/invoices", tags=["invoices"])
 
 
+def _customer_details(db: Session, user_id: int | None) -> dict | None:
+    if not user_id:
+        return None
+    customer = db.query(User).filter(User.id == user_id).first()
+    if not customer:
+        return None
+    return {
+        "name": f"{customer.first_name} {customer.last_name}".strip(),
+        "email": customer.email,
+        "mobile_number": customer.mobile_number,
+        "gst_number": customer.gst_number,
+        "default_address": customer.default_address,
+        "business_name": customer.business_name,
+    }
+
+
+def _serialize_invoice(db: Session, invoice: Invoice) -> dict:
+    data = {column.name: getattr(invoice, column.name) for column in Invoice.__table__.columns}
+    order = db.query(Order).filter(Order.id == invoice.order_id).first()
+    data["customer_details"] = _customer_details(db, order.customer_id if order else None)
+    return data
+
+
 @router.patch("/{invoice_id}/payment-status")
 def update_payment_status(
     invoice_id: int,
@@ -84,8 +107,8 @@ def pay_invoice_customer(
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
-    if user.id not in [order.customer_id, order.business_id] and user.role != UserRole.ADMIN.value:
-        raise HTTPException(status_code=403, detail="Not your invoice")
+    if user.role not in {UserRole.ADMIN.value, UserRole.SUPER_ADMIN.value} and user.id != order.customer_id:
+        raise HTTPException(status_code=403, detail="Only the customer can submit a payment")
 
     payment_method = str(payload.get("payment_method") or "UPI").strip().upper()
     amount = float(payload.get("amount") or invoice.balance_due)
@@ -99,7 +122,7 @@ def pay_invoice_customer(
         db,
         order.business_id,
         "Invoice Payment Submitted",
-        f"Customer submitted payment of {amount:.2f} INR via {payment_method} for Invoice {invoice.invoice_number}. Business confirmation required.",
+        f"Customer submitted payment of {amount:.2f} {invoice.currency or 'INR'} via {payment_method} for Invoice {invoice.invoice_number}. Business confirmation required.",
     )
     db.commit()
 
@@ -181,7 +204,7 @@ def generate_invoice(
             }
         )
 
-    invoice.pdf_path = render_invoice_pdf(invoice, order, quotation, customer, business, enriched_items)
+    invoice.pdf_path = render_invoice_pdf(invoice, order, quotation, customer, business, enriched_items, db=db, viewer_currency=customer.currency)
     push_notification(db, order.customer_id, "Invoice Generated", f"Invoice {invoice.invoice_number} is available")
     db.commit()
     return {
@@ -197,15 +220,16 @@ def generate_invoice(
 @router.get("/", include_in_schema=False)
 def list_invoices(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     if user.role == UserRole.ADMIN.value:
-        return db.query(Invoice).order_by(Invoice.id.desc()).all()
+        return [_serialize_invoice(db, inv) for inv in db.query(Invoice).order_by(Invoice.id.desc()).all()]
 
-    return (
+    invoices = (
         db.query(Invoice)
         .join(Order, Invoice.order_id == Order.id)
         .filter(or_(Order.customer_id == user.id, Order.business_id == user.id))
         .order_by(Invoice.id.desc())
         .all()
     )
+    return [_serialize_invoice(db, inv) for inv in invoices]
 
 
 @router.get("/{invoice_number}/download")
@@ -255,7 +279,7 @@ def download_invoice(invoice_number: str, request: Request, token: str | None = 
             }
         )
 
-    pdf_path = render_invoice_pdf(invoice, order, quotation, customer, business, enriched_items)
+    pdf_path = render_invoice_pdf(invoice, order, quotation, customer, business, enriched_items, db=db, viewer_currency=customer.currency)
     invoice.pdf_path = pdf_path
     db.commit()
 
@@ -334,7 +358,7 @@ def download_public_invoice_pdf(
             }
         )
 
-    pdf_path = render_invoice_pdf(invoice, order, quotation, customer, business, enriched_items)
+    pdf_path = render_invoice_pdf(invoice, order, quotation, customer, business, enriched_items, db=db, viewer_currency=customer.currency)
     invoice.pdf_path = pdf_path
     db.commit()
 
@@ -392,7 +416,7 @@ def share_invoice_via_email(
             }
         )
 
-    pdf_path = render_invoice_pdf(invoice, order, quotation, customer, business, enriched_items)
+    pdf_path = render_invoice_pdf(invoice, order, quotation, customer, business, enriched_items, db=db, viewer_currency=customer.currency)
     invoice.pdf_path = pdf_path
     db.commit()
 

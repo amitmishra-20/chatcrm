@@ -42,6 +42,7 @@ export function useProfile(options: UseProfileOptions) {
     social_platform_info: "",
     invoice_footer: "",
     address: "",
+    currency: "INR",
   });
 
   const [profilePhotoFile, setProfilePhotoFile] = useState<File | null>(null);
