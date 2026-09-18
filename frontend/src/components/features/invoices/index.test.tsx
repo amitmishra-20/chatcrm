@@ -86,7 +86,10 @@ function renderTab(user: User) {
 }
 
 describe("invoices tab role gating", () => {
-  const hasStatusSelect = (container: HTMLElement) => !!container.querySelector('[data-slot="select-trigger"]');
+  // Scope to table rows: the filter toolbar's Select lives outside any <tr>,
+  // so matching inside a row isolates the per-invoice status Select.
+  const hasStatusSelect = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll("tr")).some((row) => row.querySelector('[data-slot="select-trigger"]'));
 
   it("seller business sees status Select and Pay-hide for own sent invoice", () => {
     const { getByText, container, queryByText } = renderTab({ id: 1, role: "business" } as User);

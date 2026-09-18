@@ -126,7 +126,6 @@ export default function DashboardShell({ children }: { children: React.ReactNode
   const themeMode = useUIStore((st) => st.themeMode);
   const setThemeMode = useUIStore((st) => st.setThemeMode);
   const accent = useUIStore((st) => st.accent);
-  const setAccentState = useUIStore((st) => st.setAccent);
 
   const darkMode = themeMode === "dark";
 
@@ -138,7 +137,6 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     } else {
       document.documentElement.removeAttribute("data-theme");
     }
-    localStorage.setItem("ccrm-theme-mode", themeMode);
   }, [themeMode, darkMode]);
 
   useEffect(() => {
@@ -147,7 +145,6 @@ export default function DashboardShell({ children }: { children: React.ReactNode
     } else {
       document.documentElement.removeAttribute("data-accent");
     }
-    localStorage.setItem("ccrm-accent", accent);
   }, [accent]);
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
   const signOutOpen = useUIStore((st) => st.signOutOpen);

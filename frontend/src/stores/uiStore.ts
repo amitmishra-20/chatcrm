@@ -99,8 +99,27 @@ export const useUIStore = create<UIStoreState>()((set) => ({
   setConversationsSidebarOpen: (v) =>
     set((s) => ({ conversationsSidebarOpen: apply(s.conversationsSidebarOpen, v) })),
   setSignOutOpen: (v) => set((s) => ({ signOutOpen: apply(s.signOutOpen, v) })),
-  setThemeMode: (v) => set((s) => ({ themeMode: apply(s.themeMode, v) })),
-  setAccent: (v) => set((s) => ({ accent: apply(s.accent, v) })),
+  setThemeMode: (v) =>
+    set((s) => {
+      const themeMode = apply(s.themeMode, v);
+      // ponytail: guard because storage can throw (private mode, quota) — memory stays authoritative
+      try {
+        localStorage.setItem("ccrm-theme-mode", themeMode);
+      } catch {
+        // in-memory value is still the source of truth
+      }
+      return { themeMode };
+    }),
+  setAccent: (v) =>
+    set((s) => {
+      const accent = apply(s.accent, v);
+      try {
+        localStorage.setItem("ccrm-accent", accent);
+      } catch {
+        // in-memory value is still the source of truth
+      }
+      return { accent };
+    }),
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

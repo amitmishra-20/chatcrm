@@ -119,6 +119,7 @@ export function useWebSocket(options: UseWebSocketOptions) {
 
     let ws: WebSocket | null = null;
     let reconnectTimeout: NodeJS.Timeout | null = null;
+    let connectTimeout: NodeJS.Timeout | null = null;
     let heartbeatInterval: NodeJS.Timeout | null = null;
     let pongTimeout: NodeJS.Timeout | null = null;
 
@@ -131,7 +132,15 @@ export function useWebSocket(options: UseWebSocketOptions) {
 
       ws = new WebSocket(wsUrl);
 
+      // ponytail: single 10s window guard, no state machine. If the handshake
+      // is still pending we just close(); onclose schedules the normal backoff
+      // reconnect, so a hung server can't leave us in CONNECTING forever.
+      connectTimeout = setTimeout(() => {
+        if (ws && ws.readyState === WebSocket.CONNECTING) ws.close();
+      }, 10000);
+
       ws.onopen = () => {
+        if (connectTimeout) { clearTimeout(connectTimeout); connectTimeout = null; }
         reconnectDelay.current = 1000;
         setSocket(ws);
         setError("");
@@ -408,6 +417,7 @@ export function useWebSocket(options: UseWebSocketOptions) {
 
     return () => {
       if (reconnectTimeout) clearTimeout(reconnectTimeout);
+      if (connectTimeout) clearTimeout(connectTimeout);
       if (heartbeatInterval) clearInterval(heartbeatInterval);
       if (pongTimeout) clearTimeout(pongTimeout);
       if (ws) {

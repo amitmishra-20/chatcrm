@@ -39,6 +39,7 @@ import { useSearch } from "@/hooks/useSearch";
 import { useAppData, qk, POLL_MS } from "@/hooks/useAppData";
 import { useProducts } from "@/hooks/useProducts";
 import { useSales } from "@/hooks/useSales";
+import { handleServiceWorkerMessage } from "@/lib/swMessages";
 
 // Composition root: owns all hook wiring (chat <-> quotations <-> sales are
 // mutually dependent, hence the refs). Each domain is exposed through its own
@@ -184,33 +185,15 @@ export default function AppProvider({ children }: { children: React.ReactNode })
       subscribeToPushNotifications().catch(() => {});
 
       if (typeof window !== "undefined" && "serviceWorker" in navigator) {
-        const handleSwMessage = (event: MessageEvent) => {
-          if (event.data?.type === "PUSH_NOTIFICATION_RECEIVED") {
-            const payload = event.data.payload;
-            if (payload && payload.data) {
-              const convId = Number(payload.data.conversation_id || 0);
-              const notifId = String(payload.data.message_id || payload.data.notification_id || `sw_${convId}_${payload.body}`);
-              triggerNotificationToast({
-                id: notifId,
-                conversation_id: convId,
-                sender_name: payload.title || payload.data.sender_name || "New Message",
-                sender_avatar: payload.icon || payload.data.sender_avatar,
-                message_preview: payload.body || "New message received",
-                timestamp: payload.timestamp || new Date().toISOString(),
-                unread_count: payload.data.unread_count,
-              });
-            }
-          } else if (event.data?.type === "NAVIGATE_CONVERSATION") {
-            const convId = Number(event.data.conversation_id);
-            if (convId) {
-              setSelectedConversation(convId);
-              router.push("/chat");
-            }
-          }
-        };
-        navigator.serviceWorker.addEventListener("message", handleSwMessage);
+        const onSwMessage = (event: MessageEvent) =>
+          handleServiceWorkerMessage(event, {
+            triggerNotificationToast,
+            setSelectedConversation,
+            onNavigateConversation: () => router.push("/chat"),
+          });
+        navigator.serviceWorker.addEventListener("message", onSwMessage);
         return () => {
-          navigator.serviceWorker.removeEventListener("message", handleSwMessage);
+          navigator.serviceWorker.removeEventListener("message", onSwMessage);
         };
       }
     }

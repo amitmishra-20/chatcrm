@@ -22,6 +22,34 @@ import { useQuotationsContext } from "@/contexts/QuotationsContext";
 import { useOrdersInvoicesContext } from "@/contexts/OrdersInvoicesContext";
 import { formatCurrency, formatStatusLabel, statusTone } from "@/lib/helpers";
 
+// Shared "this week vs last week" delta for the KPI cards. Both orders and
+// conversations trend over the same window; the only difference is the date
+// accessor and the wording.
+function weeklyTrend<T>(
+  rows: T[],
+  getDate: (row: T) => string | null | undefined,
+  noDataText: string,
+  gainText: string,
+): { text: string; up: boolean } {
+  const now = new Date();
+  const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+  const oneWeekAgo = new Date(now.getTime() - WEEK_MS);
+  const twoWeeksAgo = new Date(now.getTime() - 2 * WEEK_MS);
+  let thisWeekCount = 0;
+  let lastWeekCount = 0;
+  rows.forEach((row) => {
+    const rawDate = getDate(row);
+    if (!rawDate) return;
+    const d = new Date(rawDate);
+    if (d >= oneWeekAgo && d <= now) thisWeekCount++;
+    else if (d >= twoWeeksAgo && d < oneWeekAgo) lastWeekCount++;
+  });
+  if (thisWeekCount === 0 && lastWeekCount === 0) return { text: noDataText, up: true };
+  if (lastWeekCount === 0) return { text: `+100% ${gainText}`, up: true };
+  const pct = ((thisWeekCount - lastWeekCount) / lastWeekCount) * 100;
+  return { text: `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}% ${gainText}`, up: pct >= 0 };
+}
+
 export default function BusinessDashboard() {
   const { dashboard: rawDashboard, dueReminders, handleOpenChatReminder } = useDataContext();
   const { orders } = useOrdersInvoicesContext();
@@ -72,8 +100,8 @@ export default function BusinessDashboard() {
 
   const chartData = getDynamicTrendData();
   const values = chartData.map((d) => d.value);
-  const currentMonthValue = values[5] || 0;
-  const prevMonthValue = values[4] || 0;
+  const currentMonthValue = values.at(-1) ?? 0;
+  const prevMonthValue = values.at(-2) ?? 0;
   let revenueTrendText = "No sales data this month";
   let revenueTrendUp = true;
 
@@ -91,42 +119,8 @@ export default function BusinessDashboard() {
 
   const prevRevenueLabel = prevMonthValue > 0 ? `vs ${formatCurrency(prevMonthValue)} last month` : "tracking last 6 months";
 
-  const getOrdersTrend = () => {
-    const now = new Date();
-    const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const twoWeeksAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
-    let thisWeekCount = 0, lastWeekCount = 0;
-    orders.forEach((o) => {
-      const rawDate = o.order_date || o.created_at;
-      if (!rawDate) return;
-      const oDate = new Date(rawDate);
-      if (oDate >= oneWeekAgo && oDate <= now) thisWeekCount++;
-      else if (oDate >= twoWeeksAgo && oDate < oneWeekAgo) lastWeekCount++;
-    });
-    if (thisWeekCount === 0 && lastWeekCount === 0) return { text: "No orders yet", up: true };
-    if (lastWeekCount === 0) return { text: "+100% from last week", up: true };
-    const pct = ((thisWeekCount - lastWeekCount) / lastWeekCount) * 100;
-    return { text: `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}% from last week`, up: pct >= 0 };
-  };
-  const ordersTrend = getOrdersTrend();
-
-  const getContactsTrend = () => {
-    const now = new Date();
-    const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const twoWeeksAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
-    let thisWeekCount = 0, lastWeekCount = 0;
-    conversations.forEach((c) => {
-      if (!c.created_at) return;
-      const cDate = new Date(c.created_at);
-      if (cDate >= oneWeekAgo && cDate <= now) thisWeekCount++;
-      else if (cDate >= twoWeeksAgo && cDate < oneWeekAgo) lastWeekCount++;
-    });
-    if (thisWeekCount === 0 && lastWeekCount === 0) return { text: "No new chats", up: true };
-    if (lastWeekCount === 0) return { text: "+100% new chats", up: true };
-    const pct = ((thisWeekCount - lastWeekCount) / lastWeekCount) * 100;
-    return { text: `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}% new chats`, up: pct >= 0 };
-  };
-  const contactsTrend = getContactsTrend();
+  const ordersTrend = weeklyTrend(orders, (o) => o.order_date || o.created_at, "No orders yet", "from last week");
+  const contactsTrend = weeklyTrend(conversations, (c) => c.created_at, "No new chats", "new chats");
 
   const maxVal = Math.max(...values, 1);
   const minVal = Math.min(...values, 0);

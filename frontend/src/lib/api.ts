@@ -2,6 +2,18 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 export type ApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
+const REQUEST_TIMEOUT_MS = 30_000;
+
+async function fetchWithTimeout(url: string, init: RequestInit = {}): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // Track parallel refresh token rotation request states to avoid race conditions
 let isRefreshing = false;
 let refreshSubscribers: { resolve: (token: string) => void; reject: (err: Error) => void }[] = [];
@@ -52,7 +64,7 @@ export async function apiRequest<T>(
   }
 
   const makeRequest = (authToken?: string) => {
-    return fetch(`${API_BASE_URL}${path}`, {
+    return fetchWithTimeout(`${API_BASE_URL}${path}`, {
       method,
       headers: {
         ...(contentType ? { "Content-Type": contentType } : {}),
@@ -77,7 +89,7 @@ export async function apiRequest<T>(
         if (!isRefreshing) {
           isRefreshing = true;
           try {
-            const refreshResponse = await fetch(`${API_BASE_URL}/auth/refresh`, {
+            const refreshResponse = await fetchWithTimeout(`${API_BASE_URL}/auth/refresh`, {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
