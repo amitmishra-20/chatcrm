@@ -23,7 +23,13 @@ logging.basicConfig(
 
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="ChatCRM API", version="1.0.0")
+APP_VERSION = "1.0.1"
+app = FastAPI(title="ChatCRM API", version=APP_VERSION)
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "version": APP_VERSION}
 
 # Register custom middlewares
 app.add_middleware(RequestLoggingMiddleware)
