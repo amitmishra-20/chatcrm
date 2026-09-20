@@ -4,8 +4,6 @@ import React from "react";
 import {
   PaperPlaneTilt,
   CheckCircle,
-  Plus,
-  Trash,
   X,
   ShoppingBag,
 } from "@/components/hero-icons";
@@ -13,13 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import LineItemsField from "@/components/features/shared/LineItemsField";
 import { cn } from "@/lib/utils";
 import { useAuthContext } from "@/contexts/AuthContext";
 import { useProductsContext } from "@/contexts/ProductsContext";
@@ -294,57 +286,15 @@ export default function CreateQuotationDialog({
                   </QuoteSection>
                 )}
 
-                <QuoteSection title="Line items">
-                  <div className="flex items-center justify-between gap-3 mb-[10px]">
-                    <span className="text-[11px] text-faint">
-                      {quoteLines.length > 0 ? `${quoteLines.length} item${quoteLines.length !== 1 ? "s" : ""} added` : "Nothing added yet"}
-                    </span>
-                    <Button type="button" variant="outline" size="sm" className="h-8 px-3 rounded-[8px]" onClick={() => addLine(setQuoteLines)}><Plus size={12} weight="bold" /> Add item</Button>
-                  </div>
-
-                  <div className="flex flex-col gap-[8px]">
-                    {quoteLines.map((line, idx) => {
-                      const lineProduct = activeProducts.find((pp) => String(pp.id) === String(line.productId));
-                      return (
-                        <div key={idx} className="flex items-center gap-2 rounded-[10px] border border-border bg-surface-2/40 p-[6px] pr-[4px]">
-                          <div className="flex-1 min-w-0">
-                            <Select
-                              value={String(line.productId || "")}
-                              onValueChange={(v: string | null) => updateLine(idx, { productId: v ?? "" }, setQuoteLines)}
-                            >
-                              <SelectTrigger className="w-full h-9 rounded-[8px] px-3 text-xs">
-                                <SelectValue placeholder="Select product…" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {activeProducts.map((p) => (
-                                  <SelectItem key={p.id} value={String(p.id)}>{p.name} — {formatCurrency(p.unit_price, p.currency)}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div className="flex items-center border border-border-strong rounded-[8px] h-9 overflow-hidden shrink-0 bg-surface">
-                            <button type="button" onClick={() => updateLine(idx, { quantity: Math.max(1, (line.quantity || 1) - 1) }, setQuoteLines)} className="w-[26px] h-full flex items-center justify-center border-0 border-r border-border bg-transparent text-muted cursor-pointer text-xs font-bold">−</button>
-                            <input type="text" inputMode="numeric" className="w-9 h-full text-center text-xs border-none outline-none font-bold bg-transparent" value={line.quantity || ""} onChange={(e) => { if (/^\d*$/.test(e.target.value) || e.target.value === "") updateLine(idx, { quantity: Math.max(1, Number(e.target.value) || 1) }, setQuoteLines); }} />
-                            <button type="button" onClick={() => updateLine(idx, { quantity: (line.quantity || 1) + 1 }, setQuoteLines)} className="w-[26px] h-full flex items-center justify-center border-0 border-l border-border bg-transparent text-muted cursor-pointer text-xs font-bold">+</button>
-                          </div>
-                          <div className="w-[72px] text-right shrink-0">
-                            <div className="text-[12px] font-bold font-[family-name:var(--font-mono)] tabular-nums truncate">{lineProduct ? formatCurrency(lineProduct.unit_price * (line.quantity || 1), lineProduct.currency) : "—"}</div>
-                          </div>
-                          <button type="button" className="w-8 h-8 shrink-0 inline-flex items-center justify-center rounded-[8px] text-faint bg-transparent border-none cursor-pointer transition-colors hover:bg-danger-soft hover:text-danger" onClick={() => removeLine(idx, setQuoteLines)} title="Remove item">
-                            <Trash size={13} weight="bold" />
-                          </button>
-                        </div>
-                      );
-                    })}
-                    {quoteLines.length === 0 && (
-                      <div className="rounded-[10px] border border-dashed border-border-strong bg-surface px-4 py-6 text-center">
-                        <div className="w-[36px] h-[36px] mx-auto rounded-[10px] bg-surface-2 flex items-center justify-center text-faint mb-2"><Plus size={15} weight="bold" /></div>
-                        <p className="text-xs font-bold text-text-2">No items yet</p>
-                        <p className="text-[11px] text-faint mt-0.5">Add products from your catalog to build the quote.</p>
-                      </div>
-                    )}
-                    <FieldError error={quoteErrors.lines} />
-                  </div>
+                <QuoteSection title="Line items" hint={`${quoteLines.length} item${quoteLines.length !== 1 ? "s" : ""}`}>
+                  <LineItemsField
+                    lines={quoteLines}
+                    activeProducts={activeProducts}
+                    onAdd={() => addLine(setQuoteLines)}
+                    onUpdate={(idx, patch) => updateLine(idx, patch, setQuoteLines)}
+                    onRemove={(idx) => removeLine(idx, setQuoteLines)}
+                    error={quoteErrors.lines}
+                  />
                 </QuoteSection>
               </div>
 
