@@ -20,7 +20,7 @@ import { useChatStore } from "@/stores/chatStore";
 import { useProductsContext } from "@/contexts/ProductsContext";
 import { useQuotationsContext } from "@/contexts/QuotationsContext";
 import { useOrdersInvoicesContext } from "@/contexts/OrdersInvoicesContext";
-import { formatCurrency, formatStatusLabel, statusTone } from "@/lib/helpers";
+import { formatCurrency, convertToDisplay, formatStatusLabel, statusTone } from "@/lib/helpers";
 
 // Shared "this week vs last week" delta for the KPI cards. Both orders and
 // conversations trend over the same window; the only difference is the date
@@ -93,7 +93,7 @@ export default function BusinessDashboard() {
       const oDate = new Date(order.order_date);
       const match = trendList.find((t) => t.monthVal === oDate.getMonth() && t.yearVal === oDate.getFullYear());
       if (!match) return;
-      match.value += Number(order.total_amount || 0);
+      match.value += convertToDisplay(Number(order.total_amount || 0), order.currency);
     });
     return trendList.map((t) => ({ label: t.label, value: t.value }));
   };
@@ -118,6 +118,14 @@ export default function BusinessDashboard() {
   }
 
   const prevRevenueLabel = prevMonthValue > 0 ? `vs ${formatCurrency(prevMonthValue)} last month` : "tracking last 6 months";
+
+  // Reactive 30d revenue in the display currency, so the KPI live-updates with
+  // the currency dropdown instead of relying on the cached backend dashboard sum.
+  const totalRevenue30d = orders.reduce((sum, o) => {
+    if (!o.order_date) return sum;
+    if (Date.now() - new Date(o.order_date).getTime() > 30 * 24 * 60 * 60 * 1000) return sum;
+    return sum + convertToDisplay(Number(o.total_amount || 0), o.currency);
+  }, 0);
 
   const ordersTrend = weeklyTrend(orders, (o) => o.order_date || o.created_at, "No orders yet", "from last week");
   const contactsTrend = weeklyTrend(conversations, (c) => c.created_at, "No new chats", "new chats");
@@ -150,7 +158,7 @@ export default function BusinessDashboard() {
         <div className="bg-surface border border-border rounded-[var(--radius-card)] shadow-sm p-6 relative overflow-hidden max-lg:col-span-2"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
           <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted">Total revenue · 30d</div>
           <div className="flex items-center gap-3 mt-2.5">
-            <div className="text-[32px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums max-sm:text-[24px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{formatCurrency(dashboard.total_sales || dashboard.total_revenue || 0)}</div>
+            <div className="text-[32px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums max-sm:text-[24px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{formatCurrency(totalRevenue30d || dashboard.total_sales || dashboard.total_revenue || 0)}</div>
             <Badge variant={revenueTrendUp ? "success" : "danger"}>
               {revenueTrendUp ? <TrendUp weight="bold" size={12} /> : <TrendDown weight="bold" size={12} />}
               {revenueTrendText}

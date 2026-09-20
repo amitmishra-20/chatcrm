@@ -41,7 +41,7 @@ import {
 import { useAuthContext } from "@/contexts/AuthContext";
 import { useDataContext } from "@/contexts/DataContext";
 import { useProductsContext } from "@/contexts/ProductsContext";
-import { formatCurrency, statusTone, notifySuccess, notifyError } from "@/lib/helpers";
+import { formatCurrency, convertToDisplay, statusTone, notifySuccess, notifyError } from "@/lib/helpers";
 import { apiUrl } from "@/lib/api";
 import type { Product, StockAdjustmentLog, ProductForm, ChatCardProduct } from "@/types";
 import { productSchema, stockAdjustSchema } from "@/lib/validation";
@@ -298,6 +298,12 @@ export default function ProductsTab() {
   const priceInclTax = unitPrice * (1 + taxPct / 100);
   const estStockValue = onHand * priceInclTax;
 
+  // Reactive catalog valuation in the display currency: recomputes on render,
+  // so it live-updates when the currency dropdown changes (backend kpis are cached).
+  const catalogValue = products
+    .filter((p) => p.status === "active")
+    .reduce((sum, p) => sum + convertToDisplay(Number(p.available_quantity || 0) * Number(p.unit_price || 0), p.currency), 0);
+
   return (
     <div className="flex flex-col gap-5">
       {/* ── KPI Grid ── */}
@@ -321,7 +327,7 @@ export default function ProductsTab() {
               </span>
             </div>
             <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted mt-[18px] max-sm:mt-0 max-sm:text-right">Catalog value</div>
-            <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{formatCurrency(kpis.total_valuation)}</div>
+            <div className="text-[26px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1.5 tabular-nums max-sm:text-[20px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{formatCurrency(catalogValue)}</div>
             </div><p className="text-muted text-[12.5px] mt-1.5 max-sm:text-[11.5px] max-sm:mt-1">at retail price</p>
           </div>
 
@@ -704,7 +710,7 @@ export default function ProductsTab() {
                     </td>
                     <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border text-right">
                       <span className="font-[family-name:var(--font-mono)] tabular-nums text-right font-bold">
-                        {formatCurrency(Number(product.unit_price || 0))}
+                        {formatCurrency(Number(product.unit_price || 0), product.currency)}
                       </span>
                     </td>
                     <td className="py-[15px] px-4 text-[13px] align-middle border-t border-border text-right">
@@ -824,7 +830,7 @@ export default function ProductsTab() {
                       <div className="text-faint text-[11px] mt-px font-[family-name:var(--font-mono)]">{product.sku_code || product.product_id}</div>
                     </div>
                     <div className="text-right shrink-0 ml-2">
-                      <div className="font-[family-name:var(--font-mono)] tabular-nums font-bold text-[13.5px] text-right">{formatCurrency(Number(product.unit_price || 0))}</div>
+                      <div className="font-[family-name:var(--font-mono)] tabular-nums font-bold text-[13.5px] text-right">{formatCurrency(Number(product.unit_price || 0), product.currency)}</div>
                       <div className="text-[11px] text-muted mt-px">{product.category || "General"}</div>
                     </div>
                   </div>

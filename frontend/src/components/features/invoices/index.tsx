@@ -229,7 +229,7 @@ export default function InvoicesTab() {
     }
   };
 
-  const metrics = useMemo(() => {
+  const metrics = (() => {
     let collected = 0;
     let awaiting = 0;
     let overdue = 0;
@@ -247,7 +247,7 @@ export default function InvoicesTab() {
     });
 
     return { collected, awaiting, overdue, paidCount, awaitingCount, overdueCount };
-  }, [invoices]);
+  })();
 
   const statusCounts = useMemo(() => {
     const counts: Record<InvFilter, number> = { all: invoices.length, paid: 0, outstanding: 0, overdue: 0, draft: 0, payment_submitted: 0 };

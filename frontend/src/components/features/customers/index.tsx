@@ -73,13 +73,13 @@ function formatCurrency(n: number) {
       style: "currency",
       currency: getDisplayCurrency(),
       notation: "compact",
-      maximumFractionDigits: 1,
+      maximumFractionDigits: 2,
     }).format(n);
   }
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: getDisplayCurrency(),
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(n || 0);
 }
 

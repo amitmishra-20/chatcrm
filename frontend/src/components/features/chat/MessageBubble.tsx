@@ -60,7 +60,7 @@ export type ParsedMessage = {
   image_url?: string;
   id?: number;
   business_id?: number | null;
-  products?: Array<{ product_id?: string; id?: number; business_id?: number | null; name?: string; sku_code?: string; unit_price?: number; image_url?: string; currency?: string }>;
+  products?: Array<{ product_id?: string; id?: number; business_id?: number | null; name?: string; sku_code?: string; sku?: string; unit_price?: number; image_url?: string; currency?: string }>;
   file_url?: string;
   file_name?: string;
   currency?: string;
@@ -274,9 +274,12 @@ export function MessageBubble({
         const isProduct = msg.parsed.type === "product";
         const isInvoice = msg.parsed.type === "invoice";
         const multiProduct = isProduct && msg.parsed.products && msg.parsed.products.length > 1;
-        const productItems = multiProduct
-          ? (msg.parsed.products || []).map((p) => ({ id: p.id, product_id: p.product_id, business_id: p.business_id ?? undefined, name: p.name, sku: p.sku_code, unit_price: p.unit_price, image_url: p.image_url, currency: p.currency }))
+        // Single product shares also nest under `products[0]`; normalize here so
+        // the single card, order and quotation CTAs all read the same item.
+        const productItems = isProduct && msg.parsed.products && msg.parsed.products.length
+          ? (msg.parsed.products || []).map((p) => ({ id: p.id, product_id: p.product_id, business_id: p.business_id ?? undefined, name: p.name, sku: p.sku_code ?? p.sku, unit_price: p.unit_price, image_url: p.image_url, currency: p.currency }))
           : [{ id: msg.parsed.id, product_id: msg.parsed.product_id, business_id: msg.parsed.business_id ?? undefined, name: msg.parsed.name, sku: msg.parsed.sku, unit_price: msg.parsed.unit_price, image_url: msg.parsed.image_url, currency: msg.parsed.currency }];
+        const singleItem = productItems[0];
         const productTotal = productItems.reduce((sum, p) => sum + convertToDisplay(p.unit_price || 0, p.currency), 0);
         // Only the product owner (sharer) may create an order/quotation; legacy cards without business_id are allowed.
         const ownsProducts = productItems.every((p) => p.business_id == null || p.business_id === currentUser?.id);
@@ -420,8 +423,8 @@ export function MessageBubble({
                 {isProduct && !multiProduct && (
                   <div className="bg-surface border border-border rounded-[14px] overflow-hidden mt-[9px] max-w-[300px] shadow-sm">
                     <div className="h-[132px] bg-surface-2 flex items-center justify-center border-b border-border overflow-hidden">
-                      {msg.parsed.image_url ? (
-                        <img src={getImgUrl(msg.parsed.image_url)} alt={msg.parsed.name} className="w-full h-full object-cover" />
+                      {singleItem?.image_url ? (
+                        <img src={getImgUrl(singleItem.image_url)} alt={singleItem.name} className="w-full h-full object-cover" />
                       ) : (
                         <div className="w-full h-full flex flex-col items-center justify-center gap-1 bg-gradient-to-br from-primary/8 to-transparent">
                           <ShoppingBag size={32} weight="duotone" className="text-primary/60" />
@@ -431,22 +434,18 @@ export function MessageBubble({
                     </div>
                     <div className="p-3.5">
                       <div className="mb-2.5">
-                        <h4 className="text-[13.5px] font-bold text-text overflow-hidden text-ellipsis whitespace-nowrap m-0">{msg.parsed.name}</h4>
+                        <h4 className="text-[13.5px] font-bold text-text overflow-hidden text-ellipsis whitespace-nowrap m-0">{singleItem?.name}</h4>
                         <span className="inline-flex items-center gap-1 text-[11px] text-muted bg-surface-2 py-0.5 px-2 rounded-[10px] font-medium font-[family-name:var(--font-mono)] mt-[6px]">
                           <Package size={10} weight="bold" className="text-muted" />
-                          SKU: {msg.parsed.sku || "N/A"}
+                          SKU: {singleItem?.sku || "N/A"}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-[family-name:var(--font-mono)] font-bold text-[14px] text-primary">{formatCurrency(msg.parsed.unit_price || 0, msg.parsed.currency)}</span>
+                        <span className="font-[family-name:var(--font-mono)] font-bold text-[14px] text-primary">{formatCurrency(singleItem?.unit_price || 0, singleItem?.currency)}</span>
                         {!isMe && (
                           <button
                             className="inline-flex items-center gap-[6px] h-[32px] px-3 rounded-[9px] text-[12px] font-semibold bg-primary-soft text-primary border-none cursor-pointer transition-colors hover:bg-primary/16"
-                            onClick={() => onRequestQuotation({
-                              id: msg.parsed.product_id,
-                              name: msg.parsed.name,
-                              product_id: msg.parsed.sku
-                            })}
+                            onClick={() => singleItem && onRequestQuotation(singleItem)}
                           >
                             <ShoppingBag size={12} weight="bold" /> Request Quote
                           </button>

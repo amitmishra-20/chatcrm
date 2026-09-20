@@ -76,7 +76,8 @@ def fetch_live_rates() -> dict[str, float]:
 
         with urllib.request.urlopen("https://open.er-api.com/v6/latest/INR", timeout=10) as resp:
             data = json.loads(resp.read().decode())
-        return {code: float(rate) for code, rate in (data.get("rates") or {}).items() if code in SUPPORTED_CURRENCIES}
+        # API returns units-of-X per 1 INR; invert to rate_to_inr (X per 1 unit of X).
+        return {code: float(1 / rate) for code, rate in (data.get("rates") or {}).items() if code in SUPPORTED_CURRENCIES}
     except Exception:
         return {}
 

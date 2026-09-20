@@ -89,13 +89,11 @@ export default function AppProvider({ children }: { children: React.ReactNode })
         token,
       ),
   });
-  useEffect(() => {
-    const rates: Record<string, number> = {};
-    for (const rate of ratesQuery.data ?? []) {
-      rates[rate.currency_code] = rate.rate_to_inr;
-    }
-    configureCurrency(currentUser?.currency || "INR", rates);
-  }, [ratesQuery.data, currentUser?.currency]);
+  configureCurrency(currentUser?.currency || "INR", {
+    ...Object.fromEntries(
+      (ratesQuery.data ?? []).map((r) => [r.currency_code, r.rate_to_inr]),
+    ),
+  });
 
 
   const conversationsSidebarOpen = useUIStore((st) => st.conversationsSidebarOpen);

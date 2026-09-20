@@ -273,4 +273,34 @@ describe("product card CTAs", () => {
     expect(queryByText("Accept")).toBeNull();
     expect(queryByText("Reject")).toBeNull();
   });
+
+  it("single product card (payload nested under products[0]) renders name, sku and price", () => {
+    const singleMsg = msg(8);
+    singleMsg.content = JSON.stringify({ type: "product", content: "single", products: [{ product_id: "PS", id: 303, business_id: 1, name: "Solo", unit_price: 50, sku_code: "SKU-S", image_url: "", currency: "INR" }] });
+    singleMsg.parsed = { ...singleMsg.parsed, id: undefined, products: [{ product_id: "PS", id: 303, business_id: 1, name: "Solo", unit_price: 50, sku_code: "SKU-S", image_url: "", currency: "INR" }] };
+    const { getByText } = render(
+      <MessageBubble {...baseProps} messages={[singleMsg as unknown as MessageView]} role="business" />
+    );
+    expect(getByText("Solo")).toBeTruthy();
+    expect(getByText(/SKU-S/)).toBeTruthy();
+    expect(getByText("Rs50")).toBeTruthy();
+    expect(getByText("Create Quotation")).toBeTruthy();
+  });
+
+  it("single product card Create Quotation passes the real product id (no phantom 0)", () => {
+    const singleMsg = msg(8);
+    singleMsg.content = JSON.stringify({ type: "product", content: "single", products: [{ product_id: "PS", id: 303, business_id: 1, name: "Solo", unit_price: 50, sku_code: "SKU-S", image_url: "", currency: "INR" }] });
+    singleMsg.parsed = { ...singleMsg.parsed, id: undefined, products: [{ product_id: "PS", id: 303, business_id: 1, name: "Solo", unit_price: 50, sku_code: "SKU-S", image_url: "", currency: "INR" }] };
+    const onCreateQuotation = vi.fn();
+    const { getByText } = render(
+      <MessageBubble {...baseProps} messages={[singleMsg as unknown as MessageView]} role="business" onCreateQuotation={onCreateQuotation} />
+    );
+    fireEvent.click(getByText("Create Quotation"));
+    expect(onCreateQuotation).toHaveBeenCalledTimes(1);
+    const [items] = onCreateQuotation.mock.calls[0];
+    expect(items).toHaveLength(1);
+    expect(items[0].id).toBe(303);
+    expect(items[0].product_id).toBe("PS");
+    expect(items[0].sku).toBe("SKU-S");
+  });
 });

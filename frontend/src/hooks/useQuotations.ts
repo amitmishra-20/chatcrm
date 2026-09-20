@@ -262,27 +262,31 @@ export function useQuotations(options: UseQuotationsOptions) {
       notifyWarning("Add at least one product item");
       return;
     }
-    const res = await apiRequest<{ chat_message?: any; quotation_id?: number }>(
-      `/chat/conversations/${selectedConversation}/quotations`,
-      "POST",
-      {
-        items,
-        discount: options?.discount ?? chatQuoteDiscount,
-        shipping_charges: options?.shipping ?? chatQuoteShipping,
-        tax_percentage: options?.tax ?? chatQuoteTax,
-        validity_date: options?.validityDate || chatQuoteValidity || getSevenDaysLaterDate(),
-      },
-      token,
-    );
-    notifySuccess("Quotation shared in chat");
-    if (res?.chat_message && onQuotationCreated) {
-      onQuotationCreated(res.chat_message, selectedConversation);
+    try {
+      const res = await apiRequest<{ chat_message?: any; quotation_id?: number }>(
+        `/chat/conversations/${selectedConversation}/quotations`,
+        "POST",
+        {
+          items,
+          discount: options?.discount ?? chatQuoteDiscount,
+          shipping_charges: options?.shipping ?? chatQuoteShipping,
+          tax_percentage: options?.tax ?? chatQuoteTax,
+          validity_date: options?.validityDate || chatQuoteValidity || getSevenDaysLaterDate(),
+        },
+        token,
+      );
+      notifySuccess("Quotation shared in chat");
+      if (res?.chat_message && onQuotationCreated) {
+        onQuotationCreated(res.chat_message, selectedConversation);
+      }
+      setChatQuoteLines([{ productId: "", quantity: 1 }]);
+      setChatQuoteDiscount(0);
+      setChatQuoteShipping(0);
+      setChatQuoteTax(0);
+      await authedLoad();
+    } catch (err) {
+      notifyError(parseError(err));
     }
-    setChatQuoteLines([{ productId: "", quantity: 1 }]);
-    setChatQuoteDiscount(0);
-    setChatQuoteShipping(0);
-    setChatQuoteTax(0);
-    await authedLoad();
   };
 
   const createDirectOrder = async (deliveryAddress: string): Promise<boolean> => {

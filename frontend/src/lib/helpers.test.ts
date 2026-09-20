@@ -189,6 +189,10 @@ describe("H7b formatCurrency converts only on currency mismatch", () => {
     configureCurrency("USD", { INR: 1, USD: 85 });
     expect(formatCurrency(8500, "INR")).toContain("100");
   });
+  it("keeps floating-point precision after conversion", () => {
+    configureCurrency("USD", { INR: 1, USD: 85 });
+    expect(formatCurrency(100, "INR")).toContain("1.18");
+  });
 });
 
 describe("H8 statusTone buckets statuses", () => {

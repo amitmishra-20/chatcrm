@@ -112,7 +112,7 @@ export default function QuotationsTab() {
   };
 
   /* ── Metrics ── */
-  const metrics = React.useMemo(() => {
+  const metrics = (() => {
     const totalCount = filteredQuotations.length;
     let totalValue = 0;
     let acceptedCount = 0;
@@ -154,7 +154,7 @@ export default function QuotationsTab() {
       conversionRate,
       statusCounts: { sent, viewed, accepted, rejected, counterOffer },
     };
-  }, [filteredQuotations]);
+  })();
 
   /* ── Segmented-control tab counts ── */
   const segCounts = React.useMemo(() => {

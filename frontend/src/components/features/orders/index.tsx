@@ -72,7 +72,7 @@ export default function OrdersTab() {
     return result;
   };
 
-  const metrics = React.useMemo(() => {
+  const metrics = (() => {
     const totalCount = filteredOrders.length;
     let totalValue = 0;
     let inProcessCount = 0;
@@ -84,7 +84,7 @@ export default function OrdersTab() {
       else if (["delivered", "completed"].includes(status)) completedCount += 1;
     });
     return { totalCount, totalValue, inProcessCount, completedCount };
-  }, [filteredOrders]);
+  })();
 
   const statusCounts = React.useMemo(() => {
     const counts: Record<string, number> = { all: 0, pending: 0, confirmed: 0, shipped: 0, delivered: 0, cancelled: 0 };

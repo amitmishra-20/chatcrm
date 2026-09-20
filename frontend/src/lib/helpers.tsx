@@ -233,7 +233,8 @@ export function formatCurrency(value: number, fromCurrency?: string): string {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: _displayCurrency,
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(toDisplayAmount(value || 0, fromCurrency));
 }
 
