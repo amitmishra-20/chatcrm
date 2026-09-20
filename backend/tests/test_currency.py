@@ -167,27 +167,7 @@ def test_refresh_rates_throttled_once_per_day(db_session):
     _cleanup(db_session, admin)
 
 
-def test_product_created_with_seller_currency(db_session):
-    from app.routers.products import add_product
-    from app.schemas import ProductIn
-
-    seller = _user(db_session, role="business", currency="USD")
-    uid = uuid.uuid4().hex[:6]
-    product = add_product(
-        payload=ProductIn(
-            product_id=f"CUR-PRD-{uid}", name="USD Widget", category="General",
-            description="Test product", unit_price=50.0, tax_percentage=10.0,
-            available_quantity=10, status="active", sku_code=f"SKU-CUR-{uid}",
-        ),
-        user=seller,
-        db=db_session,
-    )
-    assert product.currency == "USD"
-
-    _cleanup(db_session, product, seller)
-
-
-def test_documents_inherit_seller_currency(db_session):
+def test_direct_order_documents_stored_in_inr(db_session):
     from app.routers.orders import create_direct_order, list_orders
     from app.schemas import DirectOrderCreateInput, DirectOrderItemIn
 
@@ -198,7 +178,7 @@ def test_documents_inherit_seller_currency(db_session):
     product = Product(
         product_id=f"CUR-O-{uid}", sku_code=f"SKU-CO-{uid}", business_id=seller.id,
         name="USD Order Widget", category="General", unit_price=100.0, tax_percentage=10.0,
-        available_quantity=10, status="active", description="Test product", currency="USD",
+        available_quantity=10, status="active", description="Test product", currency="INR",
     )
     db_session.add(product)
     db_session.commit()
@@ -213,19 +193,19 @@ def test_documents_inherit_seller_currency(db_session):
         user=seller,
     )
     order = db_session.query(Order).get(res["order_id"])
-    assert order.currency == "USD"
+    assert order.currency == "INR"
     invoice = db_session.query(Invoice).filter(Invoice.order_id == order.id).first()
-    assert invoice.currency == "USD"
-    assert order.quotation_id and db_session.query(Quotation).get(order.quotation_id).currency == "USD"
+    assert invoice.currency == "INR"
+    assert order.quotation_id and db_session.query(Quotation).get(order.quotation_id).currency == "INR"
 
     listed = list_orders(db=db_session, user=seller)
     ser = next(o for o in listed if o["id"] == order.id)
-    assert ser["currency"] == "USD"
+    assert ser["currency"] == "INR"
 
     _cleanup(db_session, order, product, buyer, seller)
 
 
-def test_order_from_quotation_inherits_quotation_currency(db_session):
+def test_order_from_quotation_stored_in_inr(db_session):
     from app.routers.quotations import confirm_order_from_quotation
     from app.schemas import OrderConfirmInput
 
@@ -261,9 +241,32 @@ def test_order_from_quotation_inherits_quotation_currency(db_session):
         db=db_session,
     )
     order = db_session.query(Order).filter(Order.quotation_id == quota.id).first()
-    assert order.currency == "EUR"
+    assert order.currency == "INR"
 
     _cleanup(db_session, order, quota, product, buyer, seller)
+
+
+def test_product_always_stored_in_inr(db_session):
+    from app.routers.products import add_product
+    from app.schemas import ProductIn
+
+    biz = _user(db_session, role="business", currency="USD")
+    product = add_product(
+        payload=ProductIn(
+            product_id=f"P-INR-{uuid.uuid4().hex[:6].upper()}",
+            name="Widget",
+            category="General",
+            description="",
+            sku_code=f"SKU-INR-{uuid.uuid4().hex[:4].upper()}",
+            unit_price=10.0,  # typed as $10
+        ),
+        user=biz,
+        db=db_session,
+    )
+    assert product.unit_price == 10.0
+    assert product.currency == "INR"
+
+    _cleanup(db_session, product, biz)
 
 
 def test_pdf_currency_factor_converts_only_on_mismatch(db_session):

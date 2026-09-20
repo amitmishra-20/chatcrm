@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { apiRequest } from "@/lib/api";
 import { PRODUCT_PAGE_SIZE } from "@/lib/constants";
-import { notifyError, notifySuccess, parseError } from "@/lib/helpers";
+import { notifyError, notifySuccess, parseError, convertToDisplay, convertToINR } from "@/lib/helpers";
 import type { Product, ProductForm } from "@/types";
 
 export interface UseProductsOptions {
@@ -137,10 +137,10 @@ export function useProducts(options: UseProductsOptions) {
       }
 
       if (editingProduct) {
-        await apiRequest(`/products/${editingProduct.id}`, "PUT", { ...productForm, image_url }, token);
+        await apiRequest(`/products/${editingProduct.id}`, "PUT", { ...productForm, image_url, unit_price: convertToINR(Number(productForm.unit_price) || 0) }, token);
         notifySuccess("Product updated");
       } else {
-        await apiRequest("/products", "POST", { ...productForm, image_url }, token);
+        await apiRequest("/products", "POST", { ...productForm, image_url, unit_price: convertToINR(Number(productForm.unit_price) || 0) }, token);
         notifySuccess("Product saved");
       }
 
@@ -163,7 +163,7 @@ export function useProducts(options: UseProductsOptions) {
       description: product.description || "",
       image_url: product.image_url || "",
       sku_code: product.sku_code || "",
-      unit_price: product.unit_price || 0,
+      unit_price: convertToDisplay(product.unit_price || 0, product.currency),
       tax_percentage: product.tax_percentage || 0,
       available_quantity: product.available_quantity || 0,
       status: product.status || "active",

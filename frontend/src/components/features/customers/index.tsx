@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { DetailSheet } from "@/components/ui/detail-sheet";
-import { formatLastMessagePreview, getDisplayCurrency } from "@/lib/helpers";
+import { formatLastMessagePreview, getDisplayCurrency, convertFromINR } from "@/lib/helpers";
 
 type Tier = "VIP" | "Repeat" | "New";
 
@@ -68,6 +68,7 @@ function tierChip(tier: Tier, extra?: string) {
 }
 
 function formatCurrency(n: number) {
+  n = convertFromINR(n);
   if (n >= 1000) {
     return new Intl.NumberFormat("en-IN", {
       style: "currency",

@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { apiRequest, apiUrl } from "@/lib/api";
+import { convertToINR } from "@/lib/helpers";
 import type {
   ChatSearchUser,
   Offer,
@@ -208,9 +209,9 @@ export function useQuotations(options: UseQuotationsOptions) {
       external_customer_mobile?: string;
     } = {
       items,
-      discount: quoteDiscount,
-      shipping_charges: quoteShipping,
-      tax_percentage: quoteTax,
+      discount: convertToINR(Number(quoteDiscount) || 0),
+      shipping_charges: convertToINR(Number(quoteShipping) || 0),
+      tax_percentage: convertToINR(Number(quoteTax) || 0),
       validity_date: quoteValidity,
     };
 
@@ -276,9 +277,9 @@ export function useQuotations(options: UseQuotationsOptions) {
         "POST",
         {
           items,
-          discount: options?.discount ?? chatQuoteDiscount,
-          shipping_charges: options?.shipping ?? chatQuoteShipping,
-          tax_percentage: options?.tax ?? chatQuoteTax,
+          discount: convertToINR(Number(options?.discount ?? chatQuoteDiscount) || 0),
+          shipping_charges: convertToINR(Number(options?.shipping ?? chatQuoteShipping) || 0),
+          tax_percentage: convertToINR(Number(options?.tax ?? chatQuoteTax) || 0),
           validity_date: options?.validityDate || chatQuoteValidity || getSevenDaysLaterDate(),
         },
         token,
@@ -332,8 +333,8 @@ export function useQuotations(options: UseQuotationsOptions) {
       external_customer_mobile?: string;
     } = {
       items,
-      discount: quoteDiscount,
-      shipping_charges: quoteShipping,
+      discount: convertToINR(Number(quoteDiscount) || 0),
+      shipping_charges: convertToINR(Number(quoteShipping) || 0),
       delivery_address: deliveryAddress.trim(),
     };
 
@@ -377,7 +378,7 @@ export function useQuotations(options: UseQuotationsOptions) {
     await apiRequest(
       `/quotations/${id}/respond`,
       "POST",
-      { action, proposed_amount: amount, negotiation_comment: comment },
+      { action, proposed_amount: convertToINR(Number(amount) || 0), negotiation_comment: comment },
       token,
     );
     notifySuccess(`Quotation ${action}ed`);
@@ -398,7 +399,7 @@ export function useQuotations(options: UseQuotationsOptions) {
     await apiRequest(
       `/quotations/${id}/negotiate`,
       "POST",
-      { proposed_amount: finalAmount, comment: finalComment },
+      { proposed_amount: convertToINR(Number(finalAmount) || 0), comment: finalComment },
       token,
     );
     notifySuccess("Negotiation offer sent");
@@ -454,7 +455,7 @@ export function useQuotations(options: UseQuotationsOptions) {
       "PATCH",
       {
         payment_status: paymentStatus,
-        amount_paid: amountPaid !== undefined ? amountPaid : undefined,
+        amount_paid: amountPaid !== undefined ? convertToINR(Number(amountPaid) || 0) : undefined,
       },
       token,
     );

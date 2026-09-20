@@ -53,7 +53,9 @@ def add_product(
     if existing:
         raise HTTPException(status_code=400, detail="Product ID already exists")
 
-    product = Product(**payload.model_dump(), business_id=user.id, currency=user.currency)
+    # Currency model: every amount is stored in INR; the frontend converts
+    # user-typed prices (in the user's display currency) to INR before POSTing.
+    product = Product(**payload.model_dump(), business_id=user.id, currency="INR")
     db.add(product)
     db.flush()
     
@@ -275,7 +277,7 @@ def bulk_upload_products(
             variants=(row.get("variants") or "").strip() or None,
             status=(row.get("status") or "active").strip().lower() or "active",
             business_id=user.id,
-            currency=user.currency,
+            currency="INR",
         )
         db.add(product)
         db.flush()

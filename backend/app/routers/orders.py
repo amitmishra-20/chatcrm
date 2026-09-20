@@ -123,7 +123,7 @@ def create_direct_order(
         validity_date=date.today() + timedelta(days=30),
         discount=payload.discount,
         shipping_charges=payload.shipping_charges,
-        currency=user.currency,
+        currency="INR",
     )
     db.add(dummy_quote)
     db.flush()
@@ -150,7 +150,7 @@ def create_direct_order(
         total_amount=total_amount,
         delivery_address=delivery_address,
         status="confirmed",
-        currency=user.currency,
+        currency="INR",
     )
     db.add(order)
     db.flush()
@@ -181,7 +181,7 @@ def create_direct_order(
         amount_paid=0.0,
         balance_due=total_amount,
         payment_status="pending",
-        currency=user.currency,
+        currency="INR",
     )
     db.add(invoice)
     db.flush()

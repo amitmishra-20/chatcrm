@@ -27,7 +27,7 @@ export interface DueReminderItem {
 
 interface DuePaymentRemindersMatrixProps {
   dueReminders: DueReminderItem[];
-  formatCurrency: (val: number) => string;
+  formatCurrency: (val: number, fromCurrency?: string) => string;
   onOpenChatReminder: (customer: DueReminderItem, reminderMessage: string) => void;
 }
 
@@ -72,8 +72,8 @@ export default function DuePaymentRemindersMatrix({
   const [copiedMobile, setCopiedMobile] = useState(false);
 
   const getReminderMessage = (item: DueReminderItem) => {
-    const formattedDue = formatCurrency(item.due_amount);
-    const formattedTotal = formatCurrency(item.total_amount);
+    const formattedDue = formatCurrency(item.due_amount, "INR");
+    const formattedTotal = formatCurrency(item.total_amount, "INR");
     return `Hello ${item.customer_name}, this is a friendly reminder that your outstanding balance is ${formattedDue} out of a total invoice amount of ${formattedTotal}. Kindly make the payment at your earliest convenience. Thank you!`;
   };
 
@@ -179,7 +179,7 @@ export default function DuePaymentRemindersMatrix({
                   <span className="mono text-faint text-[11px]">{item.oldest_due_date ? formatToLocaleDateString(item.oldest_due_date) : ""}</span>
                 </div>
                 <div className="flex items-center gap-2 mt-[3px]">
-                  <span className="font-bold text-[13px]">{formatCurrency(item.due_amount)}</span>
+                  <span className="font-bold text-[13px]">{formatCurrency(item.due_amount, "INR")}</span>
                   <Badge variant={chipVariant}>{daysText}</Badge>
                 </div>
               </div>
@@ -233,11 +233,11 @@ export default function DuePaymentRemindersMatrix({
               <div className="grid grid-cols-2 gap-3 p-3 bg-bg rounded-[14px] border border-border">
               <div>
                 <span className="text-[11px] font-extrabold uppercase text-muted">Due Balance</span>
-                <p className="text-[15px] font-extrabold text-warning mt-0.5">{formatCurrency(selectedCustomer.due_amount)}</p>
+                <p className="text-[15px] font-extrabold text-warning mt-0.5">{formatCurrency(selectedCustomer.due_amount, "INR")}</p>
               </div>
               <div>
                 <span className="text-[11px] font-extrabold uppercase text-muted">Total Invoice</span>
-                <p className="text-[15px] font-bold text-text mt-0.5">{formatCurrency(selectedCustomer.total_amount)}</p>
+                <p className="text-[15px] font-bold text-text mt-0.5">{formatCurrency(selectedCustomer.total_amount, "INR")}</p>
               </div>
             </div>
 

@@ -1,6 +1,7 @@
 import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { apiRequest, apiUrl } from "@/lib/api";
 import {
+  convertToINR,
   formatCurrency,
   notifyError,
   notifyInfo,
@@ -123,8 +124,8 @@ export function useSales(options: UseSalesOptions) {
         customer_id: peerId,
         delivery_address: payload.delivery_address,
         items: payload.items,
-        discount: payload.discount,
-        shipping_charges: payload.shipping_charges,
+        discount: convertToINR(Number(payload.discount) || 0),
+        shipping_charges: convertToINR(Number(payload.shipping_charges) || 0),
       },
       token,
     );
@@ -260,10 +261,10 @@ export function useSales(options: UseSalesOptions) {
       await apiRequest(
         `/invoices/${payingInvoice.id}/pay`,
         "POST",
-        { payment_method: paymentMethod, amount: amt },
+        { payment_method: paymentMethod, amount: convertToINR(Number(amt) || 0) },
         token,
       );
-      notifySuccess(`Payment of ${formatCurrency(amt, payingInvoice.currency)} via ${paymentMethod} successful!`);
+      notifySuccess(`Payment of ${formatCurrency(amt)} via ${paymentMethod} successful!`);
       setPayingInvoice(null);
       await authedLoad();
     } catch (e) {

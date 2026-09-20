@@ -215,13 +215,32 @@ export function getDisplayCurrency(): string {
   return _displayCurrency;
 }
 
-function toDisplayAmount(value: number, fromCurrency?: string): number {
+/** Convert between any two currencies through the INR pivot. */
+function toAmount(value: number, fromCurrency?: string, toCurrency?: string): number {
+  const to = (toCurrency || _displayCurrency).toUpperCase();
   const from = (fromCurrency || _displayCurrency).toUpperCase();
-  const to = _displayCurrency;
   if (from === to) return value;
   const fromRate = _rates[from] ?? 1;
   const toRate = _rates[to] ?? 1;
   return (value * fromRate) / toRate;
+}
+
+function roundMoney(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+/** Convert a user-typed amount (in display currency) into stored INR. */
+export function convertToINR(value: number, fromCurrency?: string): number {
+  return roundMoney(toAmount(value || 0, fromCurrency, "INR"));
+}
+
+/** Convert a stored INR amount into the display currency (for editing prefills). */
+export function convertFromINR(value: number): number {
+  return roundMoney(toAmount(value || 0, "INR", _displayCurrency));
+}
+
+function toDisplayAmount(value: number, fromCurrency?: string): number {
+  return toAmount(value || 0, fromCurrency);
 }
 
 /** Convert an amount from a document's currency into the display currency. */

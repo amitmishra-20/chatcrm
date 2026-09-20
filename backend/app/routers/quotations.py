@@ -267,7 +267,7 @@ def create_quotation(
         shipping_charges=payload.shipping_charges,
         validity_date=payload.validity_date,
         status=QuotationStatus.SENT.value,
-        currency=business.currency or "INR",
+        currency="INR",
     )
     db.add(quotation)
     db.flush()
@@ -733,7 +733,7 @@ def confirm_order_from_quotation(
         total_amount=quotation.total_value,
         delivery_address=delivery_address,
         status="confirmed",
-        currency=quotation.currency or "INR",
+        currency="INR",
     )
     db.add(order)
     db.flush()

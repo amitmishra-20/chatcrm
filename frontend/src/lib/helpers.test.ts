@@ -19,6 +19,8 @@ import {
   getCurrencySymbol,
   formatStatusLabel,
   statusTone,
+  convertToINR,
+  convertFromINR,
 } from "./helpers";
 
 describe("H1 tabsByRole", () => {
@@ -235,5 +237,18 @@ describe("H9 formatStatusLabel humanizes snake_case", () => {
   });
   it("handles empty input", () => {
     expect(formatStatusLabel("")).toBe("");
+  });
+});
+
+describe("inr storage conversions", () => {
+  afterEach(() => configureCurrency("INR", { INR: 1 }));
+  it("convertToINR multiplies by rate and convertFromINR divides back", () => {
+    configureCurrency("USD", { USD: 85 });
+    expect(convertToINR(100)).toBe(8500);
+    expect(convertFromINR(8500)).toBe(100);
+  });
+  it("convertToINR accepts an explicit from-currency", () => {
+    configureCurrency("INR", { USD: 85 });
+    expect(convertToINR(100, "USD")).toBe(8500);
   });
 });

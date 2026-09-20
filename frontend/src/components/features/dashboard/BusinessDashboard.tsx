@@ -158,7 +158,7 @@ export default function BusinessDashboard() {
         <div className="bg-surface border border-border rounded-[var(--radius-card)] shadow-sm p-6 relative overflow-hidden max-lg:col-span-2"><div className="max-sm:grid max-sm:grid-cols-[auto_1fr] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-1">
           <div className="text-[11px] font-extrabold uppercase tracking-[0.1em] text-muted">Total revenue · 30d</div>
           <div className="flex items-center gap-3 mt-2.5">
-            <div className="text-[32px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums max-sm:text-[24px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{formatCurrency(totalRevenue30d || dashboard.total_sales || dashboard.total_revenue || 0)}</div>
+            <div className="text-[32px] font-bold font-[family-name:var(--font-head)] tracking-[-0.03em] leading-[1.05] mt-1 tabular-nums max-sm:text-[24px] max-sm:col-start-1 max-sm:col-span-2 max-sm:mt-0">{formatCurrency(totalRevenue30d || dashboard.total_sales || dashboard.total_revenue || 0, "INR")}</div>
             <Badge variant={revenueTrendUp ? "success" : "danger"}>
               {revenueTrendUp ? <TrendUp weight="bold" size={12} /> : <TrendDown weight="bold" size={12} />}
               {revenueTrendText}
