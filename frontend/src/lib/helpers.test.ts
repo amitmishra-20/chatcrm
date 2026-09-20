@@ -16,6 +16,7 @@ import {
   formatCurrency,
   configureCurrency,
   convertToDisplay,
+  getCurrencySymbol,
   formatStatusLabel,
   statusTone,
 } from "./helpers";
@@ -192,6 +193,18 @@ describe("H7b formatCurrency converts only on currency mismatch", () => {
   it("keeps floating-point precision after conversion", () => {
     configureCurrency("USD", { INR: 1, USD: 85 });
     expect(formatCurrency(100, "INR")).toContain("1.18");
+  });
+});
+
+describe("H7c getCurrencySymbol", () => {
+  afterEach(() => configureCurrency("INR"));
+
+  it("returns a symbol for the display currency", () => {
+    configureCurrency("INR", { INR: 1 });
+    expect(["₹", "INR"]).toContain(getCurrencySymbol());
+  });
+  it("falls back to the code for unknown currencies", () => {
+    expect(getCurrencySymbol("ZZZ")).toBe("ZZZ");
   });
 });
 

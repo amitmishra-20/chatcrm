@@ -238,6 +238,20 @@ export function formatCurrency(value: number, fromCurrency?: string): string {
   }).format(toDisplayAmount(value || 0, fromCurrency));
 }
 
+export function getCurrencySymbol(code: string = _displayCurrency): string {
+  try {
+    const parts = new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: code,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).formatToParts(0);
+    return parts.find((p) => p.type === "currency")?.value ?? code;
+  } catch {
+    return code;
+  }
+}
+
 export function formatStatusLabel(value: string): string {
   return String(value || "")
     .replaceAll("_", " ")

@@ -79,7 +79,7 @@ function SelectContent({
         align={align}
         alignOffset={alignOffset}
         alignItemWithTrigger={alignItemWithTrigger}
-        className={cn("isolate z-50", mobileSheetPositioner)}
+        className={cn("isolate z-[600]", mobileSheetPositioner)}
       >
         <SelectPrimitive.Popup
           data-slot="select-content"
