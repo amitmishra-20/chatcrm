@@ -41,7 +41,7 @@ import {
 import { useAuthContext } from "@/contexts/AuthContext";
 import { useDataContext } from "@/contexts/DataContext";
 import { useProductsContext } from "@/contexts/ProductsContext";
-import { formatCurrency, convertToDisplay, statusTone, notifySuccess, notifyError } from "@/lib/helpers";
+import { formatCurrency, convertToDisplay, getCurrencySymbol, statusTone, notifySuccess, notifyError } from "@/lib/helpers";
 import { apiUrl } from "@/lib/api";
 import type { Product, StockAdjustmentLog, ProductForm, ChatCardProduct } from "@/types";
 import { productSchema, stockAdjustSchema } from "@/lib/validation";
@@ -114,7 +114,7 @@ function FormSection({
 }
 
 export default function ProductsTab() {
-  const { role, token } = useAuthContext();
+  const { role, token, currentUser } = useAuthContext();
   const { authedLoad } = useDataContext();
   const {
     deleteProduct,
@@ -298,6 +298,11 @@ export default function ProductsTab() {
   const priceInclTax = unitPrice * (1 + taxPct / 100);
   const estStockValue = onHand * priceInclTax;
 
+  // Products are entered/stored in the business's own currency (set at creation),
+  // not the display currency — so convert per product before showing totals.
+  const productCurrency = editingProduct?.currency || currentUser?.currency || "INR";
+  const productCurrencySymbol = getCurrencySymbol(productCurrency);
+
   // Reactive catalog valuation in the display currency: recomputes on render,
   // so it live-updates when the currency dropdown changes (backend kpis are cached).
   const catalogValue = products
@@ -417,7 +422,7 @@ export default function ProductsTab() {
                           <dl className="flex flex-col gap-[9px]">
                             <div className="flex items-baseline justify-between gap-3">
                               <dt className="text-[11.5px] text-muted">Price incl. tax</dt>
-                              <dd className="text-[12.5px] font-[family-name:var(--font-mono)] font-bold tabular-nums text-text">{formatCurrency(priceInclTax)}</dd>
+                              <dd className="text-[12.5px] font-[family-name:var(--font-mono)] font-bold tabular-nums text-text">{formatCurrency(priceInclTax, productCurrency)}</dd>
                             </div>
                             <div className="flex items-baseline justify-between gap-3">
                               <dt className="text-[11.5px] text-muted">On-hand stock</dt>
@@ -425,11 +430,11 @@ export default function ProductsTab() {
                             </div>
                             <div className="flex items-baseline justify-between gap-3">
                               <dt className="text-[11.5px] text-muted">Est. stock value</dt>
-                              <dd className="text-[12.5px] font-[family-name:var(--font-mono)] font-bold tabular-nums text-text">{formatCurrency(estStockValue)}</dd>
+                              <dd className="text-[12.5px] font-[family-name:var(--font-mono)] font-bold tabular-nums text-text">{formatCurrency(estStockValue, productCurrency)}</dd>
                             </div>
                           </dl>
                           {taxPct > 0 && (
-                            <p className="text-[10.5px] text-faint mt-[10px] leading-snug">Includes {formatCurrency(priceInclTax - unitPrice)} tax per unit. Updated as you type.</p>
+                            <p className="text-[10.5px] text-faint mt-[10px] leading-snug">Includes {formatCurrency(priceInclTax - unitPrice, productCurrency)} tax per unit. Updated as you type.</p>
                           )}
                         </div>
                       </aside>
@@ -482,7 +487,7 @@ export default function ProductsTab() {
                             <div>
                               <Label>Unit Price *</Label>
                               <div className="relative">
-                                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[13px] font-bold text-faint pointer-events-none">₹</span>
+                                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[13px] font-bold text-faint pointer-events-none">{productCurrencySymbol}</span>
                                 <Input required type="text" inputMode="decimal" placeholder="0.00" className="pl-[30px]" value={productForm.unit_price || ""} onChange={(e) => { if (/^\d*\.?\d*$/.test(e.target.value) || e.target.value === "") { setProductForm({ ...productForm, unit_price: Number(e.target.value) || 0 }); productValidation.validateField("unit_price", Number(e.target.value) || 0); } }} />
                               </div>
                               <FieldError error={productValidation.errors.unit_price} />

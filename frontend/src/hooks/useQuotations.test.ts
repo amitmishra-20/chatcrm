@@ -80,6 +80,18 @@ describe("Q1 draft persistence", () => {
     const second = await renderQ();
     expect(second.result.current.quoteLines).toEqual([{ productId: "5", quantity: 3 }]);
   });
+
+  it("normalizes legacy numeric product ids from the draft to strings", async () => {
+    localStorage.setItem("chatcrm_quote_draft", JSON.stringify([{ productId: 5, quantity: 2 }]));
+    const { result } = await renderQ();
+    expect(result.current.quoteLines).toEqual([{ productId: "5", quantity: 2 }]);
+  });
+
+  it("falls back to a blank line on a malformed draft", async () => {
+    localStorage.setItem("chatcrm_quote_draft", "{not json");
+    const { result } = await renderQ();
+    expect(result.current.quoteLines).toEqual([{ productId: "", quantity: 1 }]);
+  });
 });
 
 describe("Q2 line helpers", () => {

@@ -7,7 +7,52 @@ import { cn } from "@/lib/utils"
 import { CaretDown, CaretUp, Check } from "@/components/hero-icons";
 import { mobileSheetPositioner, mobileSheetPopup } from "@/lib/popup-mobile";
 
-const Select = SelectPrimitive.Root
+function textOfChildren(node: React.ReactNode): string {
+  if (node == null) return ""
+  if (typeof node === "string" || typeof node === "number") return String(node)
+  if (Array.isArray(node)) return node.map(textOfChildren).join("")
+  if (React.isValidElement(node)) {
+    return textOfChildren((node.props as { children?: React.ReactNode }).children)
+  }
+  return ""
+}
+
+function collectSelectLabels(node: React.ReactNode, labels: Map<string, string>) {
+  if (!React.isValidElement(node)) return
+  if (node.type === SelectItem) {
+    const props = node.props as { value?: string | number | null; children?: React.ReactNode }
+    const text = textOfChildren(props.children).trim()
+    if (text) labels.set(String(props.value ?? ""), text)
+    return
+  }
+  React.Children.forEach((node.props as { children?: React.ReactNode }).children, (child) =>
+    collectSelectLabels(child, labels),
+  )
+}
+
+function Select<Value = string, Multiple extends boolean | undefined = false>({
+  itemToStringLabel,
+  ...props
+}: SelectPrimitive.Root.Props<Value, Multiple>) {
+  const { children, ...rootProps } = props
+  const labels = React.useMemo(() => {
+    const labels = new Map<string, string>()
+    React.Children.forEach(children, (child) => collectSelectLabels(child, labels))
+    return labels
+  }, [children])
+  return (
+    <SelectPrimitive.Root
+      itemToStringLabel={(value) => {
+        const label = itemToStringLabel?.(value)
+        if (label != null) return label
+        return labels.get(String(value ?? "")) ?? String(value ?? "")
+      }}
+      {...rootProps}
+    >
+      {children}
+    </SelectPrimitive.Root>
+  )
+}
 
 function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (

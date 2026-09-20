@@ -275,6 +275,7 @@ def bulk_upload_products(
             variants=(row.get("variants") or "").strip() or None,
             status=(row.get("status") or "active").strip().lower() or "active",
             business_id=user.id,
+            currency=user.currency,
         )
         db.add(product)
         db.flush()

@@ -309,7 +309,7 @@ export default function CreateQuotationDialog({
                         <div key={idx} className="flex items-center gap-2 rounded-[10px] border border-border bg-surface-2/40 p-[6px] pr-[4px]">
                           <div className="flex-1 min-w-0">
                             <Select
-                              value={line.productId}
+                              value={String(line.productId || "")}
                               onValueChange={(v: string | null) => updateLine(idx, { productId: v ?? "" }, setQuoteLines)}
                             >
                               <SelectTrigger className="w-full h-9 rounded-[8px] px-3 text-xs">

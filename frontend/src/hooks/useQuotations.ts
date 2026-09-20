@@ -73,9 +73,22 @@ export function useQuotations(options: UseQuotationsOptions) {
   const [quoteDiscount, setQuoteDiscount] = useState(0);
   const [quoteShipping, setQuoteShipping] = useState(0);
   const [quoteTax, setQuoteTax] = useState(0);
-  const [quoteLines, setQuoteLines] = useState<QuoteLine[]>([
-    { productId: "", quantity: 1 },
-  ]);
+  const [quoteLines, setQuoteLines] = useState<QuoteLine[]>(() => {
+    if (typeof window === "undefined") return [{ productId: "", quantity: 1 }];
+    try {
+      const saved = localStorage.getItem("chatcrm_quote_draft");
+      if (!saved) return [{ productId: "", quantity: 1 }];
+      const draft = JSON.parse(saved);
+      return Array.isArray(draft)
+        ? draft.map((l: Partial<QuoteLine>) => ({
+            productId: l?.productId != null ? String(l.productId) : "",
+            quantity: Number(l?.quantity) || 1,
+          }))
+        : [{ productId: "", quantity: 1 }];
+    } catch {
+      return [{ productId: "", quantity: 1 }];
+    }
+  });
 
   const [chatQuoteValidity, setChatQuoteValidity] = useState(getSevenDaysLaterDate());
   const [chatQuoteDiscount, setChatQuoteDiscount] = useState(0);
@@ -98,11 +111,6 @@ export function useQuotations(options: UseQuotationsOptions) {
   const [offerAmount, setOfferAmount] = useState<Record<number, number>>({});
   const [offerComment, setOfferComment] = useState<Record<number, string>>({});
   const [quoteCreateOpen, setQuoteCreateOpen] = useState(false);
-
-  useEffect(() => {
-    const savedQuoteDraft = localStorage.getItem("chatcrm_quote_draft");
-    if (savedQuoteDraft) setQuoteLines(JSON.parse(savedQuoteDraft));
-  }, []);
 
   useEffect(() => {
     localStorage.setItem("chatcrm_quote_draft", JSON.stringify(quoteLines));

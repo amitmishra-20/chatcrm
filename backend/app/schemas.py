@@ -158,6 +158,7 @@ class ProductOut(ProductIn):
 
     id: int
     business_id: int
+    currency: str = "INR"
 
 class StockAdjustInput(BaseModel):
     quantity_changed: int

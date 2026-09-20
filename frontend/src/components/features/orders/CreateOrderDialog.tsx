@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { useAuthContext } from "@/contexts/AuthContext";
 import { useProductsContext } from "@/contexts/ProductsContext";
 import { useQuotationsContext } from "@/contexts/QuotationsContext";
-import { formatCurrency } from "@/lib/helpers";
+import { formatCurrency, convertToDisplay, getCurrencySymbol } from "@/lib/helpers";
 import { getAvatarBg, getInitials } from "@/lib/avatar";
 
 function OrderSection({
@@ -80,9 +80,11 @@ export default function CreateOrderDialog() {
   const [orderAddress, setOrderAddress] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
 
+  const currencySymbol = getCurrencySymbol();
+
   const quoteSubtotal = quoteLines.reduce((sum, l) => {
     const p = activeProducts.find((pp) => String(pp.id) === String(l.productId));
-    return sum + (p ? p.unit_price * (l.quantity || 1) : 0);
+    return sum + (p ? convertToDisplay(p.unit_price, p.currency) * (l.quantity || 1) : 0);
   }, 0);
   const quoteTotal = quoteSubtotal - (quoteDiscount || 0) + (quoteShipping || 0);
 
@@ -194,7 +196,7 @@ export default function CreateOrderDialog() {
                         <div key={idx} className="flex items-center gap-2 rounded-[10px] border border-border bg-surface-2/40 p-[6px] pr-[4px]">
                           <div className="flex-1 min-w-0">
                           <Select
-                            value={line.productId}
+                            value={String(line.productId || "")}
                             onValueChange={(v: string | null) => updateLine(idx, { productId: v ?? "" }, setQuoteLines)}
                           >
                             <SelectTrigger className="w-full h-9 rounded-[8px] px-3 text-xs">
@@ -202,7 +204,7 @@ export default function CreateOrderDialog() {
                             </SelectTrigger>
                             <SelectContent>
                               {activeProducts.map((p) => (
-                                <SelectItem key={p.id} value={p.id}>{p.name} — {formatCurrency(p.unit_price)}</SelectItem>
+                                <SelectItem key={p.id} value={String(p.id)}>{p.name} — {formatCurrency(p.unit_price, p.currency)}</SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
@@ -213,7 +215,7 @@ export default function CreateOrderDialog() {
                             <button type="button" onClick={() => updateLine(idx, { quantity: (line.quantity || 1) + 1 }, setQuoteLines)} className="w-[26px] h-full flex items-center justify-center border-0 border-l border-border bg-transparent text-muted cursor-pointer text-xs font-bold">+</button>
                           </div>
                           <div className="w-[72px] text-right shrink-0">
-                            <div className="text-[12px] font-bold font-[family-name:var(--font-mono)] tabular-nums truncate">{lineProduct ? formatCurrency(lineProduct.unit_price * (line.quantity || 1)) : "—"}</div>
+                            <div className="text-[12px] font-bold font-[family-name:var(--font-mono)] tabular-nums truncate">{lineProduct ? formatCurrency(lineProduct.unit_price * (line.quantity || 1), lineProduct.currency) : "—"}</div>
                           </div>
                           <button type="button" className="w-8 h-8 shrink-0 inline-flex items-center justify-center rounded-[8px] text-faint bg-transparent border-none cursor-pointer transition-colors hover:bg-danger-soft hover:text-danger" onClick={() => removeLine(idx, setQuoteLines)} title="Remove item">
                             <Trash size={13} weight="bold" />
@@ -242,16 +244,16 @@ export default function CreateOrderDialog() {
 
                   <div className="grid grid-cols-2 gap-x-3 gap-y-4">
                     <div>
-                      <Label>Discount (INR)</Label>
+                      <Label>Discount ({getCurrencySymbol()})</Label>
                       <div className="relative">
-                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[13px] font-bold text-faint pointer-events-none">₹</span>
+                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[13px] font-bold text-faint pointer-events-none">{currencySymbol}</span>
                         <Input type="text" inputMode="decimal" className="pl-[30px] h-10" value={quoteDiscount || ""} onChange={(e) => { if (/^\d*\.?\d*$/.test(e.target.value) || e.target.value === "") setQuoteDiscount(Number(e.target.value) || 0); }} />
                       </div>
                     </div>
                     <div>
-                      <Label>Shipping (INR)</Label>
+                      <Label>Shipping ({getCurrencySymbol()})</Label>
                       <div className="relative">
-                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[13px] font-bold text-faint pointer-events-none">₹</span>
+                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[13px] font-bold text-faint pointer-events-none">{currencySymbol}</span>
                         <Input type="text" inputMode="decimal" className="pl-[30px] h-10" value={quoteShipping || ""} onChange={(e) => { if (/^\d*\.?\d*$/.test(e.target.value) || e.target.value === "") setQuoteShipping(Number(e.target.value) || 0); }} />
                       </div>
                     </div>
