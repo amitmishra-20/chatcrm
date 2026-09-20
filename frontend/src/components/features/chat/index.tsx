@@ -526,6 +526,11 @@ export default function ChatFeature() {
               onCreateOrder={onCreateOrderFromCard}
               formatCurrency={formatCurrency}
               statusTone={statusTone}
+              resolveCardCurrency={(p) =>
+                [...(peerProducts ?? []), ...(role === "business" ? products : [])].find(
+                  (c) => (p.product_id != null && c.product_id === p.product_id) || (p.id != null && c.id === p.id)
+                )?.currency
+              }
               quotationDownloadUrl={quotationDownloadUrl}
               invoiceDownloadUrl={invoiceDownloadUrl}
               onRedirectToRecord={onRedirectToRecord}

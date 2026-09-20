@@ -303,4 +303,23 @@ describe("product card CTAs", () => {
     expect(items[0].product_id).toBe("PS");
     expect(items[0].sku).toBe("SKU-S");
   });
+
+  it("resolves missing currency of legacy product cards from the catalog", () => {
+    const formatCurrency = vi.fn((v: number, c?: string) => `Rs${v}`);
+    const legacy = msg(9);
+    legacy.parsed = {
+      ...legacy.parsed,
+      products: legacy.parsed.products!.map(({ currency: _c, ...rest }) => ({ ...rest })),
+    };
+    render(
+      <MessageBubble
+        {...baseProps}
+        messages={[legacy as unknown as MessageView]}
+        formatCurrency={formatCurrency}
+        resolveCardCurrency={(p) => (p.product_id === "PA" ? "INR" : undefined)}
+      />
+    );
+    expect(formatCurrency).toHaveBeenCalledWith(10, "INR");
+    expect(formatCurrency).toHaveBeenCalledWith(20, undefined);
+  });
 });

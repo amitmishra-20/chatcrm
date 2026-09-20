@@ -82,6 +82,7 @@ type ChatHubProps = {
   onRequestQuotation: (product: ChatCardProduct | ChatCardProduct[]) => Promise<void>;
   onCreateQuotation?: (items: ProductCardItem[]) => void;
   onCreateOrder?: (items: ProductCardItem[]) => void;
+  resolveCardCurrency?: (p: { product_id?: string; id?: number }) => string | undefined;
   formatCurrency: (val: number) => string;
   statusTone: (status: string) => "success" | "warning" | "danger" | "secondary";
   quotationDownloadUrl?: (qId: number) => string;
@@ -123,6 +124,7 @@ export default function ChatHub({
   onRequestQuotation,
   onCreateQuotation,
   onCreateOrder,
+  resolveCardCurrency,
   formatCurrency,
   statusTone,
   quotationDownloadUrl,
@@ -729,6 +731,7 @@ export default function ChatHub({
             onRequestQuotation={onRequestQuotation}
             onCreateQuotation={onCreateQuotation}
             onCreateOrder={onCreateOrder}
+            resolveCardCurrency={resolveCardCurrency}
             role={role}
             onReplyMessage={setReplyMessage}
             onForwardMessage={setForwardMessage}

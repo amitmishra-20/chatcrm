@@ -105,6 +105,7 @@ export type MessageBubbleProps = {
   onCreateQuotation?: (items: ProductCardItem[]) => void;
   onCreateOrder?: (items: ProductCardItem[]) => void;
   role: string;
+  resolveCardCurrency?: (p: { product_id?: string; id?: number }) => string | undefined;
 
   onReplyMessage: (msg: MessageView) => void;
   onForwardMessage: (msg: MessageView) => void;
@@ -156,6 +157,7 @@ export function MessageBubble({
   onCreateQuotation,
   onCreateOrder,
   role,
+  resolveCardCurrency,
   onReplyMessage,
   onForwardMessage,
   onOpenForwardModal,
@@ -277,8 +279,8 @@ export function MessageBubble({
         // Single product shares also nest under `products[0]`; normalize here so
         // the single card, order and quotation CTAs all read the same item.
         const productItems = isProduct && msg.parsed.products && msg.parsed.products.length
-          ? (msg.parsed.products || []).map((p) => ({ id: p.id, product_id: p.product_id, business_id: p.business_id ?? undefined, name: p.name, sku: p.sku_code ?? p.sku, unit_price: p.unit_price, image_url: p.image_url, currency: p.currency }))
-          : [{ id: msg.parsed.id, product_id: msg.parsed.product_id, business_id: msg.parsed.business_id ?? undefined, name: msg.parsed.name, sku: msg.parsed.sku, unit_price: msg.parsed.unit_price, image_url: msg.parsed.image_url, currency: msg.parsed.currency }];
+          ? (msg.parsed.products || []).map((p) => ({ id: p.id, product_id: p.product_id, business_id: p.business_id ?? undefined, name: p.name, sku: p.sku_code ?? p.sku, unit_price: p.unit_price, image_url: p.image_url, currency: p.currency ?? resolveCardCurrency?.(p) }))
+          : [{ id: msg.parsed.id, product_id: msg.parsed.product_id, business_id: msg.parsed.business_id ?? undefined, name: msg.parsed.name, sku: msg.parsed.sku, unit_price: msg.parsed.unit_price, image_url: msg.parsed.image_url, currency: msg.parsed.currency ?? resolveCardCurrency?.({ product_id: msg.parsed.product_id, id: msg.parsed.id }) }];
         const singleItem = productItems[0];
         const productTotal = productItems.reduce((sum, p) => sum + convertToDisplay(p.unit_price || 0, p.currency), 0);
         // Only the product owner (sharer) may create an order/quotation; legacy cards without business_id are allowed.
